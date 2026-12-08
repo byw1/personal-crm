@@ -1,0 +1,29 @@
+{
+  "name": "personal-crm",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A self-hostable personal CRM for people and relationships. Works on its own or next to Comms.",
+  "license": "AGPL-3.0-only",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "pnpm --filter @crm/brand build && pnpm --filter @crm/db build && pnpm --filter @crm/core build && pnpm --filter @crm/web build",
+    "dev": "pnpm --filter @crm/web dev",
+    "start": "node packages/db/dist/migrate.js && pnpm --filter @crm/web start",
+    "migrate": "node packages/db/dist/migrate.js",
+    "typecheck": "pnpm -r --no-bail typecheck",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "format": "prettier --write \"**/*.{ts,tsx,js,mjs,json,md,css,yml}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx,js,mjs,json,md,css,yml}\"",
+    "db:generate": "pnpm --filter @crm/db build && pnpm --filter @crm/db generate"
+  },
+  "devDependencies": {
+    "prettier": "^3.4.2",
+    "typescript": "^5.7.3",
+    "vitest": "^4.1.10"
+  },
+  "type": "module"
+}

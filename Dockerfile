@@ -1,0 +1,42 @@
+# syntax=docker/dockerfile:1
+# One image runs everything: migrate, then serve (single process, no worker,
+# no Redis). Published as ghcr.io/byw1/personal-crm by release-image.yml.
+
+FROM node:22-alpine AS base
+ENV PNPM_HOME=/pnpm
+ENV PATH=$PNPM_HOME:$PATH
+RUN corepack enable
+WORKDIR /app
+
+# ---- Dependencies (cached on manifest changes) ----
+FROM base AS deps
+COPY pnpm-workspace.yaml package.json pnpm-lock.yaml .npmrc tsconfig.base.json ./
+COPY packages/brand/package.json ./packages/brand/
+COPY packages/db/package.json ./packages/db/
+COPY packages/core/package.json ./packages/core/
+COPY apps/web/package.json ./apps/web/
+RUN pnpm install --frozen-lockfile
+
+# ---- Build ----
+FROM base AS build
+ENV NEXT_TELEMETRY_DISABLED=1
+COPY --from=deps /app ./
+COPY . .
+RUN pnpm build
+
+# ---- Runtime ----
+FROM base AS runner
+# pg_dump for the pre-upgrade backup (CRM_BACKUP_DIR), matching Postgres 17.
+RUN apk add --no-cache postgresql17-client
+ENV NODE_ENV=production
+ENV NEXT_TELEMETRY_DISABLED=1
+ENV PORT=3100
+# Release builds stamp the tag's version; see packages/db/src/version.ts.
+ARG CRM_VERSION=
+ENV CRM_VERSION=$CRM_VERSION
+COPY --from=build /app ./
+EXPOSE 3100
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s \
+  CMD wget -qO- "http://127.0.0.1:${PORT}/api/health" >/dev/null || exit 1
+# Plain node rather than pnpm, so starting never needs the network.
+CMD ["sh", "-c", "node packages/db/dist/migrate.js && exec node apps/web/node_modules/next/dist/bin/next start apps/web -p \"$PORT\" -H 0.0.0.0"]

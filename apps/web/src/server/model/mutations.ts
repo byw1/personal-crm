@@ -11,6 +11,7 @@ import {
   companies,
   contactMethods,
   eq,
+  externalLinks,
   importantDates,
   inArray,
   noteMentions,
@@ -21,6 +22,7 @@ import {
   relationships,
   reminders,
   sql,
+  syncSuggestions,
   tags,
   talkingPoints,
   touchPeople,
@@ -983,6 +985,16 @@ export function mergePeople(
       if (body !== note.body) t.update(notes).set({ body }).where(eq(notes.id, noteId)).run();
       syncMentions(t, noteId, body, note);
     }
+
+    // Links to Apple Contacts and pending suggestions follow the person you keep.
+    t.update(externalLinks)
+      .set({ personId: keepId })
+      .where(eq(externalLinks.personId, dropId))
+      .run();
+    t.update(syncSuggestions)
+      .set({ personId: keepId })
+      .where(eq(syncSuggestions.personId, dropId))
+      .run();
 
     t.delete(people).where(eq(people.id, dropId)).run();
     refreshLastTouch(t, [keepId]);

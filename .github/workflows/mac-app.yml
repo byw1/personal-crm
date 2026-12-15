@@ -41,6 +41,10 @@ jobs:
           node-version: 22
           cache: pnpm
 
+      # Fails fast on Swift errors before the slower server build.
+      - name: Compile the Swift app
+        run: swift build -c release --package-path apps/mac
+
       - name: Version
         id: version
         run: |

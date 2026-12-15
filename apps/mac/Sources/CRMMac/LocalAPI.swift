@@ -32,6 +32,7 @@ struct LocalAPI {
     }
 
     struct Empty: Codable {}
+    private struct APIFailure: Decodable { let error: String }
 
     private func send<T: Decodable, B: Encodable>(_ method: String, _ path: String, body: B?) async throws -> T {
         var request = URLRequest(url: base.appendingPathComponent("api/local/\(path)"))
@@ -45,8 +46,7 @@ struct LocalAPI {
         let (data, response) = try await URLSession.shared.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(status) else {
-            struct Failure: Decodable { let error: String }
-            let message = (try? JSONDecoder().decode(Failure.self, from: data))?.error
+            let message = (try? JSONDecoder().decode(APIFailure.self, from: data))?.error
             throw APIError(message: message ?? "The CRM answered \(status).")
         }
         return try JSONDecoder().decode(T.self, from: data)

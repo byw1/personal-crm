@@ -123,18 +123,19 @@ private struct MenuRow: View {
     }
 }
 
-/// The menu bar icon: two people, filled while the CRM is serving.
+/// The menu bar icon: the brand mark, dimmed while the CRM is not serving.
 struct MenuBarIcon: View {
     @ObservedObject var server: ServerController
     @ObservedObject var updater: Updater
 
     var body: some View {
-        Image(systemName: symbol)
-    }
-
-    private var symbol: String {
-        if case .blocked = server.phase { return "person.2.slash" }
-        if updater.available != nil { return "person.2.badge.gearshape.fill" }
-        return server.phase.isRunning ? "person.2.fill" : "person.2"
+        if case .blocked = server.phase {
+            Image(systemName: "exclamationmark.triangle")
+        } else if updater.available != nil {
+            Image(systemName: "arrow.down.circle")
+        } else {
+            // The brand mark, as a template so it follows light and dark menu bars.
+            Image(nsImage: Mark.image(size: 18, template: true, dimmed: !server.phase.isRunning))
+        }
     }
 }

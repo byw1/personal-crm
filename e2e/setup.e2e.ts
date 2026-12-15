@@ -11,8 +11,10 @@ test('first run: create the account, then land on import', async ({ page }, info
   await page.getByLabel('Email').fill(OWNER.email);
   await page.getByLabel('Password').fill('short');
   await page.getByRole('button', { name: 'Create account' }).click();
-  // Too short: stays on setup.
+  // Too short: stays on setup. Wait for the answer: React resets the form
+  // when it arrives, which would wipe a password typed before then.
   await expect(page).toHaveURL(/\/setup/);
+  await expect(page.getByText('Use at least 10 characters.')).toBeVisible();
 
   await page.getByLabel('Password').fill(OWNER.password);
   await page.getByRole('button', { name: 'Create account' }).click();

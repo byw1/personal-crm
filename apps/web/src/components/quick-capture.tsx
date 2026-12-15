@@ -258,7 +258,7 @@ export function QuickCapture({
         </div>
       ) : null}
 
-      {error ? <p className="text-sm text-red-600">{error}</p> : null}
+      {error ? <p className="text-sm text-red-600 dark:text-red-400">{error}</p> : null}
       {saved ? (
         <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">
           {saved.text}

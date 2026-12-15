@@ -32,7 +32,7 @@ export default function TrashPage() {
           <TwoStepButton
             action={emptyTrashAction}
             armedText={`Tap again to delete ${items.length} for good`}
-            className={`${quietButtonClass} text-red-600`}
+            className={`${quietButtonClass} text-red-600 dark:text-red-400`}
           >
             Empty trash ({items.length})
           </TwoStepButton>

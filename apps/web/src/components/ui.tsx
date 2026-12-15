@@ -105,6 +105,7 @@ export function HealthDot({ health }: { health: TouchHealth }) {
   const h = HEALTH[health];
   return (
     <span
+      role="img"
       title={h.label}
       aria-label={h.label}
       className={`inline-block h-2 w-2 shrink-0 rounded-full ${h.cls}`}

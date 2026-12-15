@@ -115,7 +115,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Searc
               href={href({ city: sp.city === c.city ? undefined : c.city })}
               active={sp.city?.toLowerCase() === c.city.toLowerCase()}
             >
-              {c.city} <span className="text-neutral-400">{c.count}</span>
+              {c.city} <span className="text-neutral-500 dark:text-neutral-400">{c.count}</span>
             </FilterLink>
           ))}
         </FilterGroup>
@@ -138,7 +138,8 @@ export default async function PeoplePage({ searchParams }: { searchParams: Searc
           Import contacts
         </FilterLink>
         <FilterLink href="/people/duplicates" active={false}>
-          Duplicates{dupes ? <span className="text-neutral-400"> {dupes}</span> : null}
+          Duplicates
+          {dupes ? <span className="text-neutral-500 dark:text-neutral-400"> {dupes}</span> : null}
         </FilterLink>
         <FilterLink href="/data" active={false}>
           Export and capture
@@ -178,7 +179,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Searc
           {listLinks}
         </FilterGroup>
         {filterGroups}
-        <p className="px-2 text-xs text-neutral-400">
+        <p className="px-2 text-xs text-neutral-500 dark:text-neutral-400">
           <Link href="/trash" className="hover:underline">
             Trash
           </Link>
@@ -186,6 +187,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Searc
       </aside>
 
       <section className="min-w-0">
+        <h1 className="sr-only">{currentList?.name ?? 'People'}</h1>
         {/* Phone: smart lists as a swipeable row, filters folded away. */}
         <div className="-mx-4 mb-3 flex gap-2 overflow-x-auto px-4 pb-1 text-sm md:hidden">
           {lists.map((l) => (

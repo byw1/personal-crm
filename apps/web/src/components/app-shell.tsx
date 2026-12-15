@@ -15,6 +15,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <ShellProviders>
       <div className="min-h-screen pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
+        <a
+          href="#main"
+          className="sr-only z-50 rounded-md bg-white px-3 py-2 text-sm font-medium shadow focus:not-sr-only focus:fixed focus:left-3 focus:top-3 dark:bg-neutral-900"
+        >
+          Skip to content
+        </a>
         <header
           className="sticky top-0 z-30 border-b border-neutral-200 bg-neutral-50/90 backdrop-blur dark:border-neutral-800 dark:bg-neutral-950/90"
           style={{ paddingTop: 'env(safe-area-inset-top)' }}
@@ -27,11 +33,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <NavLinks />
             </div>
             <OpenPaletteButton
-              label="Search and commands"
-              className="ml-auto hidden w-64 items-center justify-between rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-sm text-neutral-400 hover:border-neutral-400 md:flex dark:border-neutral-700 dark:bg-neutral-900"
+              label="Search or jump to… ⌘K"
+              className="ml-auto hidden w-64 items-center justify-between rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-sm text-neutral-500 dark:text-neutral-400 hover:border-neutral-400 md:flex dark:border-neutral-700 dark:bg-neutral-900"
             >
               <span>Search or jump to…</span>
-              <kbd className="font-sans text-xs">⌘K</kbd>
+              <kbd aria-hidden="true" className="font-sans text-xs">
+                ⌘K
+              </kbd>
             </OpenPaletteButton>
             {/* Phone: the tab bar has no room for Settings, so it sits up here. */}
             <Link
@@ -48,7 +56,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </form>
           </div>
         </header>
-        <main className="mx-auto max-w-6xl px-4 py-4 sm:py-6">{children}</main>
+        <main id="main" tabIndex={-1} className="mx-auto max-w-6xl px-4 py-4 outline-none sm:py-6">
+          {children}
+        </main>
         <TabBar />
       </div>
       <ServiceWorker />

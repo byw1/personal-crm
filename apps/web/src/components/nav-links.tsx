@@ -14,7 +14,7 @@ const isActive = (path: string, href: string) =>
 export function NavLinks() {
   const path = usePathname();
   return (
-    <nav className="flex gap-1 text-sm">
+    <nav aria-label="Main" className="flex gap-1 text-sm">
       {NAV_ITEMS.filter((l) => l.header).map((l) => {
         const active = isActive(path, l.href);
         return (

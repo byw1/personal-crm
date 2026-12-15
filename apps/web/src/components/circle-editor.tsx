@@ -65,7 +65,7 @@ export function CircleEditor({
       </select>
       <span className="w-12 text-xs" aria-live="polite">
         {error ? (
-          <span className="text-red-600">{error}</span>
+          <span className="text-red-600 dark:text-red-400">{error}</span>
         ) : saved ? (
           <span className="text-emerald-600">Saved</span>
         ) : null}

@@ -54,7 +54,8 @@ export function PageCommands({
 export function focusTarget(selector: string) {
   const el = document.querySelector<HTMLElement>(selector);
   if (!el) return;
-  el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  el.scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' });
   if (el.matches('input, textarea, select, [contenteditable]')) {
     el.focus();
     return;

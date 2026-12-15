@@ -61,7 +61,7 @@ export default function ListsPage() {
               <span className="ml-2 text-sm text-neutral-500">{countFor(l.query)}</span>
             </Link>
             {l.builtIn ? (
-              <span className="text-xs text-neutral-400">Built in</span>
+              <span className="text-xs text-neutral-500 dark:text-neutral-400">Built in</span>
             ) : (
               <div className="flex shrink-0 items-center gap-3">
                 <RenameSmartList id={l.id} name={l.name} />

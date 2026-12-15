@@ -30,7 +30,7 @@ export function TwoStepButton({
       type="button"
       disabled={pending}
       aria-live="polite"
-      className={`${className ?? ''} ${armed ? 'font-semibold text-red-600' : ''}`}
+      className={`${className ?? ''} ${armed ? 'font-semibold text-red-600 dark:text-red-400' : ''}`}
       onClick={() => {
         if (!armed) return setArmed(true);
         setArmed(false);

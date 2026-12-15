@@ -80,7 +80,7 @@ function Remove({ action, label }: { action: () => Promise<UndoResult>; label: s
     <UndoButton
       action={action}
       label={label}
-      className="-my-2 px-2 py-2 text-neutral-400 hover:text-red-600 sm:my-0 sm:px-1 sm:py-0"
+      className="-my-2 px-2 py-2 text-neutral-500 dark:text-neutral-400 hover:text-red-600 sm:my-0 sm:px-1 sm:py-0"
     >
       ×
     </UndoButton>
@@ -187,7 +187,9 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
                 {place}
               </Link>
             ) : null}
-            {localTime ? <span className="text-neutral-400"> · {localTime} there</span> : null}
+            {localTime ? (
+              <span className="text-neutral-500 dark:text-neutral-400"> · {localTime} there</span>
+            ) : null}
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
             <CirclePicker
@@ -349,7 +351,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
                     {!pos.endedOn ? (
                       <form action={endPosition.bind(null, id, pos.id, true)}>
                         <button
-                          className="text-xs text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100"
+                          className="text-xs text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100"
                           title="They left"
                         >
                           Left

@@ -116,7 +116,7 @@ export function LogTouchButtons({
         </button>
       ))}
       {undo.node}
-      {error ? <span className="text-xs text-red-600">{error}</span> : null}
+      {error ? <span className="text-xs text-red-600 dark:text-red-400">{error}</span> : null}
     </div>
   );
 }
@@ -320,14 +320,19 @@ export function ReminderItem({
         {showPerson && r.person ? (
           <>
             {' · '}
-            <Link href={`/people/${r.person.id}`} className="text-neutral-500 hover:underline">
+            <Link
+              href={`/people/${r.person.id}`}
+              className="text-neutral-500 underline decoration-neutral-400/50 underline-offset-2 hover:decoration-current"
+            >
               {r.person.name}
             </Link>
           </>
         ) : null}
-        {r.repeat !== 'none' ? <span className="text-neutral-400"> · {r.repeat}</span> : null}
+        {r.repeat !== 'none' ? (
+          <span className="text-neutral-500 dark:text-neutral-400"> · {r.repeat}</span>
+        ) : null}
       </span>
-      <span className={`text-xs ${late ? 'text-rose-600' : 'text-neutral-500'}`}>
+      <span className={`text-xs ${late ? 'text-rose-600 dark:text-rose-400' : 'text-neutral-500'}`}>
         {dueLabel(r.dueOn, today)}
       </span>
       <SnoozeMenu
@@ -343,7 +348,7 @@ export function ReminderItem({
         type="button"
         aria-label="Delete reminder"
         title="Delete"
-        className="px-1 text-neutral-400 hover:text-red-600"
+        className="px-1 text-neutral-500 dark:text-neutral-400 hover:text-red-600"
         onClick={() =>
           start(async () => {
             const res = await deleteReminderAction(r.id, personId);
@@ -449,7 +454,7 @@ export function AddReminderForm({
           <option value="yearly">Every year</option>
         </select>
       </div>
-      {error ? <p className="text-sm text-red-600">{error}</p> : null}
+      {error ? <p className="text-sm text-red-600 dark:text-red-400">{error}</p> : null}
       <button type="submit" disabled={pending || !title.trim()} className={buttonClass}>
         {pending ? 'Saving…' : 'Add reminder'}
       </button>

@@ -11,6 +11,7 @@ import {
 } from '@/server/model/today';
 import { AddReminderForm, DueList, ReminderList } from '@/components/check-in';
 import { QuickCapture } from '@/components/quick-capture';
+import { aiFeatures } from '@/server/ai/runtime';
 import { Empty, Section, buttonClass } from '@/components/ui';
 
 export const metadata = { title: 'Today' };
@@ -94,7 +95,7 @@ export default async function TodayPage({
         ) : null}
       </header>
 
-      <QuickCapture autoFocus={false} />
+      <QuickCapture autoFocus={false} ai={aiFeatures().capture} />
 
       {total === 0 ? (
         <Section title="Get started">

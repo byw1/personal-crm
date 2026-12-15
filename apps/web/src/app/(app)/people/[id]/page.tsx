@@ -49,6 +49,8 @@ import {
   TalkingPointForm,
 } from '@/components/forms';
 import { Markdown } from '@/components/markdown';
+import { CatchMeUp, DraftCheckIn, SuggestTalkingPoints } from '@/components/ai-assist';
+import { aiFeatures } from '@/server/ai/runtime';
 import { NoteCard } from '@/components/note-card';
 import { PageCommands } from '@/components/commands/page-commands';
 import { UndoButton } from '@/components/shell/toast';
@@ -102,6 +104,8 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   const snoozedUntil = p.snoozedUntil && p.snoozedUntil > new Date() ? dayOf(p.snoozedUntil) : null;
 
   const who = p.nickname || p.firstName;
+  const ai = aiFeatures();
+  const phone = data.contacts.find((c) => c.kind === 'phone')?.value ?? null;
   return (
     <div className="space-y-6">
       <PageCommands
@@ -231,6 +235,12 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
 
       <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
         <div className="min-w-0 space-y-6">
+          {ai.brief ? (
+            <Section id="catch-up" title="Catch me up">
+              <CatchMeUp personId={id} firstName={who} />
+            </Section>
+          ) : null}
+
           <Section id="talk-next" title="Talk about next time">
             {data.talkingPoints.length > 0 ? (
               <ul className="mb-3 space-y-1">
@@ -250,6 +260,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
               </ul>
             ) : null}
             <TalkingPointForm personId={id} />
+            {ai.talk ? <SuggestTalkingPoints personId={id} /> : null}
           </Section>
 
           <Section id="log-touch" title={`Log a touch with ${who}`}>
@@ -286,6 +297,11 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
         </div>
 
         <aside className="space-y-4">
+          {ai.draft ? (
+            <Section title="Check in">
+              <DraftCheckIn personId={id} firstName={who} phone={phone} />
+            </Section>
+          ) : null}
           <Section title="Contact">
             {data.contacts.length === 0 ? null : (
               <ul className="mb-2 space-y-1.5 text-sm">

@@ -1,0 +1,35 @@
+# AI assist
+
+Optional help from Claude, off by default. Turn it on in **Settings → AI** and
+paste your own Anthropic API key (from platform.claude.com). Nothing is sent
+anywhere until then.
+
+| Feature              | Where               | What Claude gets                                                                         |
+| -------------------- | ------------------- | ---------------------------------------------------------------------------------------- |
+| Quick capture        | Today screen        | The line you typed, today's date, names of @mentioned people                             |
+| Catch me up          | Person page         | That person's record and their latest 40 notes and touches                               |
+| Talk about next time | Person page         | Same as above                                                                            |
+| Check-in text        | Person page         | Same as above, plus the tone and topic you pick                                          |
+| Ask                  | People → ✨ Ask, ⌘K | Your question, and the names of your circles, tags, top cities, companies and job titles |
+
+Phone numbers, emails and addresses are never sent.
+
+## Rules
+
+- **The gate:** every call goes through `completerFor(feature)` in
+  `apps/web/src/server/ai/runtime.ts`, which refuses unless AI is on, a key is
+  saved and that feature is switched on. Features never import the SDK.
+- **The key** is in `app_settings` key `ai`, encrypted with AES-256-GCM keyed
+  from `APP_SECRET`. Changing `APP_SECRET` makes it unreadable: paste it again.
+- **Quick capture** shows the rule-based reading at once, then Claude's after a
+  pause. If Claude fails (offline, bad key), the rules' reading stays and saves.
+  The client sends Claude's kind/company/follow-up back to `saveCapture`, which
+  checks them.
+- **Ask** never lets Claude pick people: Claude turns the question into a
+  filter (`askToFilter`) and `runAsk` matches it in SQLite, so every result is
+  someone really in the CRM.
+- **Nothing saves on its own.** Suggested talking points have an Add button;
+  drafted texts are copied or opened in Messages by you.
+- Model is picked in Settings (Opus 5.5 default; Sonnet 5.5, Haiku 5.5). Opus
+  and Sonnet requests opt into Anthropic's server-side refusal fallback.
+- Tests use a fake `Complete` (`apps/web/test/ai.test.ts`); CI never calls out.

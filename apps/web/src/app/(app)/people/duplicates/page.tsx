@@ -17,7 +17,7 @@ export default function DuplicatesPage() {
       <Link href="/people" className={linkButtonClass}>
         ← People
       </Link>
-      <h1 className="mt-2 text-xl font-semibold">Possible duplicates</h1>
+      <h1 className="mt-2 text-2xl font-semibold tracking-tight">Possible duplicates</h1>
       <p className="mb-6 mt-1 text-sm text-neutral-500">
         People who share an email, phone or profile, or have the same full name. Merging keeps
         everything from both: details, notes, touches, dates and tags.

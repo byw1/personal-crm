@@ -1,9 +1,10 @@
 import { ImageResponse } from 'next/og';
-import { BRAND } from '@crm/brand';
+import { appIconSvg } from '@crm/brand';
 
 /**
- * App icons for the home screen, drawn from the brand name so a rename needs
- * no new artwork: /icons/192.png, /icons/512.png, /icons/maskable-512.png,
+ * App icons for the home screen, drawn from the brand mark in @crm/brand (the
+ * same source as the Mac app icon), so a rename needs no new artwork:
+ * /icons/192.png, /icons/512.png, /icons/maskable-512.png,
  * /icons/apple-180.png.
  */
 
@@ -21,45 +22,15 @@ export function generateStaticParams() {
   return Object.keys(SPECS).map((name) => ({ name }));
 }
 
-const monogram = () =>
-  BRAND.name
-    .split(/\s+/)
-    .map((w) => w[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase();
-
 export async function GET(_req: Request, { params }: { params: Promise<{ name: string }> }) {
   const spec = SPECS[(await params).name];
   if (!spec) return new Response('Not found', { status: 404 });
   const { size, inset } = spec;
+  const svg = appIconSvg(size, inset > 0 ? 'maskable' : 'square');
+  const src = `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`;
   return new ImageResponse(
-    <div
-      style={{
-        width: '100%',
-        height: '100%',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        background: '#171717',
-      }}
-    >
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          width: size * (1 - inset * 2),
-          height: size * (1 - inset * 2),
-          color: '#fafafa',
-          fontSize: size * (1 - inset * 2) * 0.42,
-          fontWeight: 700,
-          letterSpacing: -size * 0.01,
-        }}
-      >
-        {monogram()}
-      </div>
-    </div>,
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={src} width={size} height={size} alt="" />,
     { width: size, height: size },
   );
 }

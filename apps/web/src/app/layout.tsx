@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
-import { BRAND } from '@crm/brand';
+import { BRAND, SURFACE } from '@crm/brand';
+import { ThemeScript } from '@/components/brand/theme';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -7,7 +8,13 @@ export const metadata: Metadata = {
   description: BRAND.tagline,
   applicationName: BRAND.name,
   appleWebApp: { capable: true, title: BRAND.name, statusBarStyle: 'default' },
-  icons: { icon: '/icons/192.png', apple: '/icons/apple-180.png' },
+  icons: {
+    icon: [
+      { url: '/favicon.svg', type: 'image/svg+xml' },
+      { url: '/icons/192.png', sizes: '192x192', type: 'image/png' },
+    ],
+    apple: '/icons/apple-180.png',
+  },
   formatDetection: { telephone: false },
 };
 
@@ -18,14 +25,17 @@ export const viewport: Viewport = {
   // with env(safe-area-inset-*).
   viewportFit: 'cover',
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#fafafa' },
-    { media: '(prefers-color-scheme: dark)', color: '#0a0a0a' },
+    { media: '(prefers-color-scheme: light)', color: SURFACE.light },
+    { media: '(prefers-color-scheme: dark)', color: SURFACE.dark },
   ],
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <ThemeScript />
+      </head>
       <body className="min-h-screen bg-neutral-50 text-neutral-900 antialiased dark:bg-neutral-950 dark:text-neutral-100">
         {children}
       </body>

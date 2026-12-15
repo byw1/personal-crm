@@ -9,6 +9,7 @@ import {
   updatePersonAction,
   type ActionState,
 } from '@/server/actions';
+import { CADENCE_PRESETS, cadenceLabel } from '@crm/core/shared';
 import { ErrorText, SubmitButton } from './forms';
 import { Label, inputClass, linkButtonClass } from './ui';
 
@@ -258,7 +259,7 @@ export function EditPersonForm({
             {circles.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
-                {c.cadenceDays ? ` (every ${c.cadenceDays} days)` : ''}
+                {c.cadenceDays ? ` (${cadenceLabel(c.cadenceDays).toLowerCase()})` : ''}
               </option>
             ))}
           </select>
@@ -266,15 +267,15 @@ export function EditPersonForm({
         <Label text="Check in every">
           <select name="cadence" defaultValue={v(state, 'cadence', cadence)} className={inputClass}>
             <option value="">Circle’s default</option>
-            <option value="7">week</option>
-            <option value="14">2 weeks</option>
-            <option value="30">month</option>
-            <option value="60">2 months</option>
-            <option value="90">3 months</option>
-            <option value="180">6 months</option>
-            <option value="365">year</option>
+            {CADENCE_PRESETS.map((c) => (
+              <option key={c.days} value={c.days}>
+                {c.label.replace(/^Every /, '')}
+              </option>
+            ))}
             <option value="0">Never remind me</option>
-            {cadence && !['7', '14', '30', '60', '90', '180', '365', '0'].includes(cadence) ? (
+            {cadence &&
+            cadence !== '0' &&
+            !CADENCE_PRESETS.some((c) => String(c.days) === cadence) ? (
               <option value={cadence}>{cadence} days</option>
             ) : null}
           </select>

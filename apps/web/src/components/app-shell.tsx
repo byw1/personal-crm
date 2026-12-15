@@ -9,7 +9,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="min-h-screen">
       <header className="sticky top-0 z-30 border-b border-neutral-200 bg-neutral-50/90 backdrop-blur dark:border-neutral-800 dark:bg-neutral-950/90">
         <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-2.5">
-          <Link href="/people" className="shrink-0 text-sm font-semibold">
+          <Link href="/" className="shrink-0 text-sm font-semibold">
             {BRAND.name}
           </Link>
           <NavLinks />

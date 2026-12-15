@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
 const LINKS = [
+  { href: '/', label: 'Today' },
   { href: '/people', label: 'People' },
   { href: '/companies', label: 'Companies' },
 ];
@@ -13,7 +14,8 @@ export function NavLinks() {
   return (
     <nav className="flex gap-1 text-sm">
       {LINKS.map((l) => {
-        const active = path.startsWith(l.href);
+        const active =
+          l.href === '/' ? path === '/' || path.startsWith('/review') : path.startsWith(l.href);
         return (
           <Link
             key={l.href}

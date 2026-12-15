@@ -57,3 +57,25 @@ Edit `packages/db/src/schema`, run `pnpm db:generate`, bump
 `EXPECTED_MIGRATION_COUNT` in `packages/db/src/migrations-meta.ts`, and add a
 line here. Never edit a migration that has shipped. For SQL Drizzle can't
 express (triggers, FTS), use `pnpm --filter @crm/db exec drizzle-kit generate --custom --name <name>`.
+
+## The daily loop
+
+No new tables. Today, the weekly review and quick capture read and write
+the columns above:
+
+- **Who's due** (`duePeople` in `apps/web/src/server/model/today.ts`):
+  everyone not archived whose effective cadence (person's own, else their
+  circle's) has run out since `last_touch_at`, unless `snoozed_until` is
+  later. Changing a circle's cadence on `/circles` moves everyone in it.
+- **Snoozes** set `people.snoozed_until` to the start of a day, or
+  `reminders.snoozed_until` to the day itself. Presets ("next week" is the
+  coming Monday) are `snoozePresets` in `@crm/core`.
+- **Reminders** due on Today are open ones whose `due_on` (or later snooze)
+  is today or past. Ticking a repeating one marks it done and adds the next
+  occurrence as a new row (`completeReminder`).
+- **Quick capture** (`@crm/core` `parseCapture`, then
+  `server/model/capture.ts`) finds people by first name (and last name or
+  company when given), adds anyone new with `source = 'capture'`, then logs a
+  touch if the line says how you were in touch, or saves a note.
+- **Weekly review** stores when it was last finished in `app_settings`
+  under `review.last_finished_at`.

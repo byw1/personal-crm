@@ -1,6 +1,242 @@
-import { redirect } from 'next/navigation';
+import Link from 'next/link';
+import { count, isNull, people } from '@crm/db';
+import { formatDaysAway, formatMonthDay, ageOn, timeAgo, todayIn } from '@crm/core';
+import { db } from '@/server/db';
+import {
+  duePeople,
+  dueReminders,
+  recentActivity,
+  reviewStatus,
+  upcomingDates,
+} from '@/server/model/today';
+import { AddReminderForm, DueList, ReminderList } from '@/components/check-in';
+import { QuickCapture } from '@/components/quick-capture';
+import { Empty, Section, buttonClass } from '@/components/ui';
 
-// The Today screen will live here. Until then, home is the people list.
-export default function Home() {
-  redirect('/people');
+export const metadata = { title: 'Today' };
+
+const SHOW_DUE = 8;
+
+const TOUCH_VERB: Record<string, string> = {
+  meet: 'Met',
+  call: 'Called',
+  text: 'Texted',
+  video: 'Video call with',
+  email: 'Emailed',
+  social: 'Social with',
+  other: 'Touched base with',
+};
+
+const plain = (body: string) => body.replace(/@\[([^\]\n]+)\]\([^)]+\)/g, '@$1');
+
+function greeting(now: Date) {
+  const h = now.getHours();
+  return h < 5
+    ? 'Good evening'
+    : h < 12
+      ? 'Good morning'
+      : h < 18
+        ? 'Good afternoon'
+        : 'Good evening';
+}
+
+/** The home screen: who to check in with, what's due, what's coming up. */
+export default async function TodayPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | undefined>>;
+}) {
+  const sp = await searchParams;
+  const now = new Date();
+  const today = todayIn();
+  const d = db();
+
+  const total = d.select({ n: count() }).from(people).where(isNull(people.deletedAt)).get()?.n ?? 0;
+  const due = duePeople(d, now);
+  const soon = duePeople(d, now, { soon: true }).filter((p) => p.health === 'soon');
+  const reminders = dueReminders(d, today);
+  const dates = upcomingDates(d, today, 14);
+  const recent = recentActivity(d, now, 7, 8);
+  const review = reviewStatus(d, now);
+  const showAll = sp.due === 'all';
+
+  return (
+    <div className="space-y-6">
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">{greeting(now)}</h1>
+          <p className="text-sm text-neutral-500">
+            {now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
+            {due.length + reminders.length > 0
+              ? ` · ${[
+                  due.length ? `${due.length} to check in with` : null,
+                  reminders.length
+                    ? `${reminders.length} reminder${reminders.length === 1 ? '' : 's'}`
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join(', ')}`
+              : ''}
+          </p>
+        </div>
+        {due.length + soon.length > 0 ? (
+          <Link
+            href="/review"
+            className={
+              review.due
+                ? buttonClass
+                : 'text-sm text-neutral-500 underline-offset-2 hover:text-neutral-900 hover:underline dark:hover:text-neutral-100'
+            }
+          >
+            {review.due ? 'Start weekly review' : 'Weekly review'}
+            {review.due ? ` (${due.length + soon.length})` : ''}
+          </Link>
+        ) : null}
+      </header>
+
+      <QuickCapture autoFocus={false} />
+
+      {total === 0 ? (
+        <Section title="Get started">
+          <p className="mb-3 text-sm">
+            Add the people you want to keep up with. Put them in a circle and this page tells you
+            who’s due for a check-in.
+          </p>
+          <Link href="/people/new" className={buttonClass}>
+            Add your first person
+          </Link>
+        </Section>
+      ) : null}
+
+      <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
+        <div className="min-w-0 space-y-6">
+          <Section
+            title={`Check in with${due.length ? ` · ${due.length}` : ''}`}
+            action={
+              <Link href="/circles" className="text-xs text-neutral-500 hover:underline">
+                Circles and cadences
+              </Link>
+            }
+          >
+            <DueList
+              people={showAll ? due : due.slice(0, SHOW_DUE)}
+              empty={
+                total === 0
+                  ? 'Nobody yet.'
+                  : 'You’re caught up. People show up here when they’re due, based on their circle.'
+              }
+            />
+            {!showAll && due.length > SHOW_DUE ? (
+              <Link
+                href="/?due=all"
+                className="mt-2 inline-block text-sm text-neutral-500 hover:underline"
+              >
+                Show all {due.length}
+              </Link>
+            ) : null}
+            {soon.length > 0 ? (
+              <p className="mt-3 text-xs text-neutral-500">
+                Coming up:{' '}
+                {soon.slice(0, 6).map((p, i) => (
+                  <span key={p.id}>
+                    {i > 0 ? ', ' : ''}
+                    <Link href={`/people/${p.id}`} className="hover:underline">
+                      {p.name}
+                    </Link>
+                  </span>
+                ))}
+                {soon.length > 6 ? ` and ${soon.length - 6} more` : ''}
+              </p>
+            ) : null}
+          </Section>
+
+          <Section title={`Reminders${reminders.length ? ` · ${reminders.length}` : ''}`}>
+            <ReminderList reminders={reminders} empty="Nothing due today." />
+            <div className="mt-3">
+              <AddReminderForm collapsed />
+            </div>
+          </Section>
+        </div>
+
+        <aside className="space-y-4">
+          <Section title="Birthdays and dates">
+            {dates.length === 0 ? (
+              <Empty>Nothing in the next two weeks.</Empty>
+            ) : (
+              <ul className="space-y-2 text-sm">
+                {dates.map((x) => {
+                  const n = ageOn(x.year, x.nextYear);
+                  const what =
+                    x.kind === 'birthday'
+                      ? `birthday${n ? ` (${n})` : ''}`
+                      : x.kind === 'anniversary'
+                        ? `anniversary${n ? ` (${n} years)` : ''}`
+                        : (x.label ?? 'date');
+                  return (
+                    <li key={x.id}>
+                      <Link href={`/people/${x.person.id}`} className="font-medium hover:underline">
+                        {x.person.name}
+                      </Link>
+                      <span className="text-neutral-500">’s {what}</span>
+                      <div
+                        className={`text-xs ${x.daysAway <= 2 ? 'font-medium text-rose-600' : 'text-neutral-500'}`}
+                      >
+                        {formatMonthDay(x.month, x.day)} · {formatDaysAway(x.daysAway)}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Section>
+
+          <Section title="This week">
+            {recent.length === 0 ? (
+              <Empty>Touches and notes from the last 7 days show here.</Empty>
+            ) : (
+              <ul className="space-y-2.5 text-sm">
+                {recent.map((item) => (
+                  <li key={item.id}>
+                    {item.type === 'touch' ? (
+                      <>
+                        <span className="text-neutral-500">
+                          {TOUCH_VERB[item.kind] ?? 'Touch'}{' '}
+                        </span>
+                        {item.people.map((p, i) => (
+                          <span key={p.id}>
+                            {i > 0 ? ', ' : ''}
+                            <Link href={`/people/${p.id}`} className="font-medium hover:underline">
+                              {p.name}
+                            </Link>
+                          </span>
+                        ))}
+                      </>
+                    ) : (
+                      <>
+                        <span className="text-neutral-500">Note on </span>
+                        {item.person ? (
+                          <Link
+                            href={`/people/${item.person.id}`}
+                            className="font-medium hover:underline"
+                          >
+                            {item.person.name}
+                          </Link>
+                        ) : (
+                          'a company'
+                        )}
+                      </>
+                    )}
+                    <span className="text-xs text-neutral-400"> · {timeAgo(item.at)}</span>
+                    {item.body ? (
+                      <p className="line-clamp-2 text-xs text-neutral-500">{plain(item.body)}</p>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
+        </aside>
+      </div>
+    </div>
+  );
 }

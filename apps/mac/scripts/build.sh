@@ -84,9 +84,27 @@ bundle_server() {
     --exclude 'apps/web/.next/cache' --exclude '/apps/*/test' --exclude '/packages/*/test' \
     --exclude '*.tsbuildinfo'
   rm -rf "$stage"
+  trim_server "$OUT/server"
   test -f "$OUT/server/packages/db/dist/migrate.js"
   test -d "$OUT/server/apps/web/.next"
   test -f "$OUT/server/apps/web/node_modules/next/dist/bin/next"
+}
+
+# Build-only tools that pnpm keeps in its store even after a --prod install.
+# `next start` with next.config.mjs needs no SWC compiler (about 120 MB). The
+# CI self-test starts the trimmed server, so anything wrongly removed shows.
+trim_server() {
+  local store="$1/node_modules/.pnpm" before after
+  before="$(du -sm "$1" | cut -f1)"
+  (
+    cd "$store"
+    rm -rf @next+swc-* typescript@* prettier@* drizzle-kit@* esbuild@* @esbuild+* \
+      @esbuild-kit+* rolldown@* @rolldown+* vite@* vitest@* @vitest+* tsx@*
+  )
+  # Links left pointing at what was removed.
+  find "$1" -type l ! -exec test -e {} \; -delete
+  after="$(du -sm "$1" | cut -f1)"
+  echo "Trimmed the server from ${before} MB to ${after} MB"
 }
 
 # The SQLite driver is native: it must load with the bundled Node.

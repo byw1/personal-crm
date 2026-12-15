@@ -6,6 +6,7 @@ import { OpenPaletteButton } from './commands/provider';
 import { ServiceWorker } from './shell/service-worker';
 import { Logo } from './brand/logo';
 import { ThemeToggle } from './brand/theme';
+import { NavIcon } from './brand/icons';
 
 /**
  * The frame around every signed-in page. On a phone: a slim top bar and a
@@ -37,6 +38,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </kbd>
             </OpenPaletteButton>
             <ThemeToggle className="ml-auto md:ml-0" />
+            {/* Phone: the tab bar has no room for Settings, so it sits up here. */}
+            <Link
+              href="/settings"
+              aria-label="Settings"
+              className="flex h-8 w-8 items-center justify-center rounded-md text-neutral-500 transition-colors hover:bg-neutral-200/60 hover:text-neutral-900 md:hidden dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+            >
+              <NavIcon href="/settings" className="h-[18px] w-[18px]" />
+            </Link>
             <form action={logout} className="hidden md:block">
               <button className="text-sm text-neutral-500 transition-colors hover:text-neutral-900 dark:hover:text-neutral-100">
                 Sign out

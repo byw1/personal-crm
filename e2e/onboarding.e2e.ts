@@ -35,5 +35,5 @@ test('Help lists the shortcuts and how to set up the iPhone', async ({ page }) =
 test('Settings → Backups opens', async ({ page }) => {
   await page.goto('/settings/backups');
   await expect(page.getByRole('button', { name: 'Back up now' })).toBeVisible();
-  await expect(page.getByText('Restore', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Restore', exact: true })).toBeVisible();
 });

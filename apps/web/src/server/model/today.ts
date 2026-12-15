@@ -107,6 +107,8 @@ export interface DueReminder {
   title: string;
   dueOn: string;
   repeat: string;
+  /** The day it shows up: its due day, or the end of a snooze. */
+  showOn: string;
   /** Days late (0 = today). */
   lateBy: number;
   person: { id: string; name: string } | null;
@@ -132,6 +134,7 @@ export function dueReminders(db: Database, today: string, aheadDays = 0): DueRem
       title: r.title,
       dueOn: r.dueOn,
       repeat: r.repeat,
+      showOn,
       lateBy: daysBetween(r.dueOn, today),
       person: p ? { id: p.id, name: fullName(p) } : null,
     });
@@ -150,6 +153,8 @@ export interface UpcomingDate {
   nextYear: number;
   /** Inside the window its "remind me" setting asked for. */
   remind: boolean;
+  /** Its "remind me N days before" setting, if any. */
+  remindDaysBefore: number | null;
   person: { id: string; name: string; firstName: string };
 }
 
@@ -176,6 +181,7 @@ export function upcomingDates(db: Database, today: string, days = 14): UpcomingD
       daysAway: next.daysAway,
       nextYear: next.year,
       remind: d.remindDaysBefore !== null && next.daysAway <= d.remindDaysBefore,
+      remindDaysBefore: d.remindDaysBefore,
       person: { id: p.id, name: fullName(p), firstName: p.nickname || p.firstName },
     });
   }

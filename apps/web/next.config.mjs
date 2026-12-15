@@ -12,7 +12,7 @@ const nextConfig = {
   eslint: { ignoreDuringBuilds: true },
   // The database package and its native SQLite driver load from node_modules
   // at runtime instead of being bundled (bundling breaks the native binding).
-  serverExternalPackages: ['better-sqlite3', '@crm/db'],
+  serverExternalPackages: ['better-sqlite3', '@crm/db', 'web-push', 'nodemailer'],
   poweredByHeader: false,
   experimental: {
     // Contact imports post a whole address book (parsed in the browser, so

@@ -1,0 +1,76 @@
+import AppKit
+import UserNotifications
+
+/// Shows the CRM's notifications (morning digest, reminders, birthdays) as
+/// macOS notifications. The server decides what and when (quiet hours
+/// included); the app asks `/api/local/notifications` on its 10-second tick,
+/// shows what came back and acknowledges it so it's shown once. Clicking one
+/// opens that page of the CRM in the browser.
+@MainActor
+final class Notifier: NSObject, UNUserNotificationCenterDelegate {
+    /// Opens a path of the CRM, e.g. "/people/per_…".
+    var open: ((String) -> Void)?
+
+    /// UNUserNotificationCenter needs a real app bundle; `swift run` has none.
+    private var available: Bool { Bundle.main.bundleIdentifier != nil && Bundle.main.bundleURL.pathExtension == "app" }
+    private var center: UNUserNotificationCenter { UNUserNotificationCenter.current() }
+
+    func start() {
+        guard available else { return }
+        center.delegate = self
+    }
+
+    /// Allowed to show notifications? Asks macOS the first time.
+    func authorized() async -> Bool {
+        guard available else { return false }
+        let settings = await center.notificationSettings()
+        switch settings.authorizationStatus {
+        case .authorized, .provisional:
+            return true
+        case .notDetermined:
+            return (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
+        default:
+            return false
+        }
+    }
+
+    /// Show each one; returns the ids macOS accepted.
+    func show(_ items: [CRMNotification]) async -> [String] {
+        var shown: [String] = []
+        for item in items {
+            let content = UNMutableNotificationContent()
+            content.title = item.title
+            content.body = item.body
+            content.sound = .default
+            content.userInfo = ["url": item.url]
+            content.threadIdentifier = item.kind
+            let request = UNNotificationRequest(identifier: item.id, content: content, trigger: nil)
+            do {
+                try await center.add(request)
+                shown.append(item.id)
+            } catch {
+                AppLog.info("Couldn't show a notification: \(error.localizedDescription)")
+            }
+        }
+        return shown
+    }
+
+    // Show banners even while the app's window is in front.
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        completionHandler([.banner, .list, .sound])
+    }
+
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        let path = response.notification.request.content.userInfo["url"] as? String ?? "/"
+        Task { @MainActor in self.open?(path) }
+        completionHandler()
+    }
+}

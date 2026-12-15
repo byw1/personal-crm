@@ -5,6 +5,7 @@
  */
 import { installErrorHook } from './server/ops/errors';
 import { startBackupSchedule } from './server/ops/backup-runner';
+import { startNotifySchedule } from './server/notify/runner';
 
 // Keep recent errors for Settings → Status.
 installErrorHook();
@@ -22,3 +23,6 @@ if (!process.env.APP_SECRET) {
 
 // Nightly backups to the folder picked in Settings → Backups.
 startBackupSchedule();
+
+// The morning digest, reminders and birthdays (Settings → Notifications).
+startNotifySchedule();

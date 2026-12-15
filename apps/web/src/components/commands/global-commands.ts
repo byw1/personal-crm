@@ -46,6 +46,13 @@ export const GLOBAL_COMMANDS: Command[] = [
     keywords: ['favorites'],
   },
   {
+    id: 'people:ask',
+    title: 'Ask about your people',
+    group: 'Lists',
+    href: '/people/ask',
+    keywords: ['ai', 'claude', 'search', 'question', 'find'],
+  },
+  {
     id: 'account:logout',
     title: 'Sign out',
     group: 'Account',

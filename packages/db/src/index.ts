@@ -2,6 +2,7 @@ export { getDb, closeDb, openSqlite, createDb, schema, type Database } from './c
 export { dataDir, databasePath, backupDir } from './paths.js';
 export { backupTo, backupFileName, pruneBackups } from './backup.js';
 export { ensureAppSecret } from './secret.js';
+export { upgradeDatabase, upgradeOpen, UpgradeError, type UpgradeResult } from './upgrade.js';
 export { APP_VERSION, PACKAGE_VERSION, compareVersions } from './version.js';
 export { upgradeStatus, type UpgradeStatus } from './status.js';
 export { EXPECTED_MIGRATION_COUNT } from './migrations-meta.js';

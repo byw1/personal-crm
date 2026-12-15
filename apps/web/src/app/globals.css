@@ -5,3 +5,35 @@
 :root {
   color-scheme: light dark;
 }
+
+/* Markdown in notes: modest spacing, no typography plugin needed. */
+.prose-note > * + * {
+  margin-top: 0.5rem;
+}
+.prose-note ul {
+  list-style: disc;
+  padding-left: 1.25rem;
+}
+.prose-note ol {
+  list-style: decimal;
+  padding-left: 1.25rem;
+}
+.prose-note h1,
+.prose-note h2,
+.prose-note h3 {
+  font-weight: 600;
+}
+.prose-note blockquote {
+  border-left: 2px solid rgb(212 212 212);
+  padding-left: 0.75rem;
+  color: rgb(115 115 115);
+}
+.prose-note code {
+  font-size: 0.85em;
+  background: rgb(0 0 0 / 0.06);
+  padding: 0.1rem 0.25rem;
+  border-radius: 0.25rem;
+}
+.prose-note a {
+  text-decoration: none;
+}

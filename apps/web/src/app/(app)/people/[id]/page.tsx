@@ -1,0 +1,512 @@
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import {
+  ageOn,
+  contactHref,
+  formatDaysAway,
+  formatMonthDay,
+  formatPartialDate,
+  initials,
+  RELATIONSHIP_LABELS,
+  timeAgo,
+  type ContactKind,
+} from '@crm/core';
+import {
+  completeTalkingPoint,
+  deleteTouch,
+  endPosition,
+  removeContact,
+  removeDate,
+  removePosition,
+  removeRelationship,
+  removeTalkingPoint,
+  restorePerson,
+  archivePerson,
+  setStarred,
+} from '@/server/actions';
+import { companyOptions, getPerson, personOptions, type TimelineItem } from '@/server/people';
+import {
+  AddContact,
+  AddDate,
+  AddPosition,
+  AddRelationship,
+  LogTouchForm,
+  NoteForm,
+  TalkingPointForm,
+} from '@/components/forms';
+import { Markdown } from '@/components/markdown';
+import { NoteCard } from '@/components/note-card';
+import {
+  Avatar,
+  CircleBadge,
+  Empty,
+  HealthDot,
+  PersonLink,
+  Section,
+  Tag,
+  quietButtonClass,
+} from '@/components/ui';
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  const data = getPerson((await params).id);
+  return { title: data?.name ?? 'Not found' };
+}
+
+const TOUCH_VERB: Record<string, string> = {
+  meet: 'Met',
+  call: 'Called',
+  text: 'Texted',
+  video: 'Video call',
+  email: 'Emailed',
+  social: 'Social',
+  other: 'Touched base',
+};
+
+/** Tiny "×" button that runs a bound server action. */
+function Remove({ action, label }: { action: () => Promise<void>; label: string }) {
+  return (
+    <form action={action} className="inline">
+      <button aria-label={label} title={label} className="px-1 text-neutral-400 hover:text-red-600">
+        ×
+      </button>
+    </form>
+  );
+}
+
+export default async function PersonPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const data = getPerson(id);
+  if (!data) notFound();
+  const { person: p, health } = data;
+  const current = data.jobs.find((j) => !j.position.endedOn);
+  const localTime = p.timeZone ? safeLocalTime(p.timeZone) : null;
+  const place = [p.city, p.region, p.country].filter(Boolean).join(', ');
+
+  return (
+    <div className="space-y-6">
+      {p.deletedAt || p.archivedAt ? (
+        <div className="flex items-center justify-between rounded-lg bg-amber-50 px-4 py-2 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+          <span>{p.deletedAt ? 'In the trash.' : 'Archived: hidden from lists.'}</span>
+          <form
+            action={
+              p.deletedAt ? restorePerson.bind(null, id) : archivePerson.bind(null, id, false)
+            }
+          >
+            <button className="font-medium underline">Restore</button>
+          </form>
+        </div>
+      ) : null}
+
+      {/* Summary at the top (item 21) */}
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-start">
+        <Avatar initials={initials(p)} size="lg" />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-semibold tracking-tight">{data.name}</h1>
+            {p.nickname ? <span className="text-neutral-500">“{p.nickname}”</span> : null}
+            <form action={setStarred.bind(null, id, !p.starred)}>
+              <button
+                aria-label={p.starred ? 'Unstar' : 'Star'}
+                title={p.starred ? 'Unstar' : 'Star'}
+                className={`text-lg leading-none ${p.starred ? 'text-amber-500' : 'text-neutral-300 hover:text-amber-500'}`}
+              >
+                ★
+              </button>
+            </form>
+          </div>
+          <p className="mt-0.5 text-neutral-600 dark:text-neutral-400">
+            {current ? (
+              <>
+                {current.position.title ? `${current.position.title} at ` : ''}
+                <Link href={`/companies/${current.company.id}`} className="hover:underline">
+                  {current.company.name}
+                </Link>
+              </>
+            ) : null}
+            {current && place ? ' · ' : ''}
+            {place ? (
+              <Link
+                href={`/people?city=${encodeURIComponent(p.city ?? '')}`}
+                className="hover:underline"
+              >
+                {place}
+              </Link>
+            ) : null}
+            {localTime ? <span className="text-neutral-400"> · {localTime} there</span> : null}
+          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+            <CircleBadge circle={data.circle} />
+            <span className="inline-flex items-center gap-1.5 text-neutral-500">
+              <HealthDot health={health.health} />
+              {p.lastTouchAt ? `Last in touch ${timeAgo(p.lastTouchAt)}` : 'No touches logged yet'}
+              {data.cadence && health.dueInDays !== null
+                ? health.dueInDays <= 0
+                  ? ' · due now'
+                  : ` · next ${formatDaysAway(health.dueInDays)}`
+                : ''}
+            </span>
+            {data.tags.map((t) => (
+              <Link key={t.id} href={`/people?tag=${t.id}`}>
+                <Tag name={t.name} />
+              </Link>
+            ))}
+          </div>
+          {p.summary ? (
+            <p className="mt-3 max-w-2xl text-[15px] leading-relaxed">{p.summary}</p>
+          ) : null}
+        </div>
+        <Link href={`/people/${id}/edit`} className={quietButtonClass}>
+          Edit
+        </Link>
+      </header>
+
+      <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
+        <div className="min-w-0 space-y-6">
+          <Section title="Talk about next time">
+            {data.talkingPoints.length > 0 ? (
+              <ul className="mb-3 space-y-1">
+                {data.talkingPoints.map((tp) => (
+                  <li key={tp.id} className="flex items-start gap-2 text-sm">
+                    <form action={completeTalkingPoint.bind(null, id, tp.id, true)}>
+                      <button
+                        aria-label="Mark as talked about"
+                        title="Talked about it"
+                        className="mt-0.5 h-4 w-4 rounded border border-neutral-400 hover:bg-emerald-100"
+                      />
+                    </form>
+                    <span className="flex-1">{tp.body}</span>
+                    <Remove action={removeTalkingPoint.bind(null, id, tp.id)} label="Remove" />
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <TalkingPointForm personId={id} />
+          </Section>
+
+          <Section title={`Log a touch with ${p.nickname || p.firstName}`}>
+            <LogTouchForm
+              personId={id}
+              firstName={p.nickname || p.firstName}
+              talkingPoints={data.talkingPoints.map((t) => ({ id: t.id, body: t.body }))}
+              people={personOptions(id)}
+            />
+          </Section>
+
+          {data.pinned.length > 0 ? (
+            <Section title="Pinned">
+              <div className="space-y-4">
+                {data.pinned.map((n) => (
+                  <NoteCard
+                    key={n.id}
+                    id={n.id}
+                    body={n.body}
+                    pinned
+                    meta={<span>📌 {timeAgo(n.createdAt)}</span>}
+                  >
+                    <Markdown body={n.body} />
+                  </NoteCard>
+                ))}
+              </div>
+            </Section>
+          ) : null}
+
+          <Section title="Notes and timeline">
+            <NoteForm personId={id} />
+            <Timeline items={data.timeline} personId={id} />
+          </Section>
+        </div>
+
+        <aside className="space-y-4">
+          <Section title="Contact">
+            {data.contacts.length === 0 ? null : (
+              <ul className="mb-2 space-y-1.5 text-sm">
+                {data.contacts.map((c) => {
+                  const href = contactHref(c.kind as ContactKind, c.value);
+                  return (
+                    <li key={c.id} className="flex items-center gap-2">
+                      <span className="w-16 shrink-0 truncate text-xs text-neutral-500">
+                        {c.label ?? c.kind}
+                      </span>
+                      {href ? (
+                        <a
+                          href={href}
+                          className="min-w-0 flex-1 truncate hover:underline"
+                          target={c.kind === 'url' || c.kind === 'social' ? '_blank' : undefined}
+                          rel="noreferrer"
+                        >
+                          {c.value}
+                        </a>
+                      ) : (
+                        <span className="min-w-0 flex-1 truncate">{c.value}</span>
+                      )}
+                      <Remove action={removeContact.bind(null, id, c.id)} label="Remove" />
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            <AddContact personId={id} />
+          </Section>
+
+          <Section title="Work">
+            {data.jobs.length === 0 ? null : (
+              <ul className="mb-2 space-y-2 text-sm">
+                {data.jobs.map(({ position: pos, company }) => (
+                  <li key={pos.id} className="flex items-start gap-2">
+                    <div className={`min-w-0 flex-1 ${pos.endedOn ? 'text-neutral-500' : ''}`}>
+                      <Link
+                        href={`/companies/${company.id}`}
+                        className="font-medium hover:underline"
+                      >
+                        {company.name}
+                      </Link>
+                      {pos.title ? <div>{pos.title}</div> : null}
+                      {pos.startedOn || pos.endedOn ? (
+                        <div className="text-xs text-neutral-500">
+                          {formatPartialDate(pos.startedOn) ?? '?'} –{' '}
+                          {formatPartialDate(pos.endedOn) ?? 'now'}
+                        </div>
+                      ) : null}
+                    </div>
+                    {!pos.endedOn ? (
+                      <form action={endPosition.bind(null, id, pos.id, true)}>
+                        <button
+                          className="text-xs text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100"
+                          title="They left"
+                        >
+                          Left
+                        </button>
+                      </form>
+                    ) : null}
+                    <Remove action={removePosition.bind(null, id, pos.id)} label="Remove" />
+                  </li>
+                ))}
+              </ul>
+            )}
+            <AddPosition personId={id} companies={companyOptions()} />
+          </Section>
+
+          <Section title="Important dates">
+            {data.dates.length === 0 ? null : (
+              <ul className="mb-2 space-y-1.5 text-sm">
+                {data.dates.map((d) => {
+                  const turns = d.kind === 'birthday' ? ageOn(d.year, d.next.year) : null;
+                  const years = d.kind === 'anniversary' ? ageOn(d.year, d.next.year) : null;
+                  return (
+                    <li key={d.id} className="flex items-start gap-2">
+                      <div className="flex-1">
+                        <div>
+                          <span className="font-medium">
+                            {d.kind === 'birthday'
+                              ? 'Birthday'
+                              : d.kind === 'anniversary'
+                                ? 'Anniversary'
+                                : d.label}
+                          </span>{' '}
+                          <span className="text-neutral-500">
+                            {formatMonthDay(d.month, d.day, d.year)}
+                          </span>
+                        </div>
+                        <div
+                          className={`text-xs ${d.next.daysAway <= 14 ? 'text-amber-700 dark:text-amber-400' : 'text-neutral-500'}`}
+                        >
+                          {formatDaysAway(d.next.daysAway)}
+                          {turns ? `, turns ${turns}` : ''}
+                          {years ? `, ${years} years` : ''}
+                          {d.remindDaysBefore === null ? ' · no reminder' : ''}
+                        </div>
+                      </div>
+                      <Remove action={removeDate.bind(null, id, d.id)} label="Remove" />
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            <AddDate personId={id} />
+          </Section>
+
+          <Section title="People in their life">
+            {data.relationships.length === 0 &&
+            !data.introducedBy &&
+            data.introduced.length === 0 ? null : (
+              <ul className="mb-2 space-y-1.5 text-sm">
+                {data.relationships.map((r) => (
+                  <li key={r.id} className="flex items-center gap-2">
+                    <span className="w-20 shrink-0 text-xs text-neutral-500">
+                      {r.label ?? RELATIONSHIP_LABELS[r.kind]}
+                    </span>
+                    <span className="flex-1">
+                      {r.other.id ? (
+                        <PersonLink id={r.other.id} name={r.other.name} />
+                      ) : (
+                        r.other.name
+                      )}
+                    </span>
+                    <Remove action={removeRelationship.bind(null, id, r.id)} label="Remove" />
+                  </li>
+                ))}
+                {data.introducedBy ? (
+                  <li className="flex items-center gap-2">
+                    <span className="w-20 shrink-0 text-xs text-neutral-500">Introduced you</span>
+                    <PersonLink id={data.introducedBy.id} name={data.introducedBy.name} />
+                  </li>
+                ) : null}
+                {data.introduced.length > 0 ? (
+                  <li className="flex items-start gap-2">
+                    <span className="w-20 shrink-0 text-xs text-neutral-500">
+                      Introduced you to
+                    </span>
+                    <span className="flex-1">
+                      {data.introduced.map((x, i) => (
+                        <span key={x.id}>
+                          {i > 0 ? ', ' : ''}
+                          <PersonLink id={x.id} name={x.name} />
+                        </span>
+                      ))}
+                    </span>
+                  </li>
+                ) : null}
+              </ul>
+            )}
+            <AddRelationship
+              personId={id}
+              firstName={p.nickname || p.firstName}
+              people={personOptions(id)}
+            />
+          </Section>
+
+          <Section
+            title="How you met"
+            action={
+              <Link
+                href={`/people/${id}/edit`}
+                className="text-xs text-neutral-500 hover:underline"
+              >
+                Edit
+              </Link>
+            }
+          >
+            {p.howWeMet || p.metOn || data.introducedBy ? (
+              <div className="space-y-1 text-sm">
+                {p.howWeMet ? <p>{p.howWeMet}</p> : null}
+                <p className="text-xs text-neutral-500">
+                  {[
+                    p.metOn ? formatPartialDate(p.metOn) : null,
+                    data.introducedBy ? `via ${data.introducedBy.name}` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
+              </div>
+            ) : (
+              <Empty>Not written down yet.</Empty>
+            )}
+          </Section>
+
+          {data.reminders.length > 0 ? (
+            <Section title="Reminders">
+              <ul className="space-y-1 text-sm">
+                {data.reminders.map((r) => (
+                  <li key={r.id} className="flex justify-between gap-2">
+                    <span>{r.title}</span>
+                    <span className="shrink-0 text-xs text-neutral-500">{r.dueOn}</span>
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          ) : null}
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+function Timeline({ items, personId }: { items: TimelineItem[]; personId: string }) {
+  if (items.length === 0) {
+    return <p className="mt-6 text-sm text-neutral-500">Notes and touches will show up here.</p>;
+  }
+  return (
+    <ol className="mt-6 space-y-5 border-l border-neutral-200 pl-4 dark:border-neutral-800">
+      {items.map((item) =>
+        item.type === 'note' ? (
+          <li key={item.id} className="relative">
+            <span className="absolute -left-[21px] top-1.5 h-2 w-2 rounded-full bg-neutral-300 dark:bg-neutral-600" />
+            <NoteCard
+              id={item.id}
+              body={item.body}
+              pinned={false}
+              meta={
+                <>
+                  <span>Note</span>
+                  {item.about ? (
+                    <>
+                      <span>on</span>
+                      <Link
+                        href={`/${item.about.kind === 'person' ? 'people' : 'companies'}/${item.about.id}`}
+                        className="font-medium hover:underline"
+                      >
+                        {item.about.name}
+                      </Link>
+                    </>
+                  ) : null}
+                  <span>· {timeAgo(item.at)}</span>
+                </>
+              }
+            >
+              <Markdown body={item.body} />
+            </NoteCard>
+          </li>
+        ) : (
+          <li key={item.id} className="group relative">
+            <span className="absolute -left-[21px] top-1.5 h-2 w-2 rounded-full bg-emerald-500" />
+            <div className="mb-1 flex items-center justify-between text-xs text-neutral-500">
+              <span>
+                <span className="font-medium text-neutral-700 dark:text-neutral-300">
+                  {TOUCH_VERB[item.kind] ?? 'Touch'}
+                </span>
+                {item.with.length > 0 ? (
+                  <>
+                    {' with '}
+                    {item.with.map((w, i) => (
+                      <span key={w.id}>
+                        {i > 0 ? ', ' : ''}
+                        <Link href={`/people/${w.id}`} className="hover:underline">
+                          {w.name}
+                        </Link>
+                      </span>
+                    ))}
+                  </>
+                ) : null}{' '}
+                ·{' '}
+                {item.at.toLocaleDateString('en-US', {
+                  month: 'short',
+                  day: 'numeric',
+                  year: 'numeric',
+                })}
+              </span>
+              <form
+                action={deleteTouch.bind(null, personId, item.id)}
+                className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
+              >
+                <button className="hover:text-red-600">Delete</button>
+              </form>
+            </div>
+            {item.body ? <Markdown body={item.body} /> : null}
+          </li>
+        ),
+      )}
+    </ol>
+  );
+}
+
+function safeLocalTime(timeZone: string): string | null {
+  try {
+    return new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      hour: 'numeric',
+      minute: '2-digit',
+    }).format(new Date());
+  } catch {
+    return null;
+  }
+}

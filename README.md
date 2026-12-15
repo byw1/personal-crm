@@ -89,6 +89,8 @@ pnpm test               # uses temporary SQLite files, nothing to set up
 In development the database is the same per-user file as in production; set
 `CRM_DATA_DIR=./.data` to keep a separate one.
 
+The tables and the rules around them are in [docs/data-model.md](docs/data-model.md).
+
 Schema changes: edit `packages/db/src/schema`, run `pnpm db:generate`, and
 bump `EXPECTED_MIGRATION_COUNT` in `packages/db/src/migrations-meta.ts`
 (a test fails if you forget). Never edit or delete a shipped migration.

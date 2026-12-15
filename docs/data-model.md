@@ -1,0 +1,59 @@
+# Data model
+
+The whole CRM is one SQLite file (`crm.sqlite` in the data folder). Tables
+are defined in `packages/db/src/schema/` and created by the migrations in
+`packages/db/migrations/`. This page is the map for anyone building on them.
+
+## Conventions
+
+- **Ids** are prefixed strings: `per_…` people, `co_…` companies, `note_…`,
+  `tch_…` touches, `rem_…` reminders, `cir_…` circles, `tag_…`, `dat_…` dates.
+- **Instants** (`*_at`) are epoch milliseconds, read as `Date` in code.
+- **Calendar days** (`met_on`, `due_on`, `started_on`) are text: `YYYY-MM-DD`,
+  or `YYYY-MM` / `YYYY` where a partial date makes sense. They never shift
+  with a time zone.
+- **Archive and trash**: `archived_at` hides a record from lists but keeps it;
+  `deleted_at` puts it in the trash, restorable until emptied. Lists filter
+  both. Hard deletes cascade to everything that hangs off the record.
+
+## Tables
+
+| Table                                 | What it holds                                                                                                                                                                                                                                     |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `people`                              | Name, nickname, summary, how you met (`how_we_met`, `met_on`, `introduced_by_id`), where they live (`city`, `region`, `country`, `time_zone`, `latitude`, `longitude`), circle and cadence, `last_touch_at`, `snoozed_until`, `starred`, `source` |
+| `contact_methods`                     | Emails, phones, links, addresses; `normalized` for lookups and duplicate finding                                                                                                                                                                  |
+| `companies`, `positions`              | Companies and who works there; `ended_on` null means current                                                                                                                                                                                      |
+| `circles`                             | Inner circle (14 days), Close (30), Network (90), Acquaintances (none), seeded by the migration                                                                                                                                                   |
+| `touches`, `touch_people`             | Each time you were in touch (call, text, meet…), with everyone who was there                                                                                                                                                                      |
+| `notes`, `note_mentions`              | Markdown notes about a person or company; every `@[Name](per_…)` in the body is a mention row                                                                                                                                                     |
+| `talking_points`                      | "Talk about next time", ticked off (`done_at`, `touch_id`) when you log a touch                                                                                                                                                                   |
+| `reminders`                           | To-dos by day, with `repeat` and `snoozed_until`                                                                                                                                                                                                  |
+| `important_dates`                     | Birthdays, anniversaries, other yearly dates; year optional; `remind_days_before` (null = none)                                                                                                                                                   |
+| `relationships`                       | "B is A's partner/child/…": stored once, read from both sides; `related_name` when B isn't in the CRM                                                                                                                                             |
+| `tags`, `person_tags`, `company_tags` | Tags, case-insensitively unique                                                                                                                                                                                                                   |
+| `jobs`                                | Background work queue (see `packages/db/src/jobs.ts`)                                                                                                                                                                                             |
+| `search_index`                        | FTS5 over people, companies and notes, kept current by triggers                                                                                                                                                                                   |
+| `app_settings`, `users`, `sessions`   | Settings, the owner account, sign-ins                                                                                                                                                                                                             |
+
+## Rules the code keeps
+
+These live in `apps/web/src/server/model/mutations.ts`. Use those functions
+rather than writing the tables directly, so derived data stays right:
+
+- **Last touch.** `logTouch` and `deleteTouch` recompute `people.last_touch_at`
+  for everyone involved. Cadence health is computed from it
+  (`touchHealth` in `@crm/core`), counting from `created_at` for someone with
+  no touches yet.
+- **Mentions.** `createNote` and `updateNote` rewrite `note_mentions` from the
+  body. A note shows on its subject's timeline and on the timeline of
+  everyone it mentions.
+- **Search.** Needs nothing: triggers update `search_index` on every write,
+  including a person's emails, phones, city and employer. Query it with
+  `searchIndex()` from `@crm/db`.
+
+## Adding to the schema
+
+Edit `packages/db/src/schema`, run `pnpm db:generate`, bump
+`EXPECTED_MIGRATION_COUNT` in `packages/db/src/migrations-meta.ts`, and add a
+line here. Never edit a migration that has shipped. For SQL Drizzle can't
+express (triggers, FTS), use `pnpm --filter @crm/db exec drizzle-kit generate --custom --name <name>`.

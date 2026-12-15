@@ -1,0 +1,28 @@
+import { notFound } from 'next/navigation';
+import { CompanyForm } from '@/components/person-forms';
+import { archiveCompany, trashCompany } from '@/server/actions';
+import { getCompany } from '@/server/companies';
+import { quietButtonClass } from '@/components/ui';
+
+export const metadata = { title: 'Edit company' };
+
+export default async function EditCompanyPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const data = getCompany(id);
+  if (!data) notFound();
+  const c = data.company;
+  return (
+    <div className="mx-auto max-w-2xl">
+      <h1 className="mb-6 text-xl font-semibold">Edit {c.name}</h1>
+      <CompanyForm company={c} />
+      <div className="mt-12 flex gap-3 border-t border-neutral-200 pt-6 dark:border-neutral-800">
+        <form action={archiveCompany.bind(null, id, !c.archivedAt)}>
+          <button className={quietButtonClass}>{c.archivedAt ? 'Unarchive' : 'Archive'}</button>
+        </form>
+        <form action={trashCompany.bind(null, id)}>
+          <button className={`${quietButtonClass} text-red-600`}>Move to trash</button>
+        </form>
+      </div>
+    </div>
+  );
+}

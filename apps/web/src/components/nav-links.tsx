@@ -1,0 +1,34 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+
+const LINKS = [
+  { href: '/people', label: 'People' },
+  { href: '/companies', label: 'Companies' },
+];
+
+export function NavLinks() {
+  const path = usePathname();
+  return (
+    <nav className="flex gap-1 text-sm">
+      {LINKS.map((l) => {
+        const active = path.startsWith(l.href);
+        return (
+          <Link
+            key={l.href}
+            href={l.href}
+            aria-current={active ? 'page' : undefined}
+            className={`rounded-md px-2.5 py-1 ${
+              active
+                ? 'bg-neutral-200 font-medium dark:bg-neutral-800'
+                : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-900'
+            }`}
+          >
+            {l.label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}

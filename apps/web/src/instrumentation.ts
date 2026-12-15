@@ -20,4 +20,7 @@ export async function register() {
   // Nightly backups to the folder picked in Settings → Backups.
   const { startBackupSchedule } = await import('./server/ops/backup-runner');
   startBackupSchedule();
+  // The morning digest, reminders and birthdays (Settings → Notifications).
+  const { startNotifySchedule } = await import('./server/notify/runner');
+  startNotifySchedule();
 }

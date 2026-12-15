@@ -146,7 +146,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     /// `<App>.app/Contents/MacOS/<exe> --self-test`: start the server exactly
     /// as the app does, check that it answers (health, the setup page, the
-    /// app's own API, a backup), stop, and exit 0 or 1. CI runs this on real
+    /// app's own API, notifications, a backup), stop, and exit 0 or 1. CI runs this on real
     /// Macs for every build. Point CRM_DATA_DIR at a temporary folder.
     private func runSelfTest() {
         Task {
@@ -162,6 +162,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 await model.refresh()
                 ok = model.status != nil && model.backups != nil && model.access != nil
                 notes.append("local api: \(ok)")
+            }
+            if ok {
+                ok = await model.notificationsEndpointWorks()
+                notes.append("notifications api: \(ok)")
             }
             if ok {
                 await model.backUpNow()

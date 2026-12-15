@@ -34,6 +34,8 @@ are defined in `packages/db/src/schema/` and created by the migrations in
 | `jobs`                                | Background work queue (see `packages/db/src/jobs.ts`)                                                                                                                                                                                             |
 | `search_index`                        | FTS5 over people, companies and notes, kept current by triggers                                                                                                                                                                                   |
 | `app_settings`, `users`, `sessions`   | Settings, the owner account, sign-ins (`remember`: 90 days sliding)                                                                                                                                                                               |
+| `external_links`                      | Which Apple Contacts card is which person (`source`, `external_id`); a null `person_id` means "don't bring this card in"                                                                                                                          |
+| `sync_suggestions`                    | The review queue on /suggestions: people to add, details to fill in, meetings to log. See "Contacts and calendar sync" below                                                                                                                      |
 | `passkeys`, `auth_challenges`         | Face ID / Touch ID passkeys, each bound to the host name it was made on (`rp_id`); one-time WebAuthn challenges. See docs/passkeys.md                                                                                                             |
 
 ## Rules the code keeps
@@ -95,3 +97,30 @@ the columns above:
   touch if the line says how you were in touch, or saves a note.
 - **Weekly review** stores when it was last finished in `app_settings`
   under `review.last_finished_at`.
+
+## Contacts and calendar sync
+
+The Mac app reads Apple Contacts and the Mac's calendars (with permission)
+and posts them to `/api/local/contacts/sync` and `/api/local/calendar/sync`.
+`apps/web/src/server/model/sync.ts` turns them into rows in
+`sync_suggestions`, shown on `/suggestions`. Nothing about a person changes
+until a suggestion is accepted.
+
+- **Contacts.** A card that shares an email, phone or profile with someone is
+  linked to them in `external_links` at once; then whatever the card has that
+  the person lacks becomes a `contact_update` (only additions, never
+  overwrites; accepting runs `importContacts` with `mergeIntoId`). A card
+  matching only by full name is a `contact_update` marked `sameNameOnly`,
+  linked only when accepted. Anything else is a `contact_new`. Dismissing a
+  `contact_new` links the card to null so it never comes back; a dismissed
+  update comes back only when the card gains something new. Cards that leave
+  Contacts drop their pending suggestions; nothing is ever deleted here.
+- **Calendar.** A past, timed event whose guests include people here (by
+  email), that you didn't decline and that has at most `maxAttendees` guests,
+  becomes a `meeting` (accepting logs a `meet` or `video` touch at its start
+  time). Skipped if you already logged a touch with them within six hours.
+  With `autoLogMeetings` on (app_settings `sync.settings`) the touch is logged
+  at once and the row is stored as accepted. Event ids are
+  `<calendar id>@<start epoch>`, so each repeat of a repeating event counts.
+- Last-run summaries live in app_settings `sync.contacts.last` and
+  `sync.calendar.last`. Merging people moves their links and suggestions.

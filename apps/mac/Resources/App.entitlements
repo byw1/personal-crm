@@ -5,5 +5,10 @@
   <!-- Not sandboxed: it runs a web server for your other devices. -->
   <key>com.apple.security.automation.apple-events</key>
   <true/>
+  <!-- Hardened runtime: needed to ask for Contacts and Calendar (Contacts & Calendar screen). -->
+  <key>com.apple.security.personal-information.addressbook</key>
+  <true/>
+  <key>com.apple.security.personal-information.calendars</key>
+  <true/>
 </dict>
 </plist>

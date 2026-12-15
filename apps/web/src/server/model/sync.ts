@@ -475,7 +475,7 @@ export interface CalendarSyncResult {
 export function syncCalendar(
   db: Database,
   events: CalendarEvent[],
-  opts: { now?: Date } = {},
+  opts: { now?: Date; from?: Date | null; to?: Date | null } = {},
 ): CalendarSyncResult {
   const now = opts.now ?? new Date();
   const settings = syncSettings(db);
@@ -497,11 +497,13 @@ export function syncCalendar(
     if (key && !byEmail.has(key)) byEmail.set(key, { id: r.personId, name: fullName(r) });
   }
 
+  const seenIds = new Set<string>();
   db.transaction((tx) => {
     const t = tx as unknown as Database;
     for (const e of events) {
       if (!e || typeof e.id !== 'string' || !e.id) continue;
       result.seen++;
+      seenIds.add(e.id);
       const start = new Date(e.start);
       const end = new Date(e.end);
       if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) continue;
@@ -585,6 +587,25 @@ export function syncCalendar(
         })
       )
         result.changed++;
+    }
+    // With the window it read, a pending meeting in it that's gone (moved,
+    // cancelled, or you were taken off it) is dropped.
+    if (opts.from && opts.to) {
+      const gone = t
+        .select({ id: syncSuggestions.id, externalId: syncSuggestions.externalId })
+        .from(syncSuggestions)
+        .where(
+          and(
+            eq(syncSuggestions.source, CALENDAR_SOURCE),
+            eq(syncSuggestions.status, 'pending'),
+            gte(syncSuggestions.occurredAt, opts.from),
+            lte(syncSuggestions.occurredAt, opts.to),
+          ),
+        )
+        .all()
+        .filter((s) => !seenIds.has(s.externalId))
+        .map((s) => s.id);
+      if (gone.length) t.delete(syncSuggestions).where(inArray(syncSuggestions.id, gone)).run();
     }
     result.pending = countPending(t, ['meeting']);
   });

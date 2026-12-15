@@ -51,6 +51,12 @@
   <array>
     <string>_http._tcp</string>
   </array>
+  <key>NSContactsUsageDescription</key>
+  <string>__NAME__ suggests people to add and details to fill in from your contacts. It all stays on this Mac.</string>
+  <key>NSCalendarsUsageDescription</key>
+  <string>__NAME__ suggests logging meetings you had with people in it. It all stays on this Mac.</string>
+  <key>NSCalendarsFullAccessUsageDescription</key>
+  <string>__NAME__ suggests logging meetings you had with people in it. It all stays on this Mac.</string>
   <key>NSAppleEventsUsageDescription</key>
   <string>__NAME__ asks for your password once to make this Mac start again after a power cut.</string>
 </dict>

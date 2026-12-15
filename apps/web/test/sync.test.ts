@@ -291,6 +291,24 @@ describe('calendar sync', () => {
     expect(ada).toBeTruthy();
   });
 
+  it('drops a pending meeting that left the window it read', () => {
+    personWithEmail('Ada', 'ada@example.com');
+    syncCalendar(db, [event()], { now: NOW });
+    expect(pendingCounts(db).meeting).toBe(1);
+    const window = { from: new Date('2026-12-01T00:00:00Z'), to: NOW };
+    syncCalendar(
+      db,
+      [event({ id: 'E1-moved', start: '2026-12-14T18:00:00Z', end: '2026-12-14T19:00:00Z' })],
+      {
+        now: NOW,
+        ...window,
+      },
+    );
+    expect(pendingSuggestions(db, 'meeting').map((s) => s.payload.start)).toEqual([
+      '2026-12-14T18:00:00.000Z',
+    ]);
+  });
+
   it('checks its settings', () => {
     expect(() => saveSyncSettings(db, { maxAttendees: 1 })).toThrow(m.InputError);
     expect(saveSyncSettings(db, { maxAttendees: 30 }).maxAttendees).toBe(30);

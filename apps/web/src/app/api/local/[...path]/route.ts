@@ -40,7 +40,7 @@ export const dynamic = 'force-dynamic';
  *   POST backups/restore   { name }
  *   GET  sync              suggestion counts, last syncs, calendar settings
  *   POST contacts/sync     { contacts: AppleContact[], complete } from Apple Contacts
- *   POST calendar/sync     { events: CalendarEvent[] } from the Mac's calendars
+ *   POST calendar/sync     { events: CalendarEvent[], from, to } from the Mac's calendars
  *
  * The two sync routes only add suggestions to /suggestions (see
  * server/model/sync.ts); nothing about a person changes until it's accepted.
@@ -123,9 +123,19 @@ export async function POST(req: Request, { params }: Ctx) {
       return Response.json(result);
     }
     case 'calendar/sync': {
-      const body = (await req.json().catch(() => null)) as { events?: CalendarEvent[] } | null;
+      const body = (await req.json().catch(() => null)) as {
+        events?: CalendarEvent[];
+        from?: string;
+        to?: string;
+      } | null;
       if (!body || !Array.isArray(body.events)) return fail('Send { events: [...] }.');
-      return Response.json(syncCalendar(getDb(), body.events));
+      const day = (v?: string) => {
+        const d = v ? new Date(v) : null;
+        return d && !Number.isNaN(d.getTime()) ? d : null;
+      };
+      return Response.json(
+        syncCalendar(getDb(), body.events, { from: day(body.from), to: day(body.to) }),
+      );
     }
     default:
       return notFound();

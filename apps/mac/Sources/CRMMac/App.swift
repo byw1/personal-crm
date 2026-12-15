@@ -164,6 +164,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 notes.append("local api: \(ok)")
             }
             if ok {
+                // The sync routes answer (empty lists: this reads no real Contacts).
+                ok = await model.syncSelfTest()
+                notes.append("sync api: \(ok)")
+            }
+            if ok {
                 await model.backUpNow()
                 ok = model.backups?.files.isEmpty == false
                 notes.append("backup: \(ok)")

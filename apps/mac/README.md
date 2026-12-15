@@ -34,15 +34,17 @@ right-click → Open. For a Developer ID build, set these repository secrets:
 
 ## How it fits together
 
-| File              | What it does                                                                                                                    |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `App.swift`       | Menu bar item, windows, first-run welcome, `--self-test`.                                                                       |
-| `Server.swift`    | Runs `migrate` then `next start` with the bundled Node; restarts on crash or hang; announces `crm.local`.                       |
-| `LocalAPI.swift`  | Talks to the CRM's `/api/local/*` routes with a per-launch token (`CRM_LOCAL_TOKEN`). Anything without the token gets a 404.    |
-| `Updater.swift`   | Checks GitHub releases, verifies the download, swaps the app, and rolls back the app and database if the new one isn't healthy. |
-| `MacSystem.swift` | Login item, staying awake, restart after power failure, System Settings links.                                                  |
-| `Screens.swift`   | Home, Phone & devices, Backups, Updates, Status.                                                                                |
-| `Brand.swift`     | Name, slug and repo, read from Info.plist, which the build fills in from `packages/brand`.                                      |
+| File               | What it does                                                                                                                     |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| `App.swift`        | Menu bar item, windows, first-run welcome, `--self-test`.                                                                        |
+| `Server.swift`     | Runs `migrate` then `next start` with the bundled Node; restarts on crash or hang; announces `crm.local`.                        |
+| `LocalAPI.swift`   | Talks to the CRM's `/api/local/*` routes with a per-launch token (`CRM_LOCAL_TOKEN`). Anything without the token gets a 404.     |
+| `Sync.swift`       | Reads Apple Contacts and the Mac's calendars (with permission) and posts them to `/api/local/contacts/sync` and `calendar/sync`. |
+| `SyncScreen.swift` | Contacts & Calendar: the on/off switches, calendars to read, last sync.                                                          |
+| `Updater.swift`    | Checks GitHub releases, verifies the download, swaps the app, and rolls back the app and database if the new one isn't healthy.  |
+| `MacSystem.swift`  | Login item, staying awake, restart after power failure, System Settings links.                                                   |
+| `Screens.swift`    | Home, Phone & devices, Backups, Updates, Status.                                                                                 |
+| `Brand.swift`      | Name, slug and repo, read from Info.plist, which the build fills in from `packages/brand`.                                       |
 
 The CRM knows it runs inside the app from `CRM_RUNTIME=mac-app`: the web
 Settings pages then hand updates and restarts to the app (by writing

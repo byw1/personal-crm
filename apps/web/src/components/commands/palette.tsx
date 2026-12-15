@@ -42,6 +42,10 @@ export function Palette() {
   const { commands, ctx, paletteOpen, initialQuery } = useCommands();
   const [query, setQuery] = useState('');
   const [hits, setHits] = useState<PaletteHit[]>([]);
+  // The query `hits` answer. Until it catches up with what's typed, Enter
+  // waits, so "jane⏎" opens Jane instead of adding a second Jane.
+  const [hitsFor, setHitsFor] = useState('');
+  const [enterQueued, setEnterQueued] = useState(false);
   const [recents, setRecents] = useState<Recent[]>([]);
   const [active, setActive] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -68,12 +72,15 @@ export function Palette() {
     const q = query.trim();
     if (!q) {
       setHits([]);
+      setHitsFor('');
       return;
     }
     let stale = false;
     const t = setTimeout(async () => {
       const res = await paletteSearch(q).catch(() => []);
-      if (!stale) setHits(res);
+      if (stale) return;
+      setHits(res);
+      setHitsFor(q);
     }, 90);
     return () => {
       stale = true;
@@ -172,13 +179,12 @@ export function Palette() {
   }, [query, hits, commands, recents, ctx]);
 
   useEffect(() => setActive(0), [query, hits]);
+  const searching = query.trim() !== '' && hitsFor !== query.trim();
   useEffect(() => {
     listRef.current
       ?.querySelector(`[data-index="${active}"]`)
       ?.scrollIntoView({ block: 'nearest' });
   }, [active]);
-
-  if (!paletteOpen) return null;
 
   const perform = (row: Row | undefined) => {
     if (!row) return;
@@ -188,6 +194,16 @@ export function Palette() {
     });
   };
 
+  // Enter pressed while results were on their way: act once they're in.
+  useEffect(() => {
+    if (!enterQueued || searching) return;
+    setEnterQueued(false);
+    perform(rows[0]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enterQueued, searching]);
+
+  if (!paletteOpen) return null;
+
   const onKeyDown = (e: React.KeyboardEvent) => {
     const down = e.key === 'ArrowDown' || (e.ctrlKey && e.key === 'n');
     const up = e.key === 'ArrowUp' || (e.ctrlKey && e.key === 'p');
@@ -196,7 +212,8 @@ export function Palette() {
       setActive((a) => (rows.length ? (a + (down ? 1 : -1) + rows.length) % rows.length : 0));
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      perform(rows[active]);
+      if (searching && active === 0) setEnterQueued(true);
+      else perform(rows[active]);
     } else if (e.key === 'Escape') {
       e.preventDefault();
       ctx.closePalette();
@@ -226,7 +243,10 @@ export function Palette() {
             ref={inputRef}
             data-palette-input
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setEnterQueued(false);
+            }}
             onKeyDown={onKeyDown}
             placeholder="Find someone, or type a command…"
             aria-label="Search people, companies, notes and commands"

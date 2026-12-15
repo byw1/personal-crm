@@ -77,6 +77,8 @@ describe('search index', () => {
       .get();
     const [hit] = searchIndex(db, 'marath');
     expect(hit).toMatchObject({ kind: 'note', id: n.id, parentId: p.id });
+    // The snippet comes from the note's text (notes have no title).
+    expect(hit!.snippet).toContain('[marathon]');
     db.delete(notes).where(eq(notes.id, n.id)).run();
     expect(searchIndex(db, 'marath')).toEqual([]);
   });

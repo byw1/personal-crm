@@ -1,0 +1,94 @@
+import { timeAgo } from '@crm/core';
+import { db } from '@/server/db';
+import { pendingSuggestions, syncStatus, type SyncRun } from '@/server/model/sync';
+import {
+  BulkButtons,
+  SuggestionCard,
+  SyncSettingsForm,
+  type SuggestionView,
+} from '@/components/suggestions';
+import { Empty, Section } from '@/components/ui';
+
+export const metadata = { title: 'Suggestions' };
+export const dynamic = 'force-dynamic';
+
+function last(run: SyncRun | null, what: string) {
+  if (!run) return `${what}: not synced yet`;
+  return `${what}: synced ${timeAgo(new Date(run.at))}, ${run.seen} read`;
+}
+
+/**
+ * The review queue for what the Mac app reads from Apple Contacts and the
+ * calendar. Nothing changes in the CRM until you say so here.
+ */
+export default function SuggestionsPage() {
+  const d = db();
+  const status = syncStatus(d);
+  const all: SuggestionView[] = pendingSuggestions(d);
+  const groups: { kind: SuggestionView['kind']; title: string; hint: string }[] = [
+    {
+      kind: 'meeting',
+      title: 'Meetings to log',
+      hint: 'Past meetings on your calendar with people here. Tap someone to leave them out.',
+    },
+    {
+      kind: 'contact_update',
+      title: 'Details from Contacts',
+      hint: 'What Apple Contacts has that the CRM doesn’t. Filling in only adds; it never replaces.',
+    },
+    {
+      kind: 'contact_new',
+      title: 'New from Contacts',
+      hint: 'People in Apple Contacts who aren’t here yet.',
+    },
+  ];
+  const neverSynced = !status.contacts && !status.calendar;
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-6">
+      <header>
+        <h1 className="text-2xl font-semibold tracking-tight">Suggestions</h1>
+        <p className="text-sm text-neutral-500">
+          {last(status.contacts, 'Contacts')} · {last(status.calendar, 'Calendar')}
+        </p>
+      </header>
+
+      {neverSynced ? (
+        <Section title="Bring in Contacts and your calendar">
+          <p className="text-sm">
+            The Mac app can read Apple Contacts and the calendars on your Mac (iCloud, Google,
+            Exchange: whatever you’ve added to Calendar) and suggest people to add, details to fill
+            in, and meetings to log. Open the app, go to <strong>Contacts &amp; Calendar</strong>,
+            and turn them on. Everything stays on your Mac.
+          </p>
+        </Section>
+      ) : all.length === 0 ? (
+        <Empty>You’re all caught up. New suggestions show up here after each sync.</Empty>
+      ) : null}
+
+      {groups.map((g) => {
+        const items = all.filter((s) => s.kind === g.kind);
+        if (!items.length) return null;
+        return (
+          <Section
+            key={g.kind}
+            id={g.kind}
+            title={`${g.title} · ${items.length}`}
+            action={<BulkButtons kind={g.kind} count={items.length} />}
+          >
+            <p className="text-xs text-neutral-500">{g.hint}</p>
+            <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
+              {items.map((s) => (
+                <SuggestionCard key={s.id} s={s} />
+              ))}
+            </ul>
+          </Section>
+        );
+      })}
+
+      <Section title="Calendar settings">
+        <SyncSettingsForm settings={status.settings} />
+      </Section>
+    </div>
+  );
+}

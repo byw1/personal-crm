@@ -131,23 +131,28 @@ export interface PaletteHit {
 export async function paletteSearch(q: string): Promise<PaletteHit[]> {
   await requireUser();
   if (!q.trim()) return [];
-  return searchIndex(db(), q, { limit: 12 }).map((h) => ({
-    kind: h.kind,
-    id: h.id,
-    title: h.kind === 'note' ? `Note: ${h.title}` : h.title,
-    subtitle: (() => {
-      const plain = h.snippet?.replace(/\[|\]/g, '').trim();
-      return plain && plain !== h.title ? plain : null;
-    })(),
-    href:
-      h.kind === 'person'
-        ? `/people/${h.id}`
-        : h.kind === 'company'
-          ? `/companies/${h.id}`
-          : h.parentId?.startsWith('co_')
-            ? `/companies/${h.parentId}`
-            : `/people/${h.parentId}`,
-  }));
+  return searchIndex(db(), q, { limit: 12 }).map((h) => {
+    // The snippet marks the match with [ ]; mentions are stored as @[Name](id).
+    const plain = h.snippet
+      ?.replace(/@\[([^\]\n]+)\]\([^)]+\)/g, '@$1')
+      .replace(/\[|\]|\*\*/g, '')
+      .trim();
+    return {
+      kind: h.kind,
+      id: h.id,
+      // Notes have no title of their own: show the matching text instead.
+      title: h.kind === 'note' ? `Note: ${plain || 'untitled'}` : h.title,
+      subtitle: h.kind !== 'note' && plain && plain !== h.title ? plain : null,
+      href:
+        h.kind === 'person'
+          ? `/people/${h.id}`
+          : h.kind === 'company'
+            ? `/companies/${h.id}`
+            : h.parentId?.startsWith('co_')
+              ? `/companies/${h.parentId}`
+              : `/people/${h.parentId}`,
+    };
+  });
 }
 
 /** "Add Jane Doe" from the palette: first word is the first name, the rest the last. */

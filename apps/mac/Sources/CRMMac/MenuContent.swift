@@ -71,6 +71,7 @@ struct MenuContent: View {
                 menuButton("Phone & devices", "iphone", key: "2") { showWindow(.devices) }
                 menuButton("Backups", "externaldrive.badge.timemachine", key: "3") { showWindow(.backups) }
                 menuButton("Status", "waveform.path.ecg", key: "5") { showWindow(.status) }
+                menuButton("Contacts & Calendar", "person.2.circle", key: "6") { showWindow(.sync) }
                 menuButton("Quit \(Brand.name)…", "power", key: "q", action: quit)
             }
         }

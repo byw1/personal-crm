@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import Foundation
 
 /// Everything the screens show, refreshed from the running server.
@@ -6,6 +7,7 @@ import Foundation
 final class AppModel: ObservableObject {
     let server = ServerController()
     let updater = Updater()
+    let sync = SyncController()
     let notifier = Notifier()
 
     @Published private(set) var status: SystemStatus?
@@ -39,6 +41,7 @@ final class AppModel: ObservableObject {
 
     private var api: LocalAPI { LocalAPI(base: server.localURL, token: server.token) }
     private var poller: Timer?
+    private var forward: AnyCancellable?
 
     // MARK: Life cycle
 
@@ -51,6 +54,13 @@ final class AppModel: ObservableObject {
             await server.start()
         }
         await refresh()
+        // Screens watch this model; pass the sync controller's changes on.
+        forward = sync.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
+        sync.start { [weak self] in
+            guard let self, self.server.phase.isRunning else { return nil }
+            return self.api
+        }
+        await sync.syncNow()
         poller = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in
             Task { @MainActor in await self?.tick() }
         }
@@ -95,6 +105,7 @@ final class AppModel: ObservableObject {
         if let ss { status = ss }
         if let aa { access = aa }
         if let bb { backups = bb }
+        await sync.refreshStatus()
     }
 
     // MARK: Actions
@@ -153,6 +164,19 @@ final class AppModel: ObservableObject {
         await server.restart()
         busy = nil
         await refresh()
+    }
+
+    /// For `--self-test`: the sync routes take an empty sync and report status.
+    func syncSelfTest() async -> Bool {
+        do {
+            _ = try await api.post("contacts/sync", body: ContactsPayload(contacts: [], complete: false), as: ContactsSyncResult.self)
+            let now = SyncController.iso(Date())
+            _ = try await api.post("calendar/sync", body: CalendarPayload(events: [], from: now, to: now), as: CalendarSyncResult.self)
+            return (try await api.get("sync", as: SyncStatus.self)).contacts != nil
+        } catch {
+            print("[self-test] sync: \(error.localizedDescription)")
+            return false
+        }
     }
 
     private func perform(_ label: String, _ work: @MainActor () async throws -> String) async {

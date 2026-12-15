@@ -9,6 +9,7 @@ import {
   reviewStatus,
   upcomingDates,
 } from '@/server/model/today';
+import { pendingCounts } from '@/server/model/sync';
 import { AddReminderForm, DueList, ReminderList } from '@/components/check-in';
 import { QuickCapture } from '@/components/quick-capture';
 import { Empty, Section, buttonClass } from '@/components/ui';
@@ -59,6 +60,7 @@ export default async function TodayPage({
   const recent = recentActivity(d, now, 7, 8);
   const review = reviewStatus(d, now);
   const showAll = sp.due === 'all';
+  const suggestions = pendingCounts(d);
 
   return (
     <div className="space-y-6">
@@ -95,6 +97,29 @@ export default async function TodayPage({
       </header>
 
       <QuickCapture autoFocus={false} />
+
+      {suggestions.total > 0 ? (
+        <Link
+          href="/suggestions"
+          className="flex items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-white px-4 py-3 text-sm hover:bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:bg-neutral-800"
+        >
+          <span>
+            <span className="font-medium">From your Mac: </span>
+            {[
+              suggestions.meeting
+                ? `${suggestions.meeting} meeting${suggestions.meeting === 1 ? '' : 's'} to log`
+                : null,
+              suggestions.contact_update
+                ? `${suggestions.contact_update} ${suggestions.contact_update === 1 ? 'person' : 'people'} to fill in`
+                : null,
+              suggestions.contact_new ? `${suggestions.contact_new} new from Contacts` : null,
+            ]
+              .filter(Boolean)
+              .join(', ')}
+          </span>
+          <span className="text-neutral-500">Review →</span>
+        </Link>
+      ) : null}
 
       {total === 0 ? (
         <Section title="Get started">

@@ -13,11 +13,32 @@ struct BrandMark: View {
             RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
                 .fill(Theme.gradient)
                 .shadow(color: Theme.accent.opacity(0.35), radius: size * 0.12, y: size * 0.06)
-            Image(systemName: "person.2.fill")
-                .font(.system(size: size * 0.42, weight: .semibold))
-                .foregroundStyle(.white)
+            MeetingMark().frame(width: size * 0.62, height: size * 0.62)
         }
         .frame(width: size, height: size)
+    }
+}
+
+/// The brand mark: two white circles that overlap, two people meeting, with
+/// the overlap a softer lens. Same drawing as packages/brand/assets/mark.svg.
+struct MeetingMark: View {
+    var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width
+            let d = w * 0.62
+            ZStack(alignment: .topLeading) {
+                circle(d, x: 0, y: (w - d) / 2).fill(.white)
+                circle(d, x: w - d, y: (w - d) / 2).fill(.white)
+                // The lens where they overlap, a softer tint of the accent.
+                circle(d, x: 0, y: (w - d) / 2).fill(Theme.accentLight.opacity(0.28))
+                    .mask(circle(d, x: w - d, y: (w - d) / 2))
+            }
+        }
+        .aspectRatio(1, contentMode: .fit)
+    }
+
+    private func circle(_ d: CGFloat, x: CGFloat, y: CGFloat) -> some Shape {
+        Circle().path(in: CGRect(x: x, y: y, width: d, height: d))
     }
 }
 

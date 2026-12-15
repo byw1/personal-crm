@@ -7,7 +7,7 @@ struct CRMMacApp: App {
 
     var body: some Scene {
         MenuBarExtra {
-            MenuContent(showWindow: { delegate.showMain($0) })
+            MenuContent(showWindow: { delegate.showMain($0) }, quit: { delegate.menuQuit() })
                 .environmentObject(delegate.model)
                 .environmentObject(delegate.model.server)
                 .environmentObject(delegate.model.updater)
@@ -30,6 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             return
         }
         AppLog.info("\(Brand.name) \(Brand.version) (\(Brand.build)) launched from \(Bundle.main.bundlePath)")
+        MainMenu.install(target: self)
         if MacSystem.runningOutsideApplications {
             offerMoveToApplications()
         }
@@ -61,6 +62,46 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         guard let event = NSAppleEventManager.shared().currentAppleEvent else { return false }
         return event.eventID == kAEOpenApplication
             && event.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
+    }
+
+    // MARK: Menu commands
+
+    @objc func menuOpenCRM() { model.openCRM() }
+
+    @objc func menuCheckForUpdates() {
+        showMain(.updates)
+        Task { await model.updater.check() }
+    }
+
+    @objc func menuShowScreen(_ sender: NSMenuItem) {
+        guard Screen.allCases.indices.contains(sender.tag) else { return }
+        showMain(Screen.allCases[sender.tag])
+    }
+
+    @objc func menuHelp() {
+        if let url = URL(string: "https://github.com/\(Brand.repo)/blob/main/docs/mac-mini.md") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    /// Quitting stops the CRM for every device, so ask once (with a
+    /// "don't ask again"). Updates and log-out quit without asking.
+    @objc func menuQuit() {
+        let key = "skipQuitConfirmation"
+        if !UserDefaults.standard.bool(forKey: key) {
+            let alert = NSAlert()
+            alert.messageText = "Quit \(Brand.name)?"
+            alert.informativeText = "Your phone and other devices can't reach it until you open the app again. Backups pause too."
+            alert.addButton(withTitle: "Quit")
+            alert.addButton(withTitle: "Cancel")
+            alert.showsSuppressionButton = true
+            alert.suppressionButton?.title = "Don't ask again"
+            NSApp.activate(ignoringOtherApps: true)
+            let answer = alert.runModal()
+            if alert.suppressionButton?.state == .on { UserDefaults.standard.set(true, forKey: key) }
+            guard answer == .alertFirstButtonReturn else { return }
+        }
+        NSApp.terminate(nil)
     }
 
     // MARK: Windows

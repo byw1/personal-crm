@@ -32,14 +32,16 @@ enum Brand {
 
 /// Colours and shapes shared by every screen.
 enum Theme {
-    static let accent = Color(red: 0.36, green: 0.33, blue: 0.93)
-    static let accentDeep = Color(red: 0.27, green: 0.20, blue: 0.75)
+    // "Ember", from packages/brand (#EF5A3C; icon gradient #FF7A59 → #D9402A).
+    static let accent = Color(red: 0.937, green: 0.353, blue: 0.235)
+    static let accentLight = Color(red: 1.0, green: 0.478, blue: 0.349)
+    static let accentDeep = Color(red: 0.851, green: 0.251, blue: 0.165)
     static let good = Color(red: 0.13, green: 0.68, blue: 0.42)
     static let warn = Color(red: 0.95, green: 0.62, blue: 0.10)
-    static let bad = Color(red: 0.90, green: 0.27, blue: 0.27)
+    static let bad = Color(red: 0.82, green: 0.13, blue: 0.30)
     static let corner: CGFloat = 14
 
     static var gradient: LinearGradient {
-        LinearGradient(colors: [accent, accentDeep], startPoint: .topLeading, endPoint: .bottomTrailing)
+        LinearGradient(colors: [accentLight, accentDeep], startPoint: .top, endPoint: .bottom)
     }
 }

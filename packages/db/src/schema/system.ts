@@ -48,6 +48,16 @@ export const sessions = sqliteTable(
       .default(nowMs)
       .$defaultFn(() => new Date()),
     userAgent: text('user_agent'),
+    /**
+     * A remembered device: its expiry slides forward with use (90 days from
+     * the last visit). Otherwise the cookie ends with the browser and the
+     * row a day after sign-in.
+     */
+    remember: integer('remember', { mode: 'boolean' }).notNull().default(true),
+    /** How this sign-in was made, shown in the device list. */
+    method: text('method', { enum: ['password', 'passkey'] })
+      .notNull()
+      .default('password'),
     createdAt: instant('created_at')
       .notNull()
       .default(nowMs)
@@ -55,6 +65,52 @@ export const sessions = sqliteTable(
   },
   (t) => [index('sessions_user_idx').on(t.userId)],
 );
+
+/**
+ * Passkeys (WebAuthn credentials): Touch ID, Face ID, a phone or a security
+ * key. A passkey belongs to one host name (`rp_id`), so one made on the
+ * Tailscale address works there and not on a LAN name; see
+ * packages/core/src/webauthn.ts.
+ */
+export const passkeys = sqliteTable(
+  'passkeys',
+  {
+    id: text('id').primaryKey().$defaultFn(genId('pk')),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** The credential id, base64url, as the browser sends it back. */
+    credentialId: text('credential_id').notNull().unique(),
+    /** COSE public key, base64url. */
+    publicKey: text('public_key').notNull(),
+    counter: integer('counter').notNull().default(0),
+    transports: text('transports', { mode: 'json' }).$type<string[]>(),
+    /** The host name it was made on (the WebAuthn RP ID). */
+    rpId: text('rp_id').notNull(),
+    /** Which password manager holds it (iCloud Keychain, Google…), when known. */
+    aaguid: text('aaguid'),
+    /** Synced across devices (iCloud Keychain and the like) rather than tied to one. */
+    backedUp: integer('backed_up', { mode: 'boolean' }).notNull().default(false),
+    name: text('name').notNull(),
+    lastUsedAt: instant('last_used_at'),
+    ...timestamps,
+  },
+  (t) => [index('passkeys_user_idx').on(t.userId)],
+);
+
+/**
+ * One-time WebAuthn challenges, looked up by the challenge the browser signs
+ * and deleted on use. They live five minutes.
+ */
+export const authChallenges = sqliteTable('auth_challenges', {
+  challenge: text('challenge').primaryKey(),
+  purpose: text('purpose', { enum: ['register', 'login'] }).notNull(),
+  /** Who is adding a passkey; null for sign-in. */
+  userId: text('user_id').references(() => users.id, { onDelete: 'cascade' }),
+  rpId: text('rp_id').notNull(),
+  origin: text('origin').notNull(),
+  expiresAt: instant('expires_at').notNull(),
+});
 
 /**
  * Background work, kept in the database (no Redis): reminder digests, nightly

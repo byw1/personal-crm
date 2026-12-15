@@ -3,6 +3,7 @@ import { EditPersonForm } from '@/components/person-forms';
 import { archivePerson, trashPerson } from '@/server/actions';
 import { allCircles, getPerson, personOptions } from '@/server/people';
 import { quietButtonClass } from '@/components/ui';
+import { UndoButton } from '@/components/shell/toast';
 
 export const metadata = { title: 'Edit' };
 
@@ -40,11 +41,16 @@ export default async function EditPersonPage({ params }: { params: Promise<{ id:
         <form action={archivePerson.bind(null, id, !p.archivedAt)}>
           <button className={quietButtonClass}>{p.archivedAt ? 'Unarchive' : 'Archive'}</button>
         </form>
-        <form action={trashPerson.bind(null, id)}>
-          <button className={`${quietButtonClass} text-red-600`}>Move to trash</button>
-        </form>
+        <UndoButton
+          action={trashPerson.bind(null, id)}
+          then="/people"
+          className={`${quietButtonClass} text-red-600`}
+        >
+          Move to trash
+        </UndoButton>
         <p className="w-full text-xs text-neutral-500">
-          Archiving hides someone from lists but keeps everything. The trash can be undone too.
+          Archiving hides someone from lists but keeps everything. Moving to the trash can be
+          undone.
         </p>
       </div>
     </div>

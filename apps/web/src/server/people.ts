@@ -64,7 +64,14 @@ export interface PeopleFilter {
   city?: string;
   companyId?: string;
   archived?: boolean;
-  sort?: 'name' | 'recent' | 'due';
+  starred?: boolean;
+  /** `due` = overdue; `soon` = due soon or overdue. */
+  health?: 'due' | 'soon';
+  /** `never` = no touches logged yet. */
+  touched?: 'never';
+  /** Added within this many days. */
+  addedWithinDays?: number;
+  sort?: 'name' | 'recent' | 'due' | 'added';
   limit?: number;
 }
 
@@ -83,6 +90,11 @@ export function listPeople(filter: PeopleFilter = {}): PersonCard[] {
     conds.push(
       filter.circleId === 'none' ? isNull(people.circleId) : eq(people.circleId, filter.circleId),
     );
+  }
+  if (filter.starred) conds.push(eq(people.starred, true));
+  if (filter.touched === 'never') conds.push(isNull(people.lastTouchAt));
+  if (filter.addedWithinDays && filter.addedWithinDays > 0) {
+    conds.push(sql`${people.createdAt} >= ${Date.now() - filter.addedWithinDays * 86_400_000}`);
   }
   if (filter.city) conds.push(sql`${people.city} = ${filter.city} collate nocase`);
   if (filter.tagId) {
@@ -104,12 +116,18 @@ export function listPeople(filter: PeopleFilter = {}): PersonCard[] {
     .orderBy(
       filter.sort === 'recent'
         ? sql`${people.lastTouchAt} desc nulls last`
-        : sql`${people.firstName} collate nocase, ${people.lastName} collate nocase`,
+        : filter.sort === 'added'
+          ? desc(people.createdAt)
+          : sql`${people.firstName} collate nocase, ${people.lastName} collate nocase`,
     )
     .limit(filter.limit ?? 500)
     .all();
 
-  const cards = toCards(rows);
+  let cards = toCards(rows);
+  if (filter.health) {
+    const keep = filter.health === 'due' ? ['due'] : ['due', 'soon'];
+    cards = cards.filter((c) => keep.includes(c.health));
+  }
   if (ids && !filter.sort) {
     // Keep search relevance order.
     const rank = new Map(ids.map((id, i) => [id, i]));

@@ -2,6 +2,8 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { formatPartialDate, timeAgo } from '@crm/core';
 import { getCompany } from '@/server/companies';
+import { trashCompany } from '@/server/actions';
+import { PageCommands } from '@/components/commands/page-commands';
 import { NoteForm } from '@/components/forms';
 import { Markdown } from '@/components/markdown';
 import { NoteCard } from '@/components/note-card';
@@ -19,6 +21,21 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
   const place = [c.city, c.region, c.country].filter(Boolean).join(', ');
   return (
     <div className="space-y-6">
+      <PageCommands
+        id="company"
+        recent={{ href: `/companies/${id}`, title: c.name, subtitle: place || c.domain }}
+        commands={[
+          { id: 'edit', title: `Edit ${c.name}`, shortcut: 'e', href: `/companies/${id}/edit` },
+          { id: 'note', title: 'Add a note', shortcut: 'n', focus: '#note-form textarea' },
+          {
+            id: 'trash',
+            title: `Move ${c.name} to the trash`,
+            keywords: ['delete', 'remove'],
+            action: trashCompany.bind(null, id),
+            then: '/companies',
+          },
+        ]}
+      />
       <header className="flex items-start gap-4">
         <div className="min-w-0 flex-1">
           <h1 className="text-2xl font-semibold tracking-tight">{c.name}</h1>

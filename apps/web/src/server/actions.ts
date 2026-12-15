@@ -4,12 +4,9 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import {
   companies,
-  contactMethods,
   eq,
-  importantDates,
   notes,
   positions,
-  relationships,
   searchIndex,
   talkingPoints,
   type Database,
@@ -23,6 +20,9 @@ import {
 import { db } from './db';
 import { requireUser } from './session';
 import * as m from './model/mutations';
+import { moveToTrash, restoreFromTrash } from './model/trash';
+import { removeDetail, restoreDetail, type DetailKind } from './model/detail-rows';
+import { rememberUndo, type UndoResult } from './undo';
 
 /**
  * Server actions for the people and company screens. Each checks the session,
@@ -67,6 +67,30 @@ const refreshPerson = (id: string) => {
   revalidatePath('/people');
 };
 
+/** Delete a small row on a person page, keeping a copy for Undo. */
+async function removeDetailAction(
+  personId: string,
+  kind: DetailKind,
+  id: string,
+  message: string,
+): Promise<UndoResult> {
+  await requireUser();
+  const snap = removeDetail(db(), kind, id);
+  refreshPerson(personId);
+  // A relationship shows on the other person's page too.
+  const other = snap?.row.relatedPersonId;
+  if (typeof other === 'string') refreshPerson(other);
+  return {
+    message,
+    undo: snap
+      ? rememberUndo(
+          () => restoreDetail(db(), snap),
+          [`/people/${personId}`, ...(typeof other === 'string' ? [`/people/${other}`] : [])],
+        )
+      : null,
+  };
+}
+
 // ─── People ───────────────────────────────────────────────────────────────────
 
 export async function createPersonAction(_prev: ActionState, form: FormData): Promise<ActionState> {
@@ -83,6 +107,9 @@ export async function createPersonAction(_prev: ActionState, form: FormData): Pr
       circleId: opt(form, 'circleId'),
       howWeMet: opt(form, 'howWeMet'),
       introducedById: opt(form, 'introducedById'),
+      link: opt(form, 'link'),
+      note: opt(form, 'note'),
+      source: str(form, 'source') === 'capture' ? 'capture' : 'manual',
     });
   });
   if (res?.error) return res;
@@ -137,18 +164,26 @@ export async function archivePerson(id: string, archived: boolean) {
   refreshPerson(id);
 }
 
-/** Moves to the trash; restorable until the trash is emptied. */
-export async function trashPerson(id: string) {
+/** Moves to the trash; restorable until the trash is emptied. The page offers Undo. */
+export async function trashPerson(id: string): Promise<UndoResult> {
   await requireUser();
-  m.updatePerson(db(), id, { deletedAt: new Date() });
-  revalidatePath('/people');
-  redirect('/people');
+  moveToTrash(db(), 'person', id);
+  refreshPerson(id);
+  revalidatePath('/trash');
+  return {
+    message: 'Moved to the trash.',
+    undo: rememberUndo(
+      () => restoreFromTrash(db(), 'person', id),
+      [`/people/${id}`, '/people', '/trash'],
+    ),
+  };
 }
 
 export async function restorePerson(id: string) {
   await requireUser();
-  m.updatePerson(db(), id, { deletedAt: null });
+  restoreFromTrash(db(), 'person', id);
   refreshPerson(id);
+  revalidatePath('/trash');
 }
 
 // ─── Details on the person page ───────────────────────────────────────────────
@@ -163,10 +198,8 @@ export async function addContactAction(_prev: ActionState, form: FormData): Prom
   return res;
 }
 
-export async function removeContact(personId: string, id: string) {
-  await requireUser();
-  db().delete(contactMethods).where(eq(contactMethods.id, id)).run();
-  refreshPerson(personId);
+export async function removeContact(personId: string, id: string): Promise<UndoResult> {
+  return removeDetailAction(personId, 'contact', id, 'Removed.');
 }
 
 export async function addPositionAction(_prev: ActionState, form: FormData): Promise<ActionState> {
@@ -195,10 +228,8 @@ export async function endPosition(personId: string, id: string, ended: boolean) 
   refreshPerson(personId);
 }
 
-export async function removePosition(personId: string, id: string) {
-  await requireUser();
-  db().delete(positions).where(eq(positions.id, id)).run();
-  refreshPerson(personId);
+export async function removePosition(personId: string, id: string): Promise<UndoResult> {
+  return removeDetailAction(personId, 'position', id, 'Job removed.');
 }
 
 export async function addDateAction(_prev: ActionState, form: FormData): Promise<ActionState> {
@@ -218,10 +249,8 @@ export async function addDateAction(_prev: ActionState, form: FormData): Promise
   return res;
 }
 
-export async function removeDate(personId: string, id: string) {
-  await requireUser();
-  db().delete(importantDates).where(eq(importantDates.id, id)).run();
-  refreshPerson(personId);
+export async function removeDate(personId: string, id: string): Promise<UndoResult> {
+  return removeDetailAction(personId, 'date', id, 'Date removed.');
 }
 
 export async function addRelationshipAction(
@@ -245,10 +274,8 @@ export async function addRelationshipAction(
   return res;
 }
 
-export async function removeRelationship(personId: string, id: string) {
-  await requireUser();
-  db().delete(relationships).where(eq(relationships.id, id)).run();
-  refreshPerson(personId);
+export async function removeRelationship(personId: string, id: string): Promise<UndoResult> {
+  return removeDetailAction(personId, 'relationship', id, 'Relationship removed.');
 }
 
 // ─── Talk about next time ─────────────────────────────────────────────────────
@@ -275,10 +302,8 @@ export async function completeTalkingPoint(personId: string, id: string, done: b
   refreshPerson(personId);
 }
 
-export async function removeTalkingPoint(personId: string, id: string) {
-  await requireUser();
-  db().delete(talkingPoints).where(eq(talkingPoints.id, id)).run();
-  refreshPerson(personId);
+export async function removeTalkingPoint(personId: string, id: string): Promise<UndoResult> {
+  return removeDetailAction(personId, 'talkingPoint', id, 'Removed.');
 }
 
 // ─── Notes ────────────────────────────────────────────────────────────────────
@@ -321,11 +346,23 @@ export async function pinNote(id: string, pinned: boolean) {
   refreshSubject(note?.personId ?? null, note?.companyId ?? null);
 }
 
-export async function deleteNote(id: string) {
+export async function deleteNote(id: string): Promise<UndoResult> {
   await requireUser();
-  db().update(notes).set({ deletedAt: new Date() }).where(eq(notes.id, id)).run();
+  moveToTrash(db(), 'note', id);
   const note = db().select().from(notes).where(eq(notes.id, id)).get();
   refreshSubject(note?.personId ?? null, note?.companyId ?? null);
+  revalidatePath('/trash');
+  return {
+    message: 'Note deleted.',
+    undo: rememberUndo(
+      () => restoreFromTrash(db(), 'note', id),
+      [
+        note?.personId ? `/people/${note.personId}` : '/people',
+        note?.companyId ? `/companies/${note.companyId}` : '/companies',
+        '/trash',
+      ],
+    ),
+  };
 }
 
 // ─── Touches ──────────────────────────────────────────────────────────────────
@@ -349,10 +386,18 @@ export async function logTouchAction(_prev: ActionState, form: FormData): Promis
   return res;
 }
 
-export async function deleteTouch(personId: string, id: string) {
+export async function deleteTouch(personId: string, id: string): Promise<UndoResult> {
   await requireUser();
   m.deleteTouch(db(), id);
   refreshPerson(personId);
+  revalidatePath('/trash');
+  return {
+    message: 'Touch deleted.',
+    undo: rememberUndo(
+      () => restoreFromTrash(db(), 'touch', id),
+      [`/people/${personId}`, '/people', '/trash'],
+    ),
+  };
 }
 
 // ─── Companies ────────────────────────────────────────────────────────────────
@@ -403,11 +448,19 @@ export async function archiveCompany(id: string, archived: boolean) {
   revalidatePath('/companies');
 }
 
-export async function trashCompany(id: string) {
+export async function trashCompany(id: string): Promise<UndoResult> {
   await requireUser();
-  db().update(companies).set({ deletedAt: new Date() }).where(eq(companies.id, id)).run();
+  moveToTrash(db(), 'company', id);
+  revalidatePath(`/companies/${id}`);
   revalidatePath('/companies');
-  redirect('/companies');
+  revalidatePath('/trash');
+  return {
+    message: 'Company moved to the trash.',
+    undo: rememberUndo(
+      () => restoreFromTrash(db(), 'company', id),
+      [`/companies/${id}`, '/companies', '/trash'],
+    ),
+  };
 }
 
 /** For the search box and @mention picker. */

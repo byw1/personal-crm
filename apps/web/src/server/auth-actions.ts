@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { hashPassword, verifyPassword, MIN_PASSWORD_LENGTH } from '@crm/core';
 import { eq, users } from '@crm/db';
 import { db } from './db';
+import { shouldOfferPasskey } from './passkey-context';
 import { createSession, destroySession, hasOwner } from './session';
 
 /**
@@ -57,16 +58,26 @@ export async function setupOwner(_prev: FormState, form: FormData): Promise<Form
   if (!userId) redirect('/login');
 
   await createSession(userId);
-  redirect('/');
+  // First run: offer a passkey where it works, then offer to bring in contacts.
+  const welcome = '/import?welcome=1';
+  redirect(
+    (await shouldOfferPasskey(userId))
+      ? `/passkey-setup?next=${encodeURIComponent(welcome)}`
+      : welcome,
+  );
 }
 
 const loginSchema = z.object({
   email: z.string().trim().toLowerCase().min(1),
   password: z.string().min(1),
+  remember: z.string().optional(),
 });
 
 export async function login(_prev: FormState, form: FormData): Promise<FormState> {
-  const wrong = { error: 'That email and password don’t match.', values: keep(form, 'email') };
+  const wrong = {
+    error: 'That email and password don’t match.',
+    values: keep(form, 'email', 'remember'),
+  };
   const parsed = loginSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return wrong;
   if (!(await hasOwner())) redirect('/setup');
@@ -78,8 +89,9 @@ export async function login(_prev: FormState, form: FormData): Promise<FormState
     : (await hashPassword(parsed.data.password), false);
   if (!user || !ok) return wrong;
 
-  await createSession(user.id);
-  redirect('/');
+  await createSession(user.id, { remember: parsed.data.remember === 'on', method: 'password' });
+  // First password sign-in on a phone or Mac: offer Face ID / Touch ID for next time.
+  redirect((await shouldOfferPasskey(user.id)) ? '/passkey-setup' : '/');
 }
 
 export async function logout(): Promise<void> {

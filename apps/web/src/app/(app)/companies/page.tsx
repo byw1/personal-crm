@@ -21,6 +21,7 @@ export default async function CompaniesPage({
             defaultValue={sp.q}
             placeholder="Search companies…"
             className={inputClass}
+            data-page-search
             aria-label="Search companies"
           />
         </form>
@@ -40,6 +41,7 @@ export default async function CompaniesPage({
             <li key={c.id}>
               <Link
                 href={`/companies/${c.id}`}
+                data-nav-item
                 className="flex items-center gap-3 px-4 py-3 hover:bg-neutral-50 dark:hover:bg-neutral-800/50"
               >
                 <div className="min-w-0 flex-1">

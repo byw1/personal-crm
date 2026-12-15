@@ -1,0 +1,32 @@
+import Link from 'next/link';
+import { allCircles } from '@/server/people';
+import { ImportFlow } from '@/components/import-flow';
+import { linkButtonClass } from '@/components/ui';
+
+export const metadata = { title: 'Import contacts' };
+
+type Search = Promise<Record<string, string | undefined>>;
+
+export default async function ImportPage({ searchParams }: { searchParams: Search }) {
+  const welcome = (await searchParams).welcome === '1';
+  return (
+    <div className="mx-auto max-w-4xl">
+      <h1 className="text-xl font-semibold">
+        {welcome ? 'Bring in the people you already know' : 'Import contacts'}
+      </h1>
+      <p className="mb-6 mt-1 text-sm text-neutral-500">
+        From Apple Contacts, Google Contacts or LinkedIn. You’ll see everyone before anything is
+        saved, and people you already have are filled in, not copied.
+        {welcome ? (
+          <>
+            {' '}
+            <Link href="/people" className={linkButtonClass}>
+              Skip for now
+            </Link>
+          </>
+        ) : null}
+      </p>
+      <ImportFlow circles={allCircles().map((c) => ({ id: c.id, name: c.name }))} />
+    </div>
+  );
+}

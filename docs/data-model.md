@@ -33,7 +33,8 @@ are defined in `packages/db/src/schema/` and created by the migrations in
 | `tags`, `person_tags`, `company_tags` | Tags, case-insensitively unique                                                                                                                                                                                                                   |
 | `jobs`                                | Background work queue (see `packages/db/src/jobs.ts`)                                                                                                                                                                                             |
 | `search_index`                        | FTS5 over people, companies and notes, kept current by triggers                                                                                                                                                                                   |
-| `app_settings`, `users`, `sessions`   | Settings, the owner account, sign-ins                                                                                                                                                                                                             |
+| `app_settings`, `users`, `sessions`   | Settings, the owner account, sign-ins (`remember`: 90 days sliding)                                                                                                                                                                               |
+| `passkeys`, `auth_challenges`         | Face ID / Touch ID passkeys, each bound to the host name it was made on (`rp_id`); one-time WebAuthn challenges. See docs/passkeys.md                                                                                                             |
 
 ## Rules the code keeps
 
@@ -47,6 +48,21 @@ rather than writing the tables directly, so derived data stays right:
 - **Mentions.** `createNote` and `updateNote` rewrite `note_mentions` from the
   body. A note shows on its subject's timeline and on the timeline of
   everyone it mentions.
+- **Import.** `importContacts` creates people or fills in ones you have
+  (only details they lack; a repeat import adds nothing). The preview that
+  decides which is `planImportContacts` in `model/imports.ts`; files are
+  parsed by `parseContactsFile` in `@crm/core` (vCard, Google, LinkedIn,
+  any CSV). Matching uses `contactKeys`: lowercase email, last 10 phone
+  digits, bare profile URL.
+- **Merge.** `mergePeople` moves everything from one person to another
+  (details, jobs, dates, notes, touches, talking points, reminders, tags,
+  relationships, introductions), rewrites `@mentions` of the dropped
+  person, recomputes last touch, then hard-deletes the dropped row. "Not a
+  duplicate" pairs live in `app_settings` (`duplicates.dismissed`).
+- **Bulk edit.** `bulkEditPeople` applies one change to many people in one
+  transaction.
+- **Capture key.** The iOS Shortcut's key is stored hashed in
+  `app_settings` (`capture.keyHash`); see `server/capture.ts`.
 - **Search.** Needs nothing: triggers update `search_index` on every write,
   including a person's emails, phones, city and employer. Query it with
   `searchIndex()` from `@crm/db`.
@@ -57,3 +73,25 @@ Edit `packages/db/src/schema`, run `pnpm db:generate`, bump
 `EXPECTED_MIGRATION_COUNT` in `packages/db/src/migrations-meta.ts`, and add a
 line here. Never edit a migration that has shipped. For SQL Drizzle can't
 express (triggers, FTS), use `pnpm --filter @crm/db exec drizzle-kit generate --custom --name <name>`.
+
+## The daily loop
+
+No new tables. Today, the weekly review and quick capture read and write
+the columns above:
+
+- **Who's due** (`duePeople` in `apps/web/src/server/model/today.ts`):
+  everyone not archived whose effective cadence (person's own, else their
+  circle's) has run out since `last_touch_at`, unless `snoozed_until` is
+  later. Changing a circle's cadence on `/circles` moves everyone in it.
+- **Snoozes** set `people.snoozed_until` to the start of a day, or
+  `reminders.snoozed_until` to the day itself. Presets ("next week" is the
+  coming Monday) are `snoozePresets` in `@crm/core`.
+- **Reminders** due on Today are open ones whose `due_on` (or later snooze)
+  is today or past. Ticking a repeating one marks it done and adds the next
+  occurrence as a new row (`completeReminder`).
+- **Quick capture** (`@crm/core` `parseCapture`, then
+  `server/model/capture.ts`) finds people by first name (and last name or
+  company when given), adds anyone new with `source = 'capture'`, then logs a
+  touch if the line says how you were in touch, or saves a note.
+- **Weekly review** stores when it was last finished in `app_settings`
+  under `review.last_finished_at`.

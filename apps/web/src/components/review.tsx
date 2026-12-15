@@ -217,9 +217,9 @@ export function WeeklyReview({ queue: initial }: { queue: ReviewCard[] }) {
             </button>
           ) : null}
         </div>
-        {error ? <p className="text-sm text-red-600">{error}</p> : null}
+        {error ? <p className="text-sm text-red-600 dark:text-red-400">{error}</p> : null}
       </article>
-      <p className="text-center text-xs text-neutral-400">
+      <p className="text-center text-xs text-neutral-500 dark:text-neutral-400">
         Snooze hides them until the day you pick. Skip leaves them due.
       </p>
     </div>

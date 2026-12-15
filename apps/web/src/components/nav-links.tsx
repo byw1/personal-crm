@@ -15,7 +15,7 @@ const isActive = (path: string, href: string) =>
 export function NavLinks() {
   const path = usePathname();
   return (
-    <nav className="flex gap-0.5 whitespace-nowrap text-sm lg:gap-1">
+    <nav aria-label="Main" className="flex gap-0.5 whitespace-nowrap text-sm lg:gap-1">
       {NAV_ITEMS.filter((l) => l.header).map((l) => {
         const active = isActive(path, l.href);
         return (
@@ -54,7 +54,7 @@ export function TabBar() {
         href={l.href}
         aria-current={active ? 'page' : undefined}
         className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] transition-colors ${
-          active ? 'font-semibold text-accent-600 dark:text-accent-400' : 'text-neutral-500'
+          active ? 'font-semibold text-accent-700 dark:text-accent-400' : 'text-neutral-500'
         }`}
       >
         <NavIcon href={l.href} fallback={l.icon} />

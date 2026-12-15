@@ -8,6 +8,7 @@ const PAGES = [
   '/lists',
   '/circles',
   '/review',
+  '/insights',
   '/data',
   '/import',
   '/trash',

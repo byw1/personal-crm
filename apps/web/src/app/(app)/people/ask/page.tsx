@@ -135,7 +135,7 @@ export default async function AskPage({ searchParams }: { searchParams: Search }
               archived={false}
             />
           )}
-          <p className="text-xs text-neutral-400">
+          <p className="text-xs text-neutral-500 dark:text-neutral-400">
             {people.length} {people.length === 1 ? 'person' : 'people'} · Claude turned your
             question into these filters; the matching is done here on your Mac.
           </p>

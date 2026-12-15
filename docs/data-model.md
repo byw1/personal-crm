@@ -98,6 +98,27 @@ the columns above:
 - **Weekly review** stores when it was last finished in `app_settings`
   under `review.last_finished_at`.
 
+## Insights
+
+No new tables. `/insights` and the "Keeping in touch" card on a person's
+page read touches and people through `apps/web/src/server/model/insights.ts`:
+one indexed join over `touches` × `touch_people` (read as plain rows) and
+the live people list, then the maths in `@crm/core` (`insights.ts`) runs in
+memory. About 120 ms for 40,000 touches and 3,000 people.
+
+- **Weeks** start Monday, server local time (`weekIndex`, `weekStart`).
+- **Streak**: weeks in a row with any touch; an empty current week doesn't
+  break it yet (shown as "log a touch this week to keep it going").
+- **On time**: a check-in is on time when it came within the person's
+  effective cadence of the one before; same-day repeats don't count.
+- **Circle health**: the same `touchHealth` as the dots. On track = nobody
+  overdue; slipping = up to a quarter overdue; overdue = more.
+- **Drifting**: 3+ touches, and now at least twice their median gap (a week
+  minimum) and 3+ weeks since. Snoozed people are left out.
+- **Most connected**: distinct people linked by relationships, introductions
+  either way, or being at the same touch (touches with more than 12 people
+  are ignored).
+
 ## Contacts and calendar sync
 
 The Mac app reads Apple Contacts and the Mac's calendars (with permission)

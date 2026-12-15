@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { activeMentionQuery, mentionToken } from '@crm/core/shared';
 import { searchPeopleAndCompanies } from '@/server/actions';
 import { inputClass } from './ui';
@@ -18,13 +18,17 @@ export function MentionTextarea({
   placeholder,
   rows = 3,
   autoFocus,
+  label,
 }: {
   name: string;
   defaultValue?: string;
   placeholder?: string;
   rows?: number;
   autoFocus?: boolean;
+  /** Accessible name; defaults to the placeholder. */
+  label?: string;
 }) {
+  const uid = useId();
   const ref = useRef<HTMLTextAreaElement>(null);
   const [query, setQuery] = useState<{ query: string; start: number } | null>(null);
   const [options, setOptions] = useState<Option[]>([]);
@@ -79,6 +83,9 @@ export function MentionTextarea({
         autoFocus={autoFocus}
         defaultValue={defaultValue}
         placeholder={placeholder}
+        aria-label={label ?? placeholder ?? 'Note'}
+        aria-describedby={`${uid}-hint`}
+        aria-controls={open ? `${uid}-list` : undefined}
         className={`${inputClass} resize-y`}
         onInput={update}
         onClick={update}
@@ -104,10 +111,17 @@ export function MentionTextarea({
           }
         }}
         aria-autocomplete="list"
-        aria-expanded={open}
       />
+      {/* A textarea can't point at the active option, so say it out loud instead. */}
+      <span className="sr-only" aria-live="polite">
+        {open && options[active]
+          ? `${options[active].name}, ${active + 1} of ${options.length}. Enter to insert.`
+          : ''}
+      </span>
       {open ? (
         <ul
+          id={`${uid}-list`}
+          aria-label="Mention"
           role="listbox"
           className="absolute left-0 right-0 top-full z-20 mt-1 max-h-64 overflow-auto rounded-md border border-neutral-200 bg-white py-1 text-sm shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
         >
@@ -125,14 +139,16 @@ export function MentionTextarea({
               }`}
             >
               <span>{o.name}</span>
-              <span className="text-xs text-neutral-400">
+              <span className="text-xs text-neutral-500 dark:text-neutral-400">
                 {o.kind === 'person' ? 'Person' : 'Company'}
               </span>
             </li>
           ))}
         </ul>
       ) : null}
-      <p className="mt-1 text-xs text-neutral-400">Markdown works. Type @ to mention someone.</p>
+      <p id={`${uid}-hint`} className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
+        Markdown works. Type @ to mention someone.
+      </p>
     </div>
   );
 }

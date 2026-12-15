@@ -264,7 +264,7 @@ export default async function TodayPage({
                       </Link>
                       <span className="text-neutral-500">’s {what}</span>
                       <div
-                        className={`text-xs ${x.daysAway <= 2 ? 'font-medium text-rose-600' : 'text-neutral-500'}`}
+                        className={`text-xs ${x.daysAway <= 2 ? 'font-medium text-rose-600 dark:text-rose-400' : 'text-neutral-500'}`}
                       >
                         {formatMonthDay(x.month, x.day)} · {formatDaysAway(x.daysAway)}
                       </div>
@@ -311,7 +311,10 @@ export default async function TodayPage({
                         )}
                       </>
                     )}
-                    <span className="text-xs text-neutral-400"> · {timeAgo(item.at)}</span>
+                    <span className="text-xs text-neutral-500 dark:text-neutral-400">
+                      {' '}
+                      · {timeAgo(item.at)}
+                    </span>
                     {item.body ? (
                       <p className="line-clamp-2 text-xs text-neutral-500">{plain(item.body)}</p>
                     ) : null}

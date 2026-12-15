@@ -1,0 +1,59 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test } from '@playwright/test';
+import { addPerson, uniqueName } from './helpers';
+
+/**
+ * Automated accessibility check (axe-core, WCAG 2.1 A and AA) on the main
+ * pages, in light and dark. Catches missing labels, broken ARIA and text
+ * that's too faint; keyboard and screen-reader flows still need a person.
+ */
+const PAGES = [
+  '/',
+  '/people',
+  '/people/new',
+  '/companies',
+  '/lists',
+  '/circles',
+  '/review',
+  '/data',
+  '/import',
+  '/trash',
+  '/settings',
+  '/settings/sign-in',
+  '/settings/notifications',
+];
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`no accessibility violations (${scheme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    const url = await addPerson(page, uniqueName('Axel'), { company: 'Axe Labs' });
+    const person = url.replace(/^https?:\/\/[^/]+/, '');
+    const found: string[] = [];
+    for (const path of [...PAGES, person, `${person}/edit`]) {
+      await page.goto(path);
+      await expect(page.getByRole('main')).toBeVisible();
+      await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+      // Let entrance fades finish: mid-fade text is faint and fails contrast.
+      await page.evaluate(() =>
+        Promise.all(
+          document
+            .getAnimations()
+            .filter((a) => a.effect?.getTiming().iterations !== Infinity)
+            .map((a) => a.finished.catch(() => undefined)),
+        ),
+      );
+      const { violations } = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+        .analyze();
+      for (const v of violations) {
+        found.push(
+          `${path}: ${v.id} (${v.nodes.length}) ${v.nodes
+            .slice(0, 2)
+            .map((n) => n.target.join(' '))
+            .join(' | ')}`,
+        );
+      }
+    }
+    expect(found).toEqual([]);
+  });
+}

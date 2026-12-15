@@ -26,6 +26,7 @@ export default async function CompaniesPage({
   };
   return (
     <div className="mx-auto max-w-3xl">
+      <h1 className="sr-only">Companies</h1>
       <div className="mb-4 flex items-center gap-2">
         <form action="/companies" className="flex-1" role="search">
           <input

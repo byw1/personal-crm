@@ -16,7 +16,10 @@ const TABS = [
 export function SettingsTabs() {
   const path = usePathname();
   return (
-    <nav className="mb-6 flex gap-1 overflow-x-auto border-b border-neutral-200 text-sm dark:border-neutral-800">
+    <nav
+      aria-label="Settings"
+      className="mb-6 flex gap-1 overflow-x-auto border-b border-neutral-200 text-sm dark:border-neutral-800"
+    >
       {TABS.map((t) => {
         const active = t.href === '/settings' ? path === t.href : path.startsWith(t.href);
         return (

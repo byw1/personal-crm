@@ -17,6 +17,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <ShellProviders>
       <div className="min-h-screen pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
+        <a
+          href="#main"
+          className="sr-only z-50 rounded-md bg-white px-3 py-2 text-sm font-medium shadow focus:not-sr-only focus:fixed focus:left-3 focus:top-3 dark:bg-neutral-900"
+        >
+          Skip to content
+        </a>
         <header
           className="sticky top-0 z-30 border-b border-neutral-200/80 bg-neutral-50/80 backdrop-blur-xl backdrop-saturate-150 dark:border-neutral-800/80 dark:bg-neutral-950/80"
           style={{ paddingTop: 'env(safe-area-inset-top)' }}
@@ -29,13 +35,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <NavLinks />
             </div>
             <OpenPaletteButton
-              label="Search and commands"
+              label="Search or jump to… ⌘K"
               tour="palette"
-              className="ml-auto hidden shrink-0 items-center justify-between gap-3 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-sm text-neutral-400 shadow-card transition-colors hover:border-neutral-300 hover:text-neutral-500 md:flex xl:w-64 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-neutral-700"
+              className="ml-auto hidden shrink-0 items-center justify-between gap-3 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-sm text-neutral-500 shadow-card transition-colors hover:border-neutral-300 hover:text-neutral-600 md:flex xl:w-64 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-400 dark:hover:border-neutral-700"
             >
               <NavIcon href="search" className="h-4 w-4 xl:hidden" />
               <span className="hidden xl:inline">Search or jump to…</span>
-              <kbd className="rounded border border-neutral-200 bg-neutral-50 px-1.5 py-0.5 font-sans text-[11px] text-neutral-500 dark:border-neutral-700 dark:bg-neutral-800">
+              <kbd
+                aria-hidden="true"
+                className="rounded border border-neutral-200 bg-neutral-50 px-1.5 py-0.5 font-sans text-[11px] text-neutral-500 dark:border-neutral-700 dark:bg-neutral-800"
+              >
                 ⌘K
               </kbd>
             </OpenPaletteButton>
@@ -61,7 +70,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </form>
           </div>
         </header>
-        <main className="mx-auto max-w-6xl animate-fade-in px-4 py-4 sm:py-6">{children}</main>
+        <main
+          id="main"
+          tabIndex={-1}
+          className="mx-auto max-w-6xl animate-fade-in px-4 py-4 outline-none sm:py-6"
+        >
+          {children}
+        </main>
         <TabBar />
       </div>
       <ServiceWorker />

@@ -60,16 +60,6 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
-}
-
 /* Markdown in notes: modest spacing, no typography plugin needed. */
 .prose-note > * + * {
   margin-top: 0.5rem;
@@ -121,5 +111,62 @@ button,
   /* Installed app: no pull-to-refresh bounce revealing the page behind. */
   body {
     overscroll-behavior-y: none;
+  }
+}
+
+/* Keyboard focus: a clear ring on anything you can tab to. Text fields keep
+   their own border-and-ring focus style from inputClass. */
+a:focus-visible,
+button:focus-visible,
+summary:focus-visible,
+[role='button']:focus-visible,
+[role='radio']:focus-visible,
+[role='tab']:focus-visible,
+[tabindex]:not([tabindex='-1']):focus-visible,
+input[type='checkbox']:focus-visible,
+input[type='radio']:focus-visible,
+select:focus-visible {
+  outline: 2px solid rgb(2 132 199);
+  outline-offset: 2px;
+}
+@media (prefers-color-scheme: dark) {
+  a:focus-visible,
+  button:focus-visible,
+  summary:focus-visible,
+  [role='button']:focus-visible,
+  [role='radio']:focus-visible,
+  [role='tab']:focus-visible,
+  [tabindex]:not([tabindex='-1']):focus-visible,
+  input[type='checkbox']:focus-visible,
+  input[type='radio']:focus-visible,
+  select:focus-visible {
+    outline-color: rgb(56 189 248);
+  }
+}
+
+/* Reduce motion: no slides, fades or smooth scrolling for people who ask. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Secondary text in dark mode: Tailwind's neutral-500 is 4.2:1 on the page
+   background, under the 4.5:1 that small text needs. Lift it one step
+   wherever a dark: colour wasn't given. Works for the system setting and an
+   explicit <html class="dark">. */
+@layer utilities {
+  @media (prefers-color-scheme: dark) {
+    :root:not(.light) .text-neutral-500 {
+      color: theme(colors.neutral.400);
+    }
+  }
+  :root.dark .text-neutral-500 {
+    color: theme(colors.neutral.400);
   }
 }

@@ -44,7 +44,9 @@ export function CatchMeUp({ personId, firstName }: { personId: string; firstName
           {pending ? 'Reading your notes…' : brief ? 'Again' : '✨ Catch me up'}
         </button>
         {brief ? (
-          <span className="text-xs text-neutral-400">Written by Claude from your notes</span>
+          <span className="text-xs text-neutral-500 dark:text-neutral-400">
+            Written by Claude from your notes
+          </span>
         ) : null}
       </div>
       <Failure error={error} />
@@ -191,7 +193,7 @@ export function DraftCheckIn({
           </>
         ) : null}
       </div>
-      <p className="text-xs text-neutral-400">
+      <p className="text-xs text-neutral-500 dark:text-neutral-400">
         Nothing is sent. You copy it or open it in Messages.
       </p>
       <Failure error={error} />

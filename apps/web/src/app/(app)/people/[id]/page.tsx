@@ -43,6 +43,9 @@ import {
   TalkingPointForm,
 } from '@/components/forms';
 import { Markdown } from '@/components/markdown';
+import { Sparkline } from '@/components/charts';
+import { db } from '@/server/db';
+import { getPersonStats, type PersonStats } from '@/server/model/insights';
 import { CatchMeUp, DraftCheckIn, SuggestTalkingPoints } from '@/components/ai-assist';
 import { aiFeatures } from '@/server/ai/runtime';
 import { NoteCard } from '@/components/note-card';
@@ -80,7 +83,7 @@ function Remove({ action, label }: { action: () => Promise<UndoResult>; label: s
     <UndoButton
       action={action}
       label={label}
-      className="-my-2 px-2 py-2 text-neutral-400 hover:text-red-600 sm:my-0 sm:px-1 sm:py-0"
+      className="-my-2 px-2 py-2 text-neutral-500 dark:text-neutral-400 hover:text-red-600 sm:my-0 sm:px-1 sm:py-0"
     >
       ×
     </UndoButton>
@@ -98,6 +101,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   const snoozedUntil = p.snoozedUntil && p.snoozedUntil > new Date() ? dayOf(p.snoozedUntil) : null;
 
   const who = p.nickname || p.firstName;
+  const stats = getPersonStats(db(), id, data.cadence, new Date());
   const ai = aiFeatures();
   const phone = data.contacts.find((c) => c.kind === 'phone')?.value ?? null;
   return (
@@ -187,7 +191,9 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
                 {place}
               </Link>
             ) : null}
-            {localTime ? <span className="text-neutral-400"> · {localTime} there</span> : null}
+            {localTime ? (
+              <span className="text-neutral-500 dark:text-neutral-400"> · {localTime} there</span>
+            ) : null}
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
             <CirclePicker
@@ -295,6 +301,8 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
               <DraftCheckIn personId={id} firstName={who} phone={phone} />
             </Section>
           ) : null}
+          <TouchStats stats={stats} who={who} />
+
           <Section title="Contact">
             {data.contacts.length === 0 ? null : (
               <ul className="mb-2 space-y-1.5 text-sm">
@@ -349,7 +357,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
                     {!pos.endedOn ? (
                       <form action={endPosition.bind(null, id, pos.id, true)}>
                         <button
-                          className="text-xs text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100"
+                          className="text-xs text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100"
                           title="They left"
                         >
                           Left
@@ -593,4 +601,96 @@ function safeLocalTime(timeZone: string): string | null {
   } catch {
     return null;
   }
+}
+
+const KIND_NOUN: Record<string, string> = {
+  meet: 'in person',
+  call: 'calls',
+  text: 'texts',
+  video: 'video calls',
+  email: 'email',
+  social: 'social',
+  other: 'other',
+};
+
+const every = (days: number) => {
+  const d = Math.max(1, Math.round(days));
+  if (d < 14) return `${d} day${d === 1 ? '' : 's'}`;
+  if (d < 60) return `${Math.round(d / 7)} weeks`;
+  if (d < 700) return `${Math.round(d / 30)} months`;
+  return `${Math.round(d / 365)} years`;
+};
+
+/** A year of touches at a glance, and how the usual gap compares to their cadence. */
+function TouchStats({ stats: s, who }: { stats: PersonStats; who: string }) {
+  if (s.total === 0) return null;
+  const gap = s.medianGap;
+  const verdict =
+    gap === null || !s.cadence
+      ? null
+      : gap <= s.cadence
+        ? { text: 'within cadence', cls: 'text-emerald-700 dark:text-emerald-400' }
+        : gap <= s.cadence * 1.5
+          ? { text: 'a little over cadence', cls: 'text-amber-700 dark:text-amber-400' }
+          : { text: 'well over cadence', cls: 'text-rose-700 dark:text-rose-400' };
+  return (
+    <Section title="Keeping in touch">
+      <Sparkline weeks={s.weeks} label={`Touches with ${who} each week for the last year`} />
+      <div className="mt-1 flex justify-between text-[11px] text-neutral-500">
+        <span>a year ago</span>
+        <span>this week</span>
+      </div>
+      <dl className="mt-3 space-y-1.5 text-sm">
+        <div className="flex gap-2">
+          <dt className="text-neutral-500">Touches</dt>
+          <dd className="ml-auto text-right tabular-nums">
+            {s.lastYear} past year · {s.total} in all
+          </dd>
+        </div>
+        {gap !== null ? (
+          <div className="flex gap-2">
+            <dt className="text-neutral-500">Usual gap</dt>
+            <dd className="ml-auto text-right">
+              {every(gap)}
+              {s.cadence ? (
+                <span className="text-neutral-500"> vs every {every(s.cadence)}</span>
+              ) : null}
+              {verdict ? <div className={`text-xs ${verdict.cls}`}>{verdict.text}</div> : null}
+            </dd>
+          </div>
+        ) : null}
+        {s.avgGap !== null && gap !== null && Math.abs(s.avgGap - gap) >= 7 ? (
+          <div className="flex gap-2">
+            <dt className="text-neutral-500">Average gap</dt>
+            <dd className="ml-auto text-right">{every(s.avgGap)}</dd>
+          </div>
+        ) : null}
+        {s.onTime ? (
+          <div className="flex gap-2">
+            <dt className="text-neutral-500">On time</dt>
+            <dd className="ml-auto text-right tabular-nums">
+              {Math.round((s.onTime.onTime / s.onTime.total) * 100)}%{' '}
+              <span className="text-neutral-500">
+                ({s.onTime.onTime} of {s.onTime.total})
+              </span>
+            </dd>
+          </div>
+        ) : null}
+        {s.firstAt ? (
+          <div className="flex gap-2">
+            <dt className="text-neutral-500">Since</dt>
+            <dd className="ml-auto text-right">
+              {s.firstAt.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
+              {s.topKind ? (
+                <span className="text-neutral-500">
+                  {' '}
+                  · mostly {KIND_NOUN[s.topKind] ?? s.topKind}
+                </span>
+              ) : null}
+            </dd>
+          </div>
+        ) : null}
+      </dl>
+    </Section>
+  );
 }

@@ -3,7 +3,7 @@ import { Skeleton } from '@/components/ui';
 /** A person's page while it loads: header, then the two columns. */
 export default function Loading() {
   return (
-    <div className="space-y-6" aria-busy="true" aria-label="Loading">
+    <div className="space-y-6" role="status" aria-busy="true" aria-label="Loading">
       <div className="flex items-center gap-4">
         <Skeleton className="h-14 w-14 rounded-full" />
         <div className="flex-1 space-y-2">

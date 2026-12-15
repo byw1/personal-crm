@@ -95,9 +95,19 @@ build's schema (`ok`), behind (`behind`: the upgrade didn't run) or ahead
 ```bash
 pnpm install
 pnpm build              # packages first, then the web app
-pnpm dev                # http://localhost:3100
+pnpm dev                # builds the packages, migrates, http://localhost:3100
 pnpm test               # uses temporary SQLite files, nothing to set up
+pnpm e2e                # browser tests; run `pnpm build` first
 ```
+
+`pnpm e2e` (Playwright) starts two servers, each on an empty database under
+`e2e/.data/`: one for a desktop browser and one at iPhone size. Each goes
+through first-run setup, then the specs in `e2e/` import contacts, add people,
+write notes, log touches, use Today, the weekly review, reminders, ⌘K, the
+trash and export. CI runs them on every pull request; on a failure the run
+keeps a report with screenshots and traces. `pnpm exec playwright test --ui`
+is the easiest way to watch or debug one. A first run needs
+`pnpm exec playwright install chromium`.
 
 In development the database is the same per-user file as in production; set
 `CRM_DATA_DIR=./.data` to keep a separate one.

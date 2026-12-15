@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.21.0",
     "@crm/brand": "workspace:*",
     "@crm/core": "workspace:*",
     "@crm/db": "workspace:*",

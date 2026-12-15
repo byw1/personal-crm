@@ -9,6 +9,7 @@ const TABS = [
   { href: '/settings/notifications', label: 'Notifications' },
   { href: '/settings/backups', label: 'Backups' },
   { href: '/settings/updates', label: 'Updates' },
+  { href: '/settings/ai', label: 'AI' },
   { href: '/settings/status', label: 'Status' },
 ];
 

@@ -1,3 +1,5 @@
+import Link from 'next/link';
+import { logout } from '@/server/auth-actions';
 import { SettingsTabs } from './settings-tabs';
 
 export const metadata = { title: 'Settings' };
@@ -8,6 +10,20 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
       <h1 className="mb-4 text-xl font-semibold">Settings</h1>
       <SettingsTabs />
       {children}
+      {/* Phone: what the desktop header has and the tab bar doesn't. */}
+      <div className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-neutral-200 pt-4 text-sm md:hidden dark:border-neutral-800">
+        <Link href="/data" className="text-neutral-600 hover:underline dark:text-neutral-400">
+          Import & export
+        </Link>
+        <Link href="/trash" className="text-neutral-600 hover:underline dark:text-neutral-400">
+          Trash
+        </Link>
+        <form action={logout} className="ml-auto">
+          <button className="text-neutral-600 hover:underline dark:text-neutral-400">
+            Sign out
+          </button>
+        </form>
+      </div>
     </div>
   );
 }

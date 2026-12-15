@@ -33,6 +33,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <span>Search or jump to…</span>
               <kbd className="font-sans text-xs">⌘K</kbd>
             </OpenPaletteButton>
+            {/* Phone: the tab bar has no room for Settings, so it sits up here. */}
+            <Link
+              href="/settings"
+              aria-label="Settings"
+              className="ml-auto flex h-9 w-9 items-center justify-center rounded-full text-lg text-neutral-500 hover:bg-neutral-100 md:hidden dark:hover:bg-neutral-900"
+            >
+              <span aria-hidden>⚙</span>
+            </Link>
             <form action={logout} className="hidden md:block">
               <button className="text-sm text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-100">
                 Sign out

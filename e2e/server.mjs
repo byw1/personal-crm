@@ -1,0 +1,34 @@
+// Start one app server on an empty database for the e2e suite.
+// Usage: node e2e/server.mjs <name> <port>
+import { spawn, spawnSync } from 'node:child_process';
+import { mkdirSync, rmSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const [name = 'e2e', port = '3210'] = process.argv.slice(2);
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const dataDir = join(root, 'e2e', '.data', name);
+rmSync(dataDir, { recursive: true, force: true });
+mkdirSync(dataDir, { recursive: true });
+
+const env = {
+  ...process.env,
+  CRM_DATA_DIR: dataDir,
+  CRM_BACKUP_BEFORE_UPGRADE: 'off',
+  PORT: port,
+  BIND_HOST: '127.0.0.1',
+  NODE_ENV: process.env.E2E_DEV ? 'development' : 'production',
+};
+
+const migrate = spawnSync('node', [join(root, 'packages/db/dist/migrate.js')], {
+  env,
+  stdio: 'inherit',
+});
+if (migrate.status !== 0) process.exit(migrate.status ?? 1);
+
+const child = spawn('pnpm', ['--filter', '@crm/web', process.env.E2E_DEV ? 'dev' : 'start'], {
+  env,
+  stdio: 'inherit',
+});
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => child.kill(sig));
+child.on('exit', (code) => process.exit(code ?? 0));

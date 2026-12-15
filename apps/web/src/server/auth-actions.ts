@@ -57,7 +57,8 @@ export async function setupOwner(_prev: FormState, form: FormData): Promise<Form
   if (!userId) redirect('/login');
 
   await createSession(userId);
-  redirect('/');
+  // First run: offer to bring in contacts before anything else.
+  redirect('/import?welcome=1');
 }
 
 const loginSchema = z.object({

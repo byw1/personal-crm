@@ -6,3 +6,8 @@ export * from './people.js';
 export * from './dates.js';
 export * from './cadence.js';
 export * from './mentions.js';
+export * from './csv.js';
+export * from './contacts.js';
+export * from './vcard.js';
+export * from './paste.js';
+export * from './duplicates.js';

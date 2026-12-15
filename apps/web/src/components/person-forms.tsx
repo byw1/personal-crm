@@ -1,6 +1,7 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useActionState, useRef, useState } from 'react';
+import { parsePastedContact } from '@crm/core/shared';
 import Link from 'next/link';
 import {
   createCompanyAction,
@@ -17,45 +18,158 @@ type Opt = { id: string; name: string };
 const v = (state: ActionState, key: string, fallback?: string | null) =>
   state?.values?.[key] ?? fallback ?? '';
 
-/** Quick add: the few things you know when you've just met someone. */
-export function NewPersonForm({ circles, people }: { circles: Opt[]; people: Opt[] }) {
-  const [state, run] = useActionState(createPersonAction, undefined);
+/** Values to start the form with (from /capture or a paste). */
+export type NewPersonInitial = Partial<
+  Record<
+    | 'firstName'
+    | 'lastName'
+    | 'company'
+    | 'title'
+    | 'email'
+    | 'phone'
+    | 'city'
+    | 'link'
+    | 'howWeMet'
+    | 'note',
+    string
+  >
+>;
+
+const FILLABLE = [
+  'firstName',
+  'lastName',
+  'company',
+  'title',
+  'email',
+  'phone',
+  'city',
+  'link',
+] as const;
+
+/**
+ * Paste an email signature or a LinkedIn headline; the fields below fill in.
+ * Only empty fields are filled, so nothing you typed is lost.
+ */
+function PasteToFill({ formRef }: { formRef: React.RefObject<HTMLFormElement | null> }) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState('');
+  const [filled, setFilled] = useState<number | null>(null);
+  const fill = (value: string) => {
+    const form = formRef.current;
+    if (!form || !value.trim()) return;
+    const got = parsePastedContact(value);
+    let n = 0;
+    for (const key of FILLABLE) {
+      const el = form.elements.namedItem(key) as HTMLInputElement | null;
+      const v = got[key];
+      if (el && v && !el.value.trim()) {
+        el.value = v;
+        n++;
+      }
+    }
+    setFilled(n);
+  };
+  if (!open) {
+    return (
+      <button type="button" onClick={() => setOpen(true)} className={linkButtonClass}>
+        Paste a signature or profile to fill this in
+      </button>
+    );
+  }
   return (
-    <form action={run} className="space-y-4" key={state ? JSON.stringify(state.values) : 'blank'}>
+    <div className="space-y-2 rounded-xl border border-dashed border-neutral-300 p-3 dark:border-neutral-700">
+      <textarea
+        autoFocus
+        rows={4}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onPaste={(e) => {
+          const pasted = e.clipboardData.getData('text');
+          setTimeout(() => fill(pasted), 0);
+        }}
+        placeholder={
+          'Jane Doe\nHead of Design at Acme\njane@acme.com · +1 415 555 0134\nlinkedin.com/in/janedoe'
+        }
+        className={inputClass}
+        aria-label="Pasted text"
+      />
+      <div className="flex items-center gap-3 text-sm">
+        <button type="button" onClick={() => fill(text)} className={linkButtonClass}>
+          Fill in the form
+        </button>
+        {filled !== null ? (
+          <span className="text-neutral-500">
+            {filled
+              ? `Filled ${filled} field${filled === 1 ? '' : 's'}. Check them below.`
+              : 'Nothing new to fill.'}
+          </span>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+/** Quick add: the few things you know when you've just met someone. */
+export function NewPersonForm({
+  circles,
+  people,
+  initial = {},
+  source,
+}: {
+  circles: Opt[];
+  people: Opt[];
+  initial?: NewPersonInitial;
+  source?: string;
+}) {
+  const [state, run] = useActionState(createPersonAction, undefined);
+  const ref = useRef<HTMLFormElement>(null);
+  const iv = (key: keyof NewPersonInitial) => v(state, key, initial[key]);
+  return (
+    <form
+      ref={ref}
+      action={run}
+      className="space-y-4"
+      key={state ? JSON.stringify(state.values) : 'blank'}
+    >
+      {source ? <input type="hidden" name="source" value={source} /> : null}
+      <PasteToFill formRef={ref} />
       <div className="grid gap-4 sm:grid-cols-2">
         <Label text="First name">
           <input
             name="firstName"
             required
             autoFocus
-            defaultValue={v(state, 'firstName')}
+            defaultValue={iv('firstName')}
             className={inputClass}
           />
         </Label>
         <Label text="Last name">
-          <input name="lastName" defaultValue={v(state, 'lastName')} className={inputClass} />
+          <input name="lastName" defaultValue={iv('lastName')} className={inputClass} />
         </Label>
         <Label text="Company">
-          <input name="company" defaultValue={v(state, 'company')} className={inputClass} />
+          <input name="company" defaultValue={iv('company')} className={inputClass} />
         </Label>
         <Label text="Title">
-          <input name="title" defaultValue={v(state, 'title')} className={inputClass} />
+          <input name="title" defaultValue={iv('title')} className={inputClass} />
         </Label>
         <Label text="Email">
-          <input
-            name="email"
-            type="email"
-            defaultValue={v(state, 'email')}
-            className={inputClass}
-          />
+          <input name="email" type="email" defaultValue={iv('email')} className={inputClass} />
         </Label>
         <Label text="Phone">
-          <input name="phone" type="tel" defaultValue={v(state, 'phone')} className={inputClass} />
+          <input name="phone" type="tel" defaultValue={iv('phone')} className={inputClass} />
+        </Label>
+        <Label text="LinkedIn or website">
+          <input
+            name="link"
+            defaultValue={iv('link')}
+            placeholder="linkedin.com/in/…"
+            className={inputClass}
+          />
         </Label>
         <Label text="City">
           <input
             name="city"
-            defaultValue={v(state, 'city')}
+            defaultValue={iv('city')}
             placeholder="Austin"
             className={inputClass}
           />
@@ -74,11 +188,16 @@ export function NewPersonForm({ circles, people }: { circles: Opt[]; people: Opt
       <Label text="How you met">
         <input
           name="howWeMet"
-          defaultValue={v(state, 'howWeMet')}
+          defaultValue={iv('howWeMet')}
           placeholder="Sat next to each other at Config"
           className={inputClass}
         />
       </Label>
+      {initial.note || state?.values?.note ? (
+        <Label text="Note">
+          <textarea name="note" rows={3} defaultValue={iv('note')} className={inputClass} />
+        </Label>
+      ) : null}
       {people.length > 0 ? (
         <Label text="Introduced by">
           <select

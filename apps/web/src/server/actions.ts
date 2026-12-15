@@ -83,6 +83,9 @@ export async function createPersonAction(_prev: ActionState, form: FormData): Pr
       circleId: opt(form, 'circleId'),
       howWeMet: opt(form, 'howWeMet'),
       introducedById: opt(form, 'introducedById'),
+      link: opt(form, 'link'),
+      note: opt(form, 'note'),
+      source: str(form, 'source') === 'capture' ? 'capture' : 'manual',
     });
   });
   if (res?.error) return res;

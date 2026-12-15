@@ -7,6 +7,7 @@ struct MenuContent: View {
     @EnvironmentObject var server: ServerController
     @EnvironmentObject var updater: Updater
     var showWindow: (Screen) -> Void
+    var quit: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -25,6 +26,7 @@ struct MenuContent: View {
                 Label("Open \(Brand.name)", systemImage: "arrow.up.right.square").frame(maxWidth: .infinity)
             }
             .buttonStyle(.primaryWide)
+            .keyboardShortcut("o")
             .disabled(!server.phase.isRunning)
 
             if let r = updater.available {
@@ -65,11 +67,11 @@ struct MenuContent: View {
             Divider()
 
             VStack(alignment: .leading, spacing: 2) {
-                menuButton("Show \(Brand.name) window", "macwindow") { showWindow(.home) }
-                menuButton("Phone & devices", "iphone") { showWindow(.devices) }
-                menuButton("Backups", "externaldrive.badge.timemachine") { showWindow(.backups) }
-                menuButton("Status", "waveform.path.ecg") { showWindow(.status) }
-                menuButton("Quit \(Brand.name)", "power") { NSApp.terminate(nil) }
+                menuButton("Show \(Brand.name) window", "macwindow", key: "1") { showWindow(.home) }
+                menuButton("Phone & devices", "iphone", key: "2") { showWindow(.devices) }
+                menuButton("Backups", "externaldrive.badge.timemachine", key: "3") { showWindow(.backups) }
+                menuButton("Status", "waveform.path.ecg", key: "5") { showWindow(.status) }
+                menuButton("Quit \(Brand.name)…", "power", key: "q", action: quit)
             }
         }
         .padding(14)
@@ -87,20 +89,36 @@ struct MenuContent: View {
         .font(.callout)
     }
 
-    private func menuButton(_ title: String, _ icon: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Label(title, systemImage: icon).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-        }
-        .buttonStyle(MenuRowStyle())
+    private func menuButton(_ title: String, _ icon: String, key: Character, action: @escaping () -> Void) -> some View {
+        MenuRow(title: title, icon: icon, key: key, action: action)
     }
 }
 
-private struct MenuRowStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
+/// A row in the panel that highlights under the pointer like a real menu item
+/// and shows its shortcut.
+private struct MenuRow: View {
+    let title: String
+    let icon: String
+    let key: Character
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack {
+                Label(title, systemImage: icon)
+                Spacer()
+                Text("⌘\(String(key).uppercased())").font(.caption).foregroundStyle(hovering ? Color.white.opacity(0.8) : Color.secondary)
+            }
+            .foregroundStyle(hovering ? Color.white : Color.primary)
             .padding(.horizontal, 8)
             .padding(.vertical, 5)
-            .background(RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(configuration.isPressed ? 0.12 : 0)))
+            .background(RoundedRectangle(cornerRadius: 6).fill(hovering ? Theme.accent : Color.clear))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .keyboardShortcut(KeyEquivalent(key))
+        .onHover { hovering = $0 }
     }
 }
 

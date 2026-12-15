@@ -187,20 +187,28 @@ sign_app() {
 make_dmg() {
   DMG="$OUT/$SLUG-$VERSION-$ARCH.dmg"
   step "Disk image → $(basename "$DMG")"
-  local staging="$CACHE/dmg"
-  rm -rf "$staging" "$DMG" && mkdir -p "$staging"
-  ditto "$APP" "$staging/$NAME.app"
-  ln -s /Applications "$staging/Applications"
-  local attempt
-  for attempt in 1 2 3 4 5; do
-    if hdiutil create -volname "$NAME" -srcfolder "$staging" -ov -format ULFO "$DMG" >/dev/null; then
-      break
-    fi
-    [ "$attempt" = 5 ] && { echo "hdiutil create failed 5 times" >&2; exit 1; }
-    echo "hdiutil create failed (attempt $attempt); retrying…"
-    sleep $((attempt * 10))
-  done
-  rm -rf "$staging"
+  rm -f "$DMG"
+  # The branded window: background, icon size and positions, written into the
+  # image's .DS_Store by appdmg (no Finder scripting, so it works in CI).
+  local spec="$CACHE/appdmg.json"
+  cat >"$spec" <<JSON
+{
+  "title": "$NAME",
+  "icon": "$APP/Contents/Resources/AppIcon.icns",
+  "background": "$MAC_DIR/Resources/dmg/background.png",
+  "icon-size": 112,
+  "window": { "size": { "width": 660, "height": 420 } },
+  "format": "ULFO",
+  "contents": [
+    { "x": 170, "y": 200, "type": "file", "path": "$APP" },
+    { "x": 490, "y": 200, "type": "link", "path": "/Applications" }
+  ]
+}
+JSON
+  if ! npx --yes appdmg@0.6.6 "$spec" "$DMG"; then
+    echo "appdmg failed; making a plain disk image instead"
+    plain_dmg
+  fi
   if [ -n "${CODESIGN_IDENTITY:-}" ]; then
     codesign --force --timestamp --sign "$CODESIGN_IDENTITY" "$DMG"
   fi
@@ -210,6 +218,22 @@ make_dmg() {
       --password "$NOTARY_PASSWORD" --wait
     xcrun stapler staple "$DMG"
   fi
+}
+
+plain_dmg() {
+  local staging="$CACHE/dmg" attempt
+  rm -rf "$staging" "$DMG" && mkdir -p "$staging"
+  ditto "$APP" "$staging/$NAME.app"
+  ln -s /Applications "$staging/Applications"
+  for attempt in 1 2 3 4 5; do
+    if hdiutil create -volname "$NAME" -srcfolder "$staging" -ov -format ULFO "$DMG" >/dev/null; then
+      break
+    fi
+    [ "$attempt" = 5 ] && { echo "hdiutil create failed 5 times" >&2; exit 1; }
+    echo "hdiutil create failed (attempt $attempt); retrying…"
+    sleep $((attempt * 10))
+  done
+  rm -rf "$staging"
 }
 
 [ -x "$RUNTIME/node/bin/node" ] || fetch_node

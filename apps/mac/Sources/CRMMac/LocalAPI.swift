@@ -171,4 +171,16 @@ struct SystemStatus: Codable, Equatable {
     var errors: [LoggedError]
 }
 
+struct CRMNotification: Codable, Identifiable, Equatable {
+    var id: String
+    var kind: String
+    var title: String
+    var body: String
+    var url: String
+}
+
+struct NotificationsInfo: Codable, Equatable {
+    var items: [CRMNotification]
+}
+
 struct OK: Codable {}

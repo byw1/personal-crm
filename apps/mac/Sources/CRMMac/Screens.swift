@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The main window: a sidebar and one screen per job.
 enum Screen: String, CaseIterable, Identifiable {
-    case home, devices, sync, backups, updates, status
+    case home, devices, backups, updates, status, sync
     var id: String { rawValue }
 
     var title: String {

@@ -8,6 +8,7 @@ final class AppModel: ObservableObject {
     let server = ServerController()
     let updater = Updater()
     let sync = SyncController()
+    let notifier = Notifier()
 
     @Published private(set) var status: SystemStatus?
     @Published private(set) var access: AccessInfo?
@@ -46,6 +47,8 @@ final class AppModel: ObservableObject {
 
     func launch() async {
         MacSystem.keepAwake(keepAwake)
+        notifier.open = { [weak self] path in self?.openCRM(path) }
+        notifier.start()
         updater.start()
         if await updater.finishPendingUpdate(server: server) == false {
             await server.start()
@@ -71,6 +74,26 @@ final class AppModel: ObservableObject {
             if updater.available != nil { await updater.install(server: server) }
         }
         await refresh()
+        await deliverNotifications()
+    }
+
+    /// Show what the server has for us (digest, reminders, birthdays). Nothing
+    /// is acknowledged unless macOS showed it, so a refusal loses nothing.
+    private func deliverNotifications() async {
+        guard server.phase.isRunning,
+              let pending = try? await api.get("notifications", as: NotificationsInfo.self),
+              !pending.items.isEmpty,
+              await notifier.authorized()
+        else { return }
+        let shown = await notifier.show(pending.items)
+        guard !shown.isEmpty else { return }
+        struct Ack: Encodable { let ids: [String] }
+        _ = try? await api.post("notifications/ack", body: Ack(ids: shown), as: OK.self)
+    }
+
+    /// For the self-test: the notifications endpoint answers.
+    func notificationsEndpointWorks() async -> Bool {
+        (try? await api.get("notifications", as: NotificationsInfo.self)) != nil
     }
 
     func refresh() async {
@@ -88,7 +111,8 @@ final class AppModel: ObservableObject {
     // MARK: Actions
 
     func openCRM(_ path: String = "") {
-        NSWorkspace.shared.open(server.localURL.appendingPathComponent(path))
+        let trimmed = path.hasPrefix("/") ? String(path.dropFirst()) : path
+        NSWorkspace.shared.open(server.localURL.appendingPathComponent(trimmed))
     }
 
     /// The address to give a phone: Tailscale https when on, then crm.local, then the LAN address.

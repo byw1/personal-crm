@@ -21,6 +21,7 @@ import {
   type AppleContact,
   type CalendarEvent,
 } from '@/server/model/sync';
+import { ackMac, pendingForMac } from '@/server/notify/engine';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -44,6 +45,8 @@ export const dynamic = 'force-dynamic';
  *
  * The two sync routes only add suggestions to /suggestions (see
  * server/model/sync.ts); nothing about a person changes until it's accepted.
+ *   GET  notifications     notifications to show now (digest, reminders, birthdays)
+ *   POST notifications/ack { ids } shown; don't send again
  */
 function authorized(req: Request): boolean {
   const token = process.env.CRM_LOCAL_TOKEN ?? '';
@@ -85,6 +88,16 @@ export async function GET(req: Request, { params }: Ctx) {
       return Response.json(backupsPayload());
     case 'sync':
       return Response.json(syncStatus(getDb()));
+    case 'notifications':
+      return Response.json({
+        items: pendingForMac(getDb()).map((n) => ({
+          id: n.id,
+          kind: n.kind,
+          title: n.title,
+          body: n.body,
+          url: n.url,
+        })),
+      });
     default:
       return notFound();
   }
@@ -101,6 +114,14 @@ export async function POST(req: Request, { params }: Ctx) {
     case 'backups/run': {
       const run = await backupNow('manual');
       return run.ok ? Response.json(run) : fail(run.error ?? 'The backup failed.', 500);
+    }
+    case 'notifications/ack': {
+      const { ids } = (await req.json().catch(() => ({}))) as { ids?: unknown };
+      if (!Array.isArray(ids) || !ids.every((i) => typeof i === 'string')) {
+        return fail('Send { ids: [...] }.');
+      }
+      ackMac(getDb(), ids as string[]);
+      return Response.json({ ok: true });
     }
     case 'backups/restore': {
       const { name } = (await req.json().catch(() => ({}))) as { name?: string };

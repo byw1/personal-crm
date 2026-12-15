@@ -65,6 +65,14 @@ export const NAV_ITEMS: NavItem[] = [
     keywords: ['import', 'export', 'vcard', 'csv', 'backup', 'capture'],
   },
   {
+    href: '/settings',
+    label: 'Settings',
+    shortcut: 'g s',
+    header: true,
+    icon: '⚙',
+    keywords: ['backups', 'access', 'phone', 'qr', 'tailscale', 'updates', 'status', 'logs'],
+  },
+  {
     href: '/trash',
     label: 'Trash',
     shortcut: 'g x',

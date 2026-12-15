@@ -13,7 +13,14 @@ export const dynamic = 'force-dynamic';
  * release upgraded the database.
  */
 export async function GET() {
-  const base = { service: BRAND.slug, name: BRAND.name, version: APP_VERSION, ts: Date.now() };
+  const base = {
+    service: BRAND.slug,
+    name: BRAND.name,
+    version: APP_VERSION,
+    // The release's git commit, set by the Mac mini supervisor; updates check it.
+    commit: process.env.CRM_COMMIT || null,
+    ts: Date.now(),
+  };
   try {
     const database = upgradeStatus(getDb());
     return Response.json({ status: 'ok', ...base, database });

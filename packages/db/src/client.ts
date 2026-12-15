@@ -8,14 +8,19 @@ import { databasePath } from './paths.js';
 
 export type Database = BetterSQLite3Database<typeof schema> & { $client: Sqlite.Database };
 
-let dbInstance: Database | undefined;
+/**
+ * One connection per process, kept on globalThis: Next.js can load this
+ * module more than once (instrumentation, route chunks), and a restore must
+ * close and reopen the one connection everybody uses.
+ */
+const g = globalThis as typeof globalThis & { __crmDb?: Database };
 
 /**
  * better-sqlite3 finds its compiled addon by walking up from the calling
  * file's path, which breaks once Next.js has rewritten that path. Point it at
  * the addon directly when we can find it.
  */
-function nativeBinding(): string | undefined {
+export function nativeBinding(): string | undefined {
   try {
     const pkg = createRequire(import.meta.url).resolve('better-sqlite3/package.json');
     const file = join(dirname(pkg), 'build', 'Release', 'better_sqlite3.node');
@@ -50,14 +55,14 @@ export function createDb(sqlite: Sqlite.Database): Database {
 
 /** The process-wide Drizzle client, opened on first use. */
 export function getDb(path = databasePath()): Database {
-  if (dbInstance) return dbInstance;
-  dbInstance = createDb(openSqlite(path));
-  return dbInstance;
+  if (g.__crmDb) return g.__crmDb;
+  g.__crmDb = createDb(openSqlite(path));
+  return g.__crmDb;
 }
 
 export function closeDb(): void {
-  dbInstance?.$client.close();
-  dbInstance = undefined;
+  g.__crmDb?.$client.close();
+  g.__crmDb = undefined;
 }
 
 export { schema };

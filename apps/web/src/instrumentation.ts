@@ -6,6 +6,9 @@
  */
 export async function register() {
   if (process.env.NEXT_RUNTIME !== 'nodejs') return;
+  // Keep recent errors for Settings → Status.
+  const { installErrorHook } = await import('./server/ops/errors');
+  installErrorHook();
   if (!process.env.APP_SECRET) {
     try {
       const { ensureAppSecret } = await import('@crm/db');
@@ -14,4 +17,7 @@ export async function register() {
       console.error('[crm] could not initialize APP_SECRET from the database:', err);
     }
   }
+  // Nightly backups to the folder picked in Settings → Backups.
+  const { startBackupSchedule } = await import('./server/ops/backup-runner');
+  startBackupSchedule();
 }

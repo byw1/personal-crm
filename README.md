@@ -11,7 +11,8 @@ and works on its own or next to
 **Status:** early. First-run setup, sign-in, safe upgrades, and the core
 model: people, companies, notes with @mentions, important dates, how you met,
 location, and a person page with a timeline. The Today screen, quick capture,
-import and the Mac mini installer follow.
+a one-command Mac mini install with nightly backups, phone access, one-click
+updates and a status page. The Today screen, quick capture and import follow.
 
 ## Run it
 
@@ -35,10 +36,17 @@ pnpm install && pnpm build
 pnpm start
 ```
 
-### Mac mini
+### Mac mini (recommended)
 
-A one-command installer (a launch agent that starts the app at boot and
-restarts it if it stops) is on the way. Until then, run from source.
+```bash
+curl -fsSL https://raw.githubusercontent.com/byw1/personal-crm/main/scripts/mac/install.sh | bash
+```
+
+One command: it downloads its own Node, builds the latest release, installs a
+service that starts the CRM when the Mac boots and restarts it if it stops,
+and opens it in your browser. It offers to turn on https through Tailscale and
+to keep the Mac awake. Then open **Settings** in the app for QR codes to your
+phone, backups and updates. See [docs/mac-mini.md](docs/mac-mini.md).
 
 ## Your data
 
@@ -50,6 +58,9 @@ Everything lives in one folder:
 
 It holds `crm.sqlite` (the whole CRM) and `backups/`. To move the CRM to
 another machine, stop it and copy the folder.
+
+A backup runs every night (pick the folder, such as an external drive or
+iCloud Drive, in Settings → Backups), and any backup restores with one click.
 
 ## Configuration
 

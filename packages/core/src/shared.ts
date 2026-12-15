@@ -6,3 +6,4 @@ export * from './people.js';
 export * from './dates.js';
 export * from './cadence.js';
 export * from './mentions.js';
+export * from './webauthn.js';

@@ -33,7 +33,8 @@ are defined in `packages/db/src/schema/` and created by the migrations in
 | `tags`, `person_tags`, `company_tags` | Tags, case-insensitively unique                                                                                                                                                                                                                   |
 | `jobs`                                | Background work queue (see `packages/db/src/jobs.ts`)                                                                                                                                                                                             |
 | `search_index`                        | FTS5 over people, companies and notes, kept current by triggers                                                                                                                                                                                   |
-| `app_settings`, `users`, `sessions`   | Settings, the owner account, sign-ins                                                                                                                                                                                                             |
+| `app_settings`, `users`, `sessions`   | Settings, the owner account, sign-ins (`remember`: 90 days sliding)                                                                                                                                                                               |
+| `passkeys`, `auth_challenges`         | Face ID / Touch ID passkeys, each bound to the host name it was made on (`rp_id`); one-time WebAuthn challenges. See docs/passkeys.md                                                                                                             |
 
 ## Rules the code keeps
 

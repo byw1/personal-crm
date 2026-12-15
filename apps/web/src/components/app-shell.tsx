@@ -22,7 +22,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               className="block w-full rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-sm outline-none focus:border-neutral-900 dark:border-neutral-700 dark:bg-neutral-900"
             />
           </form>
-          <form action={logout} className="ml-auto sm:ml-0">
+          <Link
+            href="/settings/sign-in"
+            className="ml-auto text-sm text-neutral-500 hover:text-neutral-900 sm:ml-0 dark:hover:text-neutral-100"
+          >
+            Security
+          </Link>
+          <form action={logout}>
             <button className="text-sm text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-100">
               Sign out
             </button>

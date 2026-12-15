@@ -22,6 +22,13 @@
       "when": 1797292785581,
       "tag": "0002_search",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1797293999848,
+      "tag": "0003_passkeys",
+      "breakpoints": true
     }
   ]
 }

@@ -16,7 +16,7 @@ import {
 } from '@/server/actions';
 import { MentionTextarea } from './mention-textarea';
 import { PersonPicker } from './person-picker';
-import { buttonClass, inputClass, linkButtonClass, quietButtonClass } from './ui';
+import { buttonClass, chipClass, inputClass, linkButtonClass, quietButtonClass } from './ui';
 
 /**
  * The small forms on the person and company pages. Each posts to a server
@@ -172,11 +172,7 @@ export function LogTouchForm({
             role="radio"
             aria-checked={kind === k}
             onClick={() => setKind(k)}
-            className={`rounded-full border px-3 py-1 text-sm ${
-              kind === k
-                ? 'border-neutral-900 bg-neutral-900 text-white dark:border-neutral-100 dark:bg-neutral-100 dark:text-neutral-900'
-                : 'border-neutral-300 hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800'
-            }`}
+            className={chipClass(kind === k)}
           >
             {label}
           </button>

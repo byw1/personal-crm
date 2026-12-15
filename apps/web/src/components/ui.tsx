@@ -20,6 +20,14 @@ export const quietButtonClass =
 export const accentButtonClass =
   'inline-flex items-center justify-center gap-1.5 rounded-lg bg-accent-500 px-3.5 py-2 text-sm font-medium text-white shadow-card transition-[background-color,transform] hover:bg-accent-600 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-60';
 
+/** A pill you pick from a row (touch type, snooze length). `on` is the chosen one. */
+export const chipClass = (on: boolean) =>
+  `rounded-full border px-3 py-1 text-sm transition-[background-color,border-color,color,transform] active:scale-[0.97] ${
+    on
+      ? 'border-accent-500 bg-accent-500 text-white shadow-card'
+      : 'border-neutral-300 bg-white hover:border-neutral-400 hover:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-900 dark:hover:border-neutral-600 dark:hover:bg-neutral-800'
+  }`;
+
 export const linkButtonClass =
   'text-sm text-neutral-500 underline-offset-2 transition-colors hover:text-neutral-900 hover:underline dark:hover:text-neutral-100';
 

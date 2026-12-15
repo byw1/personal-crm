@@ -1,0 +1,35 @@
+import type Sqlite from 'better-sqlite3';
+import { mkdirSync, readdirSync, statSync, unlinkSync } from 'node:fs';
+import { join } from 'node:path';
+import { BRAND } from '@crm/brand';
+
+/**
+ * A consistent copy of a live database, taken with SQLite's online backup
+ * API: safe while the app is running and writing, and the result is a normal
+ * SQLite file. Restoring is copying it back over the database file while the
+ * app is stopped.
+ */
+export async function backupTo(sqlite: Sqlite.Database, file: string): Promise<string> {
+  mkdirSync(join(file, '..'), { recursive: true });
+  await sqlite.backup(file);
+  return file;
+}
+
+/** `personal-crm-<label>-<timestamp>.sqlite` in `dir`. */
+export function backupFileName(label: string, at = new Date()): string {
+  const stamp = at.toISOString().replace(/[:.]/g, '-');
+  return `${BRAND.slug}-${label}-${stamp}.sqlite`;
+}
+
+/** Keep the newest `keep` backups in `dir` whose names contain `label`. Best effort. */
+export function pruneBackups(dir: string, keep: number, label = ''): void {
+  try {
+    const files = readdirSync(dir)
+      .filter((f) => f.startsWith(`${BRAND.slug}-`) && f.endsWith('.sqlite') && f.includes(label))
+      .map((f) => ({ f, t: statSync(join(dir, f)).mtimeMs }))
+      .sort((a, b) => b.t - a.t);
+    for (const { f } of files.slice(Math.max(1, keep))) unlinkSync(join(dir, f));
+  } catch {
+    /* pruning is best-effort */
+  }
+}

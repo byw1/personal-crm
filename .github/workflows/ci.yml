@@ -13,19 +13,6 @@ jobs:
   build-test:
     name: Build, typecheck and test
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:17
-        env:
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: crm_test
-        ports: ['5432:5432']
-        options: >-
-          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s
-          --health-retries 10
-    env:
-      # The upgrade tests drop and recreate this database's schemas.
-      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/crm_test
     steps:
       - uses: actions/checkout@v4
       # No `version:`: action-setup reads packageManager from package.json.
@@ -34,12 +21,6 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-      - name: Install pg_dump 17 (for the backup test)
-        run: |
-          sudo apt-get install -y -q postgresql-common
-          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
-          sudo apt-get install -y -q postgresql-client-17
-          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
       - name: Install
         run: pnpm install --frozen-lockfile
       - name: Build
@@ -48,7 +29,7 @@ jobs:
         run: pnpm typecheck
       - name: Format
         run: pnpm format:check
-      - name: Unit and database tests
+      - name: Unit and database tests (SQLite, no server needed)
         run: pnpm test
 
   docker:

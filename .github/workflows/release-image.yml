@@ -1,15 +1,14 @@
 name: Server image
 
 # Publishes the server image to GitHub Container Registry, so updating
-# Docker and Railway installs is a pull rather than a build:
+# Docker installs is a pull rather than a build:
 #
 #   ghcr.io/byw1/personal-crm:latest   newest release
 #   ghcr.io/byw1/personal-crm:0.2      newest 0.2.x
 #   ghcr.io/byw1/personal-crm:0.2.1    exactly that release
 #   ghcr.io/byw1/personal-crm:edge     main, between releases
 #
-# Railway's image auto updates follow the semver tags (patch, or minor and
-# patch) in a maintenance window; `docker compose pull` follows :latest.
+# `docker compose pull` follows :latest.
 
 on:
   push:

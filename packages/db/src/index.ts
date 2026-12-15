@@ -1,8 +1,12 @@
-export { getDb, closeDb, schema, type Database } from './client.js';
+export { getDb, closeDb, openSqlite, createDb, schema, type Database } from './client.js';
+export { dataDir, databasePath, backupDir } from './paths.js';
+export { backupTo, backupFileName, pruneBackups } from './backup.js';
 export { ensureAppSecret } from './secret.js';
 export { APP_VERSION, PACKAGE_VERSION, compareVersions } from './version.js';
 export { upgradeStatus, type UpgradeStatus } from './status.js';
 export { EXPECTED_MIGRATION_COUNT } from './migrations-meta.js';
+export { enqueueJob, claimJob, completeJob, failJob, type ClaimedJob } from './jobs.js';
+export { searchIndex, type SearchHit } from './search.js';
 export * as tables from './schema/index.js';
 export * from './schema/index.js';
 
@@ -14,15 +18,17 @@ export {
   or,
   not,
   inArray,
+  notInArray,
   isNull,
   isNotNull,
   gt,
   gte,
   lt,
   lte,
-  ilike,
+  like,
   desc,
   asc,
   sql,
   count,
+  exists,
 } from 'drizzle-orm';

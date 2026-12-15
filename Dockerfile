@@ -1,6 +1,7 @@
 # syntax=docker/dockerfile:1
 # One image runs everything: migrate, then serve (single process, no worker,
-# no Redis). Published as ghcr.io/byw1/personal-crm by release-image.yml.
+# no Redis, no database server: the data is a SQLite file in /data).
+# Published as ghcr.io/byw1/personal-crm by release-image.yml.
 
 FROM node:22-alpine AS base
 ENV PNPM_HOME=/pnpm
@@ -10,6 +11,8 @@ WORKDIR /app
 
 # ---- Dependencies (cached on manifest changes) ----
 FROM base AS deps
+# Only used if better-sqlite3 has no prebuilt binary for this platform.
+RUN apk add --no-cache python3 make g++
 COPY pnpm-workspace.yaml package.json pnpm-lock.yaml .npmrc tsconfig.base.json ./
 COPY packages/brand/package.json ./packages/brand/
 COPY packages/db/package.json ./packages/db/
@@ -26,11 +29,12 @@ RUN pnpm build
 
 # ---- Runtime ----
 FROM base AS runner
-# pg_dump for the pre-upgrade backup (CRM_BACKUP_DIR), matching Postgres 17.
-RUN apk add --no-cache postgresql17-client
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3100
+# The database and its backups. Mount a volume here.
+ENV CRM_DATA_DIR=/data
+VOLUME /data
 # Release builds stamp the tag's version; see packages/db/src/version.ts.
 ARG CRM_VERSION=
 ENV CRM_VERSION=$CRM_VERSION

@@ -1,19 +1,22 @@
 import { z } from 'zod';
 
 /**
- * Environment configuration. The goal is one required variable:
- * `DATABASE_URL`. The app secret is generated and stored in the database on
- * first boot, the public URL is derived on Railway, and everything else is
- * configured in the app's Settings rather than here.
+ * Environment configuration. Nothing is required: the database is a SQLite
+ * file in the data folder (see packages/db/src/paths.ts), the app secret is
+ * generated and stored in it on first boot, and everything else is configured
+ * in the app's Settings rather than here.
  */
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  DATABASE_URL: z.string().min(1).optional(),
+  /** The data folder: database and backups. Default: the OS's app-data folder. */
+  CRM_DATA_DIR: z.string().optional(),
+  /** The SQLite file itself, if not `<CRM_DATA_DIR>/crm.sqlite`. */
+  CRM_DATABASE_PATH: z.string().optional(),
 
   /** Optional override for the generated secret (keeps the key out of the database). */
   APP_SECRET: z.string().min(16).optional(),
 
-  /** Public URL. Optional: derived from RAILWAY_PUBLIC_DOMAIN, else from the request. */
+  /** Public URL. Optional: derived from the request. */
   APP_URL: z.string().url().optional(),
   RAILWAY_PUBLIC_DOMAIN: z.string().optional(),
   PORT: z.coerce.number().default(3100),
@@ -21,7 +24,7 @@ const schema = z.object({
   /** Upgrade backups (see docs/updating.md). */
   CRM_BACKUP_DIR: z.string().optional(),
   CRM_BACKUP_KEEP: z.coerce.number().int().positive().optional(),
-  CRM_PG_DUMP: z.string().optional(),
+  CRM_BACKUP_BEFORE_UPGRADE: z.string().optional(),
   CRM_ALLOW_DOWNGRADE: z.string().optional(),
 });
 

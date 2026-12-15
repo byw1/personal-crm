@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { allCircles } from '@/server/people';
 import { ImportFlow } from '@/components/import-flow';
+import { LoadSampleButton } from '@/components/onboarding';
 import { linkButtonClass } from '@/components/ui';
 
 export const metadata = { title: 'Import contacts' };
@@ -20,12 +21,20 @@ export default async function ImportPage({ searchParams }: { searchParams: Searc
         {welcome ? (
           <>
             {' '}
-            <Link href="/people" className={linkButtonClass}>
+            <Link href="/" className={linkButtonClass}>
               Skip for now
             </Link>
           </>
         ) : null}
       </p>
+      {welcome ? (
+        <p className="-mt-3 mb-6 flex flex-wrap items-center gap-2 text-sm text-neutral-500">
+          Rather look around first?
+          <LoadSampleButton className={linkButtonClass} thenTour>
+            Try it with sample people and a quick tour
+          </LoadSampleButton>
+        </p>
+      ) : null}
       <ImportFlow circles={allCircles().map((c) => ({ id: c.id, name: c.name }))} />
     </div>
   );

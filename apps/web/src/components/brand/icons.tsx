@@ -43,6 +43,14 @@ const PATHS: Record<string, React.ReactNode> = {
   '/trash': (
     <path d="M3.5 5.5h13M8 5.5V4c0-.55.45-1 1-1h2c.55 0 1 .45 1 1v1.5M5 5.5l.75 10.25c.05.7.6 1.25 1.3 1.25h5.9c.7 0 1.25-.55 1.3-1.25L15 5.5" />
   ),
+  // Help: a question mark in a circle.
+  '/help': (
+    <>
+      <circle cx="10" cy="10" r="7.25" />
+      <path d="M7.9 7.75a2.15 2.15 0 1 1 3.05 1.95c-.6.3-.95.8-.95 1.45v.35" />
+      <circle cx="10" cy="13.9" r=".4" fill="currentColor" />
+    </>
+  ),
   search: (
     <>
       <circle cx="8.75" cy="8.75" r="5.25" />

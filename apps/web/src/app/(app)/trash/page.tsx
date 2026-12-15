@@ -3,7 +3,7 @@ import { timeAgo } from '@crm/core';
 import { db } from '@/server/db';
 import { listTrash, type TrashKind } from '@/server/model/trash';
 import { emptyTrashAction, purgeItem, restoreItem } from '@/server/shell-actions';
-import { Empty, linkButtonClass, quietButtonClass } from '@/components/ui';
+import { Tip, linkButtonClass, quietButtonClass } from '@/components/ui';
 import { UndoButton } from '@/components/shell/toast';
 import { TwoStepButton } from '@/components/shell/two-step-button';
 
@@ -39,7 +39,7 @@ export default function TrashPage() {
         ) : null}
       </div>
       {items.length === 0 ? (
-        <Empty>The trash is empty.</Empty>
+        <Tip tip="The trash is empty. Deleted people, companies, notes and touches wait here until you empty it, and ⌘Z (or Undo on the toast) brings back the last thing right away." />
       ) : (
         <ul className="-mx-4 divide-y divide-neutral-200 border-y border-neutral-200 bg-white sm:mx-0 sm:rounded-xl sm:border dark:divide-neutral-800 dark:border-neutral-800 dark:bg-neutral-900">
           {items.map((i) => (

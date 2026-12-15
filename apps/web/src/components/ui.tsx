@@ -78,7 +78,25 @@ export function Label({
 
 /** A quiet one-line "nothing here" inside a section. */
 export function Empty({ children }: { children: React.ReactNode }) {
-  return <p className="text-sm text-neutral-500">{children}</p>;
+  return <div className="text-sm text-neutral-500">{children}</div>;
+}
+
+/**
+ * An empty state that teaches: what goes here, and the quickest way to get
+ * something in. `tip` is one short line; `children` can add links or buttons.
+ */
+export function Tip({ tip, children }: { tip: React.ReactNode; children?: React.ReactNode }) {
+  return (
+    <div className="text-sm text-neutral-500">
+      <p>
+        <span aria-hidden className="mr-1">
+          💡
+        </span>
+        {tip}
+      </p>
+      {children ? <div className="mt-2 flex flex-wrap items-center gap-2">{children}</div> : null}
+    </div>
+  );
 }
 
 /**

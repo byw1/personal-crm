@@ -4,7 +4,7 @@ import { allSmartLists } from '@/server/model/smart-lists';
 import { pagePeople } from '@/server/people';
 import { deleteSmartListAction } from '@/server/shell-actions';
 import { peopleHref, parsePeopleQuery } from '@/lib/people-query';
-import { Empty, linkButtonClass } from '@/components/ui';
+import { Tip, linkButtonClass } from '@/components/ui';
 import { UndoButton } from '@/components/shell/toast';
 import { RenameSmartList } from '@/components/smart-list-forms';
 import { PageCommands } from '@/components/commands/page-commands';
@@ -76,7 +76,20 @@ export default function ListsPage() {
           </li>
         ))}
       </ul>
-      {saved.length === 0 ? <Empty>You haven’t saved any lists of your own yet.</Empty> : null}
+      {saved.length === 0 ? (
+        <Tip
+          tip={
+            <>
+              You haven’t saved any lists of your own yet. Filter{' '}
+              <Link href="/people" className="underline">
+                People
+              </Link>{' '}
+              (by circle, tag, city, who’s due…) and press Save as a smart list; it shows up here
+              and in ⌘K.
+            </>
+          }
+        />
+      ) : null}
       <div className="flex items-center justify-between text-sm">
         <Link href="/trash" className="text-neutral-500 hover:underline">
           Trash →

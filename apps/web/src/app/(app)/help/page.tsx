@@ -1,0 +1,163 @@
+import Link from 'next/link';
+import { BRAND } from '@crm/brand';
+import { db } from '@/server/db';
+import { sampleStatus } from '@/server/model/sample';
+import { HelpShortcuts } from '@/components/help-shortcuts';
+import { LoadSampleButton, RemoveSampleButton } from '@/components/onboarding';
+import { Section, buttonClass } from '@/components/ui';
+
+export const metadata = { title: 'Help' };
+
+const GUIDE = `https://github.com/${BRAND.repo}/blob/main/docs/guide`;
+
+const linkClass = 'underline underline-offset-2 hover:text-neutral-900 dark:hover:text-neutral-100';
+
+function P({ children }: { children: React.ReactNode }) {
+  return <p className="text-sm text-neutral-600 dark:text-neutral-400">{children}</p>;
+}
+
+/** How the app works, every shortcut, and setting up the phone. */
+export default function HelpPage() {
+  const sample = sampleStatus(db());
+  return (
+    <div className="mx-auto max-w-3xl space-y-6">
+      <div>
+        <h1 className="text-xl font-semibold">Help</h1>
+        <p className="mt-1 text-sm text-neutral-500">
+          How {BRAND.name} works, the keyboard shortcuts, and getting it on your phone. The full
+          guide is{' '}
+          <a href={`${GUIDE}/README.md`} className={linkClass}>
+            on GitHub
+          </a>
+          .
+        </p>
+      </div>
+
+      <Section title="Getting started">
+        <div className="space-y-3">
+          <P>
+            The tour takes a minute and walks through Today. With nobody in here yet, load the
+            sample people first so there’s something to see.
+          </P>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link href="/?tour=1" className={buttonClass}>
+              Take the tour
+            </Link>
+            {sample.loaded ? <RemoveSampleButton /> : <LoadSampleButton />}
+          </div>
+        </div>
+      </Section>
+
+      <Section title="The daily loop">
+        <div className="space-y-3">
+          <P>
+            <b>Circles</b> say how often to check in: Inner circle every 2 weeks, Close monthly,
+            Network quarterly (change them on{' '}
+            <Link href="/circles" className={linkClass}>
+              Circles
+            </Link>
+            ). Someone with no circle never comes due.
+          </P>
+          <P>
+            <b>Today</b> lists who’s due, reminders that are due, and birthdays in the next two
+            weeks. Tap <i>Called</i>, <i>Texted</i> or <i>Met</i> to log a touch: their clock resets
+            and they drop off the list. <i>Snooze</i> if now isn’t the time.
+          </P>
+          <P>
+            The <b>weekly review</b> goes through everyone who’s due or nearly due, one at a time.
+            Today offers it when it’s been a week.
+          </P>
+          <P>
+            On someone’s page, <b>Talk about next time</b> keeps a list of things to bring up; they
+            show on Today and tick off when you log the touch.
+          </P>
+        </div>
+      </Section>
+
+      <Section title="Quick capture">
+        <div className="space-y-3">
+          <P>
+            The box at the top of Today takes one line in plain words. It finds the people you name
+            (or offers to add them), works out how you were in touch, and sets a reminder if you ask
+            for one. It shows what it understood before you press Enter.
+          </P>
+          <ul className="list-disc space-y-1 pl-5 text-sm text-neutral-600 dark:text-neutral-400">
+            <li>Coffee with Sarah from Stripe, follow up in 2 weeks</li>
+            <li>Called Mum</li>
+            <li>Texted Jonah and Maya about the trip</li>
+            <li>Lunch with Sam, remind me to send the deck Friday</li>
+          </ul>
+        </div>
+      </Section>
+
+      <Section title="Keyboard shortcuts">
+        <HelpShortcuts />
+        <p className="mt-4 text-xs text-neutral-500">
+          Single-key shortcuts don’t fire while you’re typing in a field; press Esc first. Press ?
+          on any page to see what works there.
+        </p>
+      </Section>
+
+      <Section id="iphone" title="On your iPhone">
+        <div className="space-y-3">
+          <P>
+            <b>Open it on your phone.</b>{' '}
+            <Link href="/settings" className={linkClass}>
+              Settings → Access
+            </Link>{' '}
+            shows a QR code for each address. At home, the Wi-Fi address works. Away from home, use
+            Tailscale: install it on the Mac and the phone, sign in to the same account, and press{' '}
+            <i>Turn on https with Tailscale</i> on that page.
+          </P>
+          <P>
+            <b>Add it to the Home Screen.</b> In Safari, open the Tailscale (https) address, tap
+            Share, then <i>Add to Home Screen</i>. It opens full screen like an app, and passkeys
+            (Face ID sign-in) work there too.
+          </P>
+          <P>
+            <b>Log from anywhere with Shortcuts.</b> Two shortcuts, <i>Add person</i> (from the
+            share sheet) and <i>Log touch</i> (“Hey Siri, log touch”), each one{' '}
+            <i>Get Contents of URL</i> action with a key. Make the key and follow the steps under{' '}
+            <Link href="/data#capture" className={linkClass}>
+              Import &amp; export → Capture from anywhere
+            </Link>
+            . No key? A shortcut that opens{' '}
+            <code className="font-mono text-xs">/capture?text=…</code> in Safari works too.
+          </P>
+          <P>
+            Step-by-step with pictures of each action:{' '}
+            <a href={`${GUIDE}/iphone.md`} className={linkClass}>
+              the iPhone guide
+            </a>
+            .
+          </P>
+        </div>
+      </Section>
+
+      <Section title="Your data">
+        <div className="space-y-3">
+          <P>
+            Everything is in one database file on the Mac. A backup runs every night;{' '}
+            <Link href="/settings/backups" className={linkClass}>
+              Settings → Backups
+            </Link>{' '}
+            picks the folder (an external drive or iCloud Drive is best) and restores any backup
+            with one click.
+          </P>
+          <P>
+            Bring people in from Apple Contacts, Google or LinkedIn, and export everything any time,
+            on{' '}
+            <Link href="/data" className={linkClass}>
+              Import &amp; export
+            </Link>
+            . Deleted things go to the{' '}
+            <Link href="/trash" className={linkClass}>
+              Trash
+            </Link>{' '}
+            first; ⌘Z undoes the last one.
+          </P>
+        </div>
+      </Section>
+    </div>
+  );
+}

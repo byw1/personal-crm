@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Suspense } from 'react';
 import { count, isNull, people } from '@crm/db';
 import { formatDaysAway, formatMonthDay, ageOn, timeAgo, todayIn } from '@crm/core';
 import { db } from '@/server/db';
@@ -14,13 +15,15 @@ import { AddReminderForm, DueList, ReminderList } from '@/components/check-in';
 import { QuickCapture } from '@/components/quick-capture';
 import { aiFeatures } from '@/server/ai/runtime';
 import {
-  Empty,
   EmptyState,
   Section,
+  Tip,
   accentButtonClass,
   buttonClass,
   quietButtonClass,
 } from '@/components/ui';
+import { onboardingState } from '@/server/model/onboarding';
+import { SampleBanner, Tour, WelcomeCard } from '@/components/onboarding';
 
 export const metadata = { title: 'Today' };
 
@@ -72,10 +75,15 @@ export default async function TodayPage({
   const review = reviewStatus(d, now);
   const showAll = sp.due === 'all';
   const suggestions = pendingCounts(d);
+  const onboarding = onboardingState(d);
+  const showWelcome = !onboarding.welcomeDismissed && (total === 0 || onboarding.sample.loaded);
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-3">
+      <Suspense>
+        <Tour />
+      </Suspense>
+      <header data-tour="today" className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">{greeting(now)}</h1>
           <p className="text-sm text-neutral-500">
@@ -107,7 +115,14 @@ export default async function TodayPage({
         ) : null}
       </header>
 
-      <QuickCapture autoFocus={false} ai={aiFeatures().capture} />
+      {onboarding.sample.people > 0 ? <SampleBanner count={onboarding.sample.people} /> : null}
+      {showWelcome ? (
+        <WelcomeCard empty={total === 0} sampleLoaded={onboarding.sample.loaded} />
+      ) : null}
+
+      <div data-tour="quick-capture">
+        <QuickCapture autoFocus={false} ai={aiFeatures().capture} />
+      </div>
 
       {suggestions.total > 0 ? (
         <Link
@@ -132,7 +147,7 @@ export default async function TodayPage({
         </Link>
       ) : null}
 
-      {total === 0 ? (
+      {total === 0 && !showWelcome ? (
         <EmptyState
           title="Start with the people who matter"
           action={
@@ -153,50 +168,66 @@ export default async function TodayPage({
 
       <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
         <div className="min-w-0 space-y-6">
-          <Section
-            title={`Check in with${due.length ? ` · ${due.length}` : ''}`}
-            action={
-              <Link href="/circles" className="text-xs text-neutral-500 hover:underline">
-                Circles and cadences
-              </Link>
-            }
-          >
-            <DueList
-              people={showAll ? due : due.slice(0, SHOW_DUE)}
-              empty={
-                total === 0
-                  ? 'Nobody yet.'
-                  : 'You’re caught up. People show up here when they’re due, based on their circle.'
+          <div data-tour="due">
+            <Section
+              title={`Check in with${due.length ? ` · ${due.length}` : ''}`}
+              action={
+                <Link href="/circles" className="text-xs text-neutral-500 hover:underline">
+                  Circles and cadences
+                </Link>
               }
-            />
-            {!showAll && due.length > SHOW_DUE ? (
-              <Link
-                href="/?due=all"
-                className="mt-2 inline-block text-sm text-neutral-500 hover:underline"
-              >
-                Show all {due.length}
-              </Link>
-            ) : null}
-            {soon.length > 0 ? (
-              <p className="mt-3 text-xs text-neutral-500">
-                Coming up:{' '}
-                {soon.slice(0, 6).map((p, i) => (
-                  <span key={p.id}>
-                    {i > 0 ? ', ' : ''}
-                    <Link href={`/people/${p.id}`} className="hover:underline">
-                      {p.name}
-                    </Link>
-                  </span>
-                ))}
-                {soon.length > 6 ? ` and ${soon.length - 6} more` : ''}
-              </p>
-            ) : null}
-          </Section>
+            >
+              <DueList
+                people={showAll ? due : due.slice(0, SHOW_DUE)}
+                empty={
+                  total === 0 ? (
+                    'Nobody yet.'
+                  ) : (
+                    <Tip
+                      tip={
+                        <>
+                          You’re caught up. People show up here when they’re due, based on their{' '}
+                          <Link href="/circles" className="underline">
+                            circle
+                          </Link>
+                          . Someone with no circle never comes due.
+                        </>
+                      }
+                    />
+                  )
+                }
+              />
+              {!showAll && due.length > SHOW_DUE ? (
+                <Link
+                  href="/?due=all"
+                  className="mt-2 inline-block text-sm text-neutral-500 hover:underline"
+                >
+                  Show all {due.length}
+                </Link>
+              ) : null}
+              {soon.length > 0 ? (
+                <p className="mt-3 text-xs text-neutral-500">
+                  Coming up:{' '}
+                  {soon.slice(0, 6).map((p, i) => (
+                    <span key={p.id}>
+                      {i > 0 ? ', ' : ''}
+                      <Link href={`/people/${p.id}`} className="hover:underline">
+                        {p.name}
+                      </Link>
+                    </span>
+                  ))}
+                  {soon.length > 6 ? ` and ${soon.length - 6} more` : ''}
+                </p>
+              ) : null}
+            </Section>
+          </div>
 
           <Section title={`Reminders${reminders.length ? ` · ${reminders.length}` : ''}`}>
             <ReminderList
               reminders={sp.reminders === 'all' ? reminders : reminders.slice(0, SHOW_REMINDERS)}
-              empty="Nothing due today."
+              empty={
+                <Tip tip="Nothing due today. Typing “follow up in 2 weeks” in the box above makes a reminder too." />
+              }
             />
             {sp.reminders !== 'all' && reminders.length > SHOW_REMINDERS ? (
               <Link
@@ -215,7 +246,7 @@ export default async function TodayPage({
         <aside className="space-y-4">
           <Section title="Birthdays and dates">
             {dates.length === 0 ? (
-              <Empty>Nothing in the next two weeks.</Empty>
+              <Tip tip="Nothing in the next two weeks. Add birthdays and anniversaries under Dates on someone’s page." />
             ) : (
               <ul className="space-y-2 text-sm">
                 {dates.map((x) => {
@@ -246,7 +277,7 @@ export default async function TodayPage({
 
           <Section title="This week">
             {recent.length === 0 ? (
-              <Empty>Touches and notes from the last 7 days show here.</Empty>
+              <Tip tip="Touches and notes from the last 7 days show here. Log one with a tap, or with the quick capture box." />
             ) : (
               <ul className="space-y-2.5 text-sm">
                 {recent.map((item) => (

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { LoadSampleButton } from '@/components/onboarding';
 import { allCircles, allTags, cityCounts, pagePeople } from '@/server/people';
 import { db } from '@/server/db';
 import { allSmartLists } from '@/server/model/smart-lists';
@@ -305,10 +306,12 @@ export default async function PeoplePage({ searchParams }: { searchParams: Searc
                   <Link href="/people/new" className={quietButtonClass}>
                     Add someone by hand
                   </Link>
+                  <LoadSampleButton />
                 </div>
               }
             >
-              Add the people you want to keep up with. Your contacts stay on your own Mac.
+              Add the people you want to keep up with. Your contacts stay on your own Mac. Tip: on
+              Today, type “Lunch with Sam from Acme” and they’re added with the touch logged.
             </EmptyState>
           )
         ) : (

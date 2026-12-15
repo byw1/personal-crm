@@ -18,6 +18,9 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
         <Link href="/trash" className="text-neutral-600 hover:underline dark:text-neutral-400">
           Trash
         </Link>
+        <Link href="/help" className="text-neutral-600 hover:underline dark:text-neutral-400">
+          Help
+        </Link>
         <form action={logout} className="ml-auto">
           <button className="text-neutral-600 hover:underline dark:text-neutral-400">
             Sign out

@@ -66,3 +66,23 @@ condition in `listPeople`, and then it can be saved in lists too.
 pages, only `/_next/static` and icons, and shows `public/offline.html` when
 the server can't be reached. Browsers only register it over HTTPS or on
 localhost, so on the Mac mini it needs the HTTPS access set up for remote use.
+
+## First-run help: tour, sample people, tips
+
+- **Tour** (`components/onboarding.tsx`, `Tour`): runs on Today when the URL
+  has `?tour=1` (the welcome card, Help and the ⌘K "Take the tour" command
+  link there), never by itself. Each step points at an element marked
+  `data-tour="…"` (`today`, `due`, `quick-capture`, `palette`); a step whose
+  element isn't visible shows its card in the middle. Moving or renaming one
+  of those elements: keep the attribute.
+- **Sample people** (`server/model/sample.ts`): people with
+  `source = 'sample'`, plus the companies and tags they needed, listed in the
+  `sample.workspace` setting. Removing deletes them for good and leaves
+  anything else alone. Load and remove from Today's welcome card, Help, or
+  Import & export → Sample people.
+- **Welcome card** on Today: shown to a new install (no people, or only
+  sample people) until dismissed (`onboarding.welcome_dismissed_at`).
+- **Empty states teach**: use `<Tip tip="…">` from `components/ui.tsx` to say
+  what goes there and the quickest way to add it.
+- **Help page** (`/help`, `g h`): keep `components/help-shortcuts.tsx` in step
+  when adding a shortcut.

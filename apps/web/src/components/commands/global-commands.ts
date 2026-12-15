@@ -53,6 +53,20 @@ export const GLOBAL_COMMANDS: Command[] = [
     keywords: ['ai', 'claude', 'search', 'question', 'find'],
   },
   {
+    id: 'help:tour',
+    title: 'Take the tour',
+    group: 'Help',
+    href: '/?tour=1',
+    keywords: ['onboarding', 'getting started', 'intro', 'walkthrough'],
+  },
+  {
+    id: 'help:sample',
+    title: 'Sample people (load or remove)',
+    group: 'Help',
+    href: '/data#sample',
+    keywords: ['demo', 'example', 'try', 'fake', 'test data'],
+  },
+  {
     id: 'account:logout',
     title: 'Sign out',
     group: 'Account',

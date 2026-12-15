@@ -36,6 +36,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
             <OpenPaletteButton
               label="Search or jump to… ⌘K"
+              tour="palette"
               className="ml-auto hidden shrink-0 items-center justify-between gap-3 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-sm text-neutral-500 shadow-card transition-colors hover:border-neutral-300 hover:text-neutral-600 md:flex xl:w-64 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-400 dark:hover:border-neutral-700"
             >
               <NavIcon href="search" className="h-4 w-4 xl:hidden" />

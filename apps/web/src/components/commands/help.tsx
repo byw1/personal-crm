@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useCommands } from './provider';
 import { Keys } from './palette';
@@ -59,7 +60,10 @@ export function ShortcutHelp() {
           ))}
         </div>
         <p className="mt-6 text-xs text-neutral-500">
-          Shortcuts don’t fire while you’re typing in a field; press Esc to leave it first.
+          Shortcuts don’t fire while you’re typing in a field; press Esc to leave it first.{' '}
+          <Link href="/help" className="underline" onClick={() => setHelpOpen(false)}>
+            All shortcuts and help
+          </Link>
         </p>
       </div>
     </div>

@@ -1,21 +1,45 @@
 # Personal CRM
 
-A self-hostable CRM for people and relationships. It runs on your own Mac
-mini (or anywhere with Node or Docker), keeps everything in one SQLite file,
-and works on its own or next to
-[Comms](https://github.com/shifulaboratories/comms).
+People and relationships, on your own server. Remember who matters, when you
+last talked, and what to bring up next time. It runs on a Mac you leave on
+(or anywhere with Node or Docker), keeps everything in one SQLite file, and
+works on its own or next to [Comms](https://github.com/shifulaboratories/comms).
 
 > "Personal CRM" is a working name. It lives in one place,
-> [`packages/brand/src/index.ts`](packages/brand/src/index.ts).
+> [`packages/brand/src/index.ts`](packages/brand/src/index.ts); the app reads
+> it from there.
 
-**Status:** early. First-run setup, sign-in with passkeys, safe upgrades, and
-the core model: people, companies, notes with @mentions, important dates, how
-you met, location, and a person page with a timeline. The Today screen and
-weekly review, quick capture, import and duplicate cleanup, a ⌘K palette, and
-a Mac app (.dmg) for a Mac mini with nightly backups, phone access, one-click
-updates and a status page.
+- **Today**: who's due for a check-in (by circle: every 2 weeks, monthly,
+  quarterly), reminders, birthdays. One tap logs a touch.
+- **Quick capture**: "Coffee with Sarah from Stripe, follow up in 2 weeks"
+  adds Sarah, logs the touch and sets the reminder.
+- **Person pages** with notes and @mentions, jobs, how you met, dates,
+  relationships and things to talk about next time.
+- **⌘K** for everything, keyboard shortcuts, a weekly review, smart lists.
+- **Import** from Apple Contacts, Google and LinkedIn; export everything.
+- **A Mac app** with nightly backups, one-click restore and updates, phone
+  access over Tailscale, passkeys, and iPhone Shortcuts for Siri.
 
-## Run it
+## Get started
+
+1. **Install.** Download the `.dmg` from the
+   [latest release](https://github.com/byw1/personal-crm/releases/latest)
+   and drag the app to Applications. →
+   [Install it on a Mac](docs/guide/install-mac.md)
+2. **Look around.** On first sign-in, **Show me, with sample people** loads
+   ten made-up people and a one-minute tour. Remove them in one go when
+   you're done. → [First steps](docs/guide/first-steps.md)
+3. **Bring your people in** from Apple Contacts, Google or LinkedIn, and put
+   them in circles.
+4. **Put it on your phone** with Tailscale, add it to the Home Screen, and
+   set up the Siri shortcut. → [Your iPhone](docs/guide/iphone.md)
+5. **Check backups** go somewhere safe. →
+   [Backups and restore](docs/guide/backups.md)
+
+The whole [user guide](docs/guide/README.md) is short. Inside the app,
+**Help** has the shortcuts and the same steps.
+
+## Other ways to run it
 
 ### Docker
 
@@ -37,18 +61,10 @@ pnpm install && pnpm build
 pnpm start
 ```
 
-### Mac mini (recommended)
+### Mac mini without the app
 
-Download **Personal CRM for Mac** (`.dmg`) from the
-[latest release](https://github.com/byw1/personal-crm/releases/latest) and
-drag it to Applications. It has everything inside it. A short welcome sets up
-backups, start at login, keeping the Mac awake and your phone (with a QR
-code); then it lives in the menu bar, restarts the CRM if it stops, backs up
-every night and updates itself, putting the old version back if an update
-fails. Until it is signed, open it the first time with right-click → Open.
-
-Prefer a headless service that starts at boot? There is a one-command install
-too. See [docs/mac-mini.md](docs/mac-mini.md) for both.
+A one-command install runs it as a background service from boot. See
+[docs/mac-mini.md](docs/mac-mini.md).
 
 ## Your data
 

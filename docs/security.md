@@ -43,3 +43,18 @@ dynamic.
 `components/markdown.tsx` renders notes with react-markdown, which doesn't
 render raw HTML and drops `javascript:` and other unsafe link schemes. Links
 starting `/` open in the app; `//host` links are treated as external.
+
+## Encrypted backups
+
+Settings → Backups → Encrypt backups locks every new backup with a
+passphrase (`packages/db/src/backup-crypto.ts`): AES-256-GCM with a key from
+scrypt, written as `*.sqlite.enc`. The plain copy is made next to the
+database and encrypted into the backup folder, so an external drive or iCloud
+Drive never holds an unencrypted copy.
+
+The passphrase isn't stored; the derived key is, in the database's
+`app_settings` (`backup.encryption`), so nightly backups run unattended and
+this machine restores them without asking. Changing the passphrase or turning
+encryption off keeps the old keys, so older backups still restore here. On
+another machine, restoring asks for the passphrase. Lose it and those backups
+can't be opened anywhere but the original machine.

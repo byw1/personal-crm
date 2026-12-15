@@ -34,8 +34,8 @@ pnpm-debug.log*
 coverage/
 .turbo/
 .railway/
-tmp/
-backups/
+/tmp/
+/backups/
 
 # Playwright
 e2e/.auth/

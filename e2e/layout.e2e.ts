@@ -13,6 +13,7 @@ const PAGES = [
   '/import',
   '/trash',
   '/settings',
+  '/settings/backups',
   '/people/new',
 ];
 

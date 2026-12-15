@@ -19,6 +19,14 @@ import { BRAND } from '@crm/brand';
 import { closeDb, getDb, nativeBinding, type Database } from './client.js';
 import { backupDir as defaultBackupDir, databasePath as defaultDatabasePath } from './paths.js';
 import { backupFileName, backupTo, pruneBackups } from './backup.js';
+import {
+  ENCRYPTED_SUFFIX,
+  decryptBackupFile,
+  deriveBackupKey,
+  encryptBackupFile,
+  isEncryptedBackup,
+  type BackupKey,
+} from './backup-crypto.js';
 import { getSetting, setSetting } from './settings.js';
 import { upgradeDatabase } from './upgrade.js';
 
@@ -59,6 +67,8 @@ export interface BackupRun {
 export interface BackupFile {
   file: string;
   name: string;
+  /** Locked with a passphrase (`.sqlite.enc`). */
+  encrypted: boolean;
   kind: BackupKind | 'upgrade' | 'other';
   at: string;
   sizeBytes: number;
@@ -74,6 +84,7 @@ const KEY = {
   last: 'backup.last',
   lastOk: 'backup.last_ok',
   lastRestore: 'backup.last_restore',
+  encryption: 'backup.encryption',
 } as const;
 
 /** Settings keys that describe this machine, not the data: kept across a restore. */
@@ -101,6 +112,48 @@ export function saveBackupConfig(
   if (patch.keep !== undefined) setSetting(db, KEY.keep, patch.keep);
   if (patch.hour !== undefined) setSetting(db, KEY.hour, patch.hour);
   if (patch.enabled !== undefined) setSetting(db, KEY.enabled, patch.enabled);
+}
+
+interface EncryptionSetting {
+  current: BackupKey | null;
+  /** Earlier passphrases' keys, so their backups still restore here. */
+  previous: BackupKey[];
+}
+
+function encryptionSetting(db: Database): EncryptionSetting {
+  const v = getSetting<EncryptionSetting>(db, KEY.encryption);
+  return { current: v?.current ?? null, previous: v?.previous ?? [] };
+}
+
+/** Are new backups encrypted? */
+export function backupsEncrypted(db: Database): boolean {
+  return !!encryptionSetting(db).current;
+}
+
+/**
+ * Turn backup encryption on (or change the passphrase) with `passphrase`, or
+ * off with null. Only this machine keeps the derived key; old keys are kept
+ * too, so existing backups go on restoring here without retyping.
+ */
+export function setBackupPassphrase(db: Database, passphrase: string | null): void {
+  const cur = encryptionSetting(db);
+  const previous = cur.current ? [cur.current, ...cur.previous] : cur.previous;
+  setSetting(db, KEY.encryption, {
+    current: passphrase ? deriveBackupKey(passphrase) : null,
+    previous: previous.slice(0, 20),
+  } satisfies EncryptionSetting);
+}
+
+function allKeys(db: Database): BackupKey[] {
+  const e = encryptionSetting(db);
+  return e.current ? [e.current, ...e.previous] : e.previous;
+}
+
+/** A scratch path next to the database, never in the (maybe synced) backup folder. */
+function scratchPath(db: Database, tag: string): string {
+  const name = db.$client.name;
+  const base = name && name !== ':memory:' ? name : join(defaultBackupDir(), '..', 'crm.sqlite');
+  return `${base}.${tag}-${process.pid}-${Date.now()}`;
 }
 
 /** The last run (failed or not) and the last good one. */
@@ -165,7 +218,23 @@ export async function runBackup(
   try {
     const problem = checkBackupDir(dir);
     if (problem) throw new Error(problem);
-    const file = await backupTo(db.$client, join(dir, backupFileName(kind)));
+    const target = join(dir, backupFileName(kind));
+    const key = encryptionSetting(db).current;
+    let file: string;
+    if (key) {
+      // Plain copy in the data folder, encrypted into the backup folder: the
+      // backup folder (an external drive, iCloud) never sees it unencrypted.
+      const plain = scratchPath(db, 'backup');
+      try {
+        await backupTo(db.$client, plain);
+        file = target + ENCRYPTED_SUFFIX;
+        await encryptBackupFile(plain, file, key);
+      } finally {
+        rmQuiet(plain);
+      }
+    } else {
+      file = await backupTo(db.$client, target);
+    }
     pruneBackups(dir, kind === 'nightly' ? cfg.keep : 5, `-${kind}-`);
     run = {
       kind,
@@ -208,8 +277,16 @@ export function isBackupDue(lastOkAt: Date | null, hour: number, now = new Date(
 }
 
 const NAME_RE = new RegExp(
-  `^${BRAND.slug}-(.+)-(\\d{4}-\\d{2}-\\d{2}T\\d{2}-\\d{2}-\\d{2}-\\d{3}Z)\\.sqlite$`,
+  `^${BRAND.slug}-(.+)-(\\d{4}-\\d{2}-\\d{2}T\\d{2}-\\d{2}-\\d{2}-\\d{3}Z)\\.sqlite(\\.enc)?$`,
 );
+
+function rmQuiet(file: string) {
+  try {
+    unlinkSync(file);
+  } catch {
+    /* not there */
+  }
+}
 
 /** Backups in `dir`, newest first. Unreadable folders give an empty list. */
 export function listBackups(dir: string): BackupFile[] {
@@ -238,7 +315,14 @@ export function listBackups(dir: string): BackupFile[] {
         : label.includes('-to-')
           ? 'upgrade'
           : 'other';
-    out.push({ file, name, kind, at: new Date(stamp).toISOString(), sizeBytes: size });
+    out.push({
+      file,
+      name,
+      kind,
+      encrypted: !!m[3],
+      at: new Date(stamp).toISOString(),
+      sizeBytes: size,
+    });
   }
   return out.sort((a, b) => (a.at < b.at ? 1 : -1));
 }
@@ -344,14 +428,39 @@ export class RestoreError extends Error {
  */
 export async function restoreFromBackup(
   file: string,
-  opts: { databasePath?: string; migrationsFolder?: string; env?: NodeJS.ProcessEnv } = {},
+  opts: {
+    databasePath?: string;
+    migrationsFolder?: string;
+    env?: NodeJS.ProcessEnv;
+    /** For an encrypted backup made with a passphrase this machine doesn't know. */
+    passphrase?: string;
+  } = {},
 ): Promise<{ safetyCopy: string; people: number | null }> {
   const dbPath = opts.databasePath ?? defaultDatabasePath(opts.env);
-  const migrations = opts.migrationsFolder ?? migrationsFolder();
   if (!existsSync(file)) throw new RestoreError(`${basename(file)} isn't there any more.`);
+  if (!isEncryptedBackup(file)) return restorePlain(file, file, dbPath, opts);
+  const plain = `${dbPath}.decrypting-${process.pid}-${Date.now()}`;
+  try {
+    await decryptBackupFile(file, plain, {
+      keys: allKeys(getDb(dbPath)),
+      passphrase: opts.passphrase,
+    });
+    return await restorePlain(plain, file, dbPath, opts);
+  } finally {
+    rmQuiet(plain);
+  }
+}
+
+async function restorePlain(
+  file: string,
+  original: string,
+  dbPath: string,
+  opts: { migrationsFolder?: string; env?: NodeJS.ProcessEnv },
+): Promise<{ safetyCopy: string; people: number | null }> {
+  const migrations = opts.migrationsFolder ?? migrationsFolder();
   const inspection = inspectBackup(file, migrations);
   if (!inspection.ok)
-    throw new RestoreError(`Can't restore ${basename(file)}: ${inspection.error}`);
+    throw new RestoreError(`Can't restore ${basename(original)}: ${inspection.error}`);
 
   const db = getDb(dbPath);
   const safety = await runBackup(db, 'before-restore', { env: opts.env });
@@ -361,6 +470,7 @@ export async function restoreFromBackup(
     );
   }
   const keep = Object.fromEntries(MACHINE_KEYS.map((k) => [k, getSetting(db, k)]));
+  const keys = allKeys(db);
 
   const swapIn = (source: string) => {
     closeDb();
@@ -385,7 +495,17 @@ export async function restoreFromBackup(
       log: () => {},
     });
   } catch (err) {
-    swapIn(safety.file);
+    if (isEncryptedBackup(safety.file)) {
+      const plain = `${dbPath}.rollback-${process.pid}-${Date.now()}`;
+      try {
+        await decryptBackupFile(safety.file, plain, { keys });
+        swapIn(plain);
+      } finally {
+        rmQuiet(plain);
+      }
+    } else {
+      swapIn(safety.file);
+    }
     getDb(dbPath);
     throw new RestoreError(
       `The restore failed, so your data was put back as it was: ${(err as Error)?.message ?? err}`,
@@ -396,7 +516,7 @@ export async function restoreFromBackup(
   for (const [k, v] of Object.entries(keep)) setSetting(restored, k, v);
   setSetting(restored, KEY.lastRestore, {
     at: new Date().toISOString(),
-    from: basename(file),
+    from: basename(original),
     safetyCopy: safety.file,
   });
   return { safetyCopy: safety.file, people: inspection.people };

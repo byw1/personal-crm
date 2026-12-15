@@ -58,6 +58,14 @@ export const NAV_ITEMS: NavItem[] = [
     keywords: ['saved filters', 'views'],
   },
   {
+    href: '/insights',
+    label: 'Insights',
+    shortcut: 'g n',
+    header: true,
+    icon: '◔',
+    keywords: ['stats', 'trends', 'streak', 'recap', 'year', 'drifting', 'circle health'],
+  },
+  {
     href: '/data',
     label: 'Import & export',
     header: true,

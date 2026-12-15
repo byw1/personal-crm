@@ -15,3 +15,4 @@ export * from './vcard.js';
 export * from './paste.js';
 export * from './duplicates.js';
 export * from './notify.js';
+export * from './insights.js';

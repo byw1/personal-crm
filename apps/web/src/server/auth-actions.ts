@@ -1,11 +1,13 @@
 'use server';
 
+import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { hashPassword, verifyPassword, MIN_PASSWORD_LENGTH } from '@crm/core';
 import { eq, users } from '@crm/db';
 import { db } from './db';
 import { shouldOfferPasskey } from './passkey-context';
+import { clientKey, signInLimiter, waitMessage } from './rate-limit';
 import { createSession, destroySession, hasOwner } from './session';
 
 /**
@@ -82,12 +84,20 @@ export async function login(_prev: FormState, form: FormData): Promise<FormState
   if (!parsed.success) return wrong;
   if (!(await hasOwner())) redirect('/setup');
 
+  const client = clientKey(await headers());
+  const wait = signInLimiter.retryAfter(client);
+  if (wait > 0) return { ...wrong, error: waitMessage(wait) };
+
   const user = await db().query.users.findFirst({ where: eq(users.email, parsed.data.email) });
   // Hash anyway when the email is unknown, so timing doesn't reveal which emails exist.
   const ok = user
     ? await verifyPassword(parsed.data.password, user.passwordHash)
     : (await hashPassword(parsed.data.password), false);
-  if (!user || !ok) return wrong;
+  if (!user || !ok) {
+    signInLimiter.fail(client);
+    return wrong;
+  }
+  signInLimiter.succeed(client);
 
   await createSession(user.id, { remember: parsed.data.remember === 'on', method: 'password' });
   // First password sign-in on a phone or Mac: offer Face ID / Touch ID for next time.

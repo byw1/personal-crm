@@ -77,13 +77,26 @@ export interface PeopleFilter {
 
 /** People for the list screen: search, filter by circle, tag, city or company. */
 export function listPeople(filter: PeopleFilter = {}): PersonCard[] {
+  return pagePeople(filter, { offset: 0, limit: filter.limit ?? 500 }).people;
+}
+
+/**
+ * One page of the People list, and how many match in all. Filtering and
+ * sorting happen over every match (a light query: ids and the few columns
+ * health needs), so "overdue" or "sort by due" is right across everyone, not
+ * just the first page; only the page's rows are then loaded in full.
+ */
+export function pagePeople(
+  filter: PeopleFilter,
+  page: { offset: number; limit: number },
+): { people: PersonCard[]; total: number } {
   const conds = [isNull(people.deletedAt)];
   conds.push(filter.archived ? isNotNull(people.archivedAt) : isNull(people.archivedAt));
 
   let ids: string[] | null = null;
   if (filter.q?.trim()) {
-    ids = searchIndex(db(), filter.q, { kinds: ['person'], limit: 200 }).map((h) => h.id);
-    if (ids.length === 0) return [];
+    ids = searchIndex(db(), filter.q, { kinds: ['person'], limit: 500 }).map((h) => h.id);
+    if (ids.length === 0) return { people: [], total: 0 };
     conds.push(inArray(people.id, ids));
   }
   if (filter.circleId) {
@@ -108,8 +121,15 @@ export function listPeople(filter: PeopleFilter = {}): PersonCard[] {
     );
   }
 
-  const rows = db()
-    .select({ person: people, circle: circles })
+  const light = db()
+    .select({
+      id: people.id,
+      lastTouchAt: people.lastTouchAt,
+      createdAt: people.createdAt,
+      cadenceDays: people.cadenceDays,
+      snoozedUntil: people.snoozedUntil,
+      circleCadence: circles.cadenceDays,
+    })
     .from(people)
     .leftJoin(circles, eq(circles.id, people.circleId))
     .where(and(...conds))
@@ -120,24 +140,45 @@ export function listPeople(filter: PeopleFilter = {}): PersonCard[] {
           ? desc(people.createdAt)
           : sql`${people.firstName} collate nocase, ${people.lastName} collate nocase`,
     )
-    .limit(filter.limit ?? 500)
     .all();
 
-  let cards = toCards(rows);
+  const now = new Date();
+  let list = light.map((r) => ({
+    id: r.id,
+    health: touchHealth(
+      r.lastTouchAt ?? r.createdAt,
+      effectiveCadence(r.cadenceDays, r.circleCadence),
+      now,
+      r.snoozedUntil,
+    ).health,
+  }));
   if (filter.health) {
     const keep = filter.health === 'due' ? ['due'] : ['due', 'soon'];
-    cards = cards.filter((c) => keep.includes(c.health));
+    list = list.filter((c) => keep.includes(c.health));
   }
   if (ids && !filter.sort) {
     // Keep search relevance order.
     const rank = new Map(ids.map((id, i) => [id, i]));
-    cards.sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0));
+    list.sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0));
   }
   if (filter.sort === 'due') {
     const order = { due: 0, soon: 1, ok: 2, none: 3 } as const;
-    cards.sort((a, b) => order[a.health] - order[b.health]);
+    list.sort((a, b) => order[a.health] - order[b.health]);
   }
-  return cards;
+
+  const pageIds = list.slice(page.offset, page.offset + page.limit).map((r) => r.id);
+  if (pageIds.length === 0) return { people: [], total: list.length };
+  const rows = db()
+    .select({ person: people, circle: circles })
+    .from(people)
+    .leftJoin(circles, eq(circles.id, people.circleId))
+    .where(inArray(people.id, pageIds))
+    .all();
+  const byId = new Map(toCards(rows).map((c) => [c.id, c]));
+  return {
+    people: pageIds.flatMap((id) => byId.get(id) ?? []),
+    total: list.length,
+  };
 }
 
 function toCards(rows: { person: Person; circle: typeof circles.$inferSelect | null }[]) {
@@ -489,17 +530,6 @@ function touchParticipants(touchIds: string[]) {
 }
 
 /** People for pickers (introduced by, relationships, mentions). */
-export function personOptions(excludeId?: string) {
-  return db()
-    .select({ id: people.id, firstName: people.firstName, lastName: people.lastName })
-    .from(people)
-    .where(isNull(people.deletedAt))
-    .orderBy(sql`${people.firstName} collate nocase`, sql`${people.lastName} collate nocase`)
-    .all()
-    .filter((p) => p.id !== excludeId)
-    .map((p) => ({ id: p.id, name: fullName(p) }));
-}
-
 export function companyOptions() {
   return db()
     .select({ id: companies.id, name: companies.name })

@@ -25,13 +25,7 @@ import {
   setStarred,
   trashPerson,
 } from '@/server/actions';
-import {
-  allCircles,
-  companyOptions,
-  getPerson,
-  personOptions,
-  type TimelineItem,
-} from '@/server/people';
+import { allCircles, companyOptions, getPerson, type TimelineItem } from '@/server/people';
 import {
   AddReminderForm,
   CirclePicker,
@@ -272,7 +266,6 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
               personId={id}
               firstName={p.nickname || p.firstName}
               talkingPoints={data.talkingPoints.map((t) => ({ id: t.id, body: t.body }))}
-              people={personOptions(id)}
             />
           </Section>
 
@@ -459,11 +452,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
                 ) : null}
               </ul>
             )}
-            <AddRelationship
-              personId={id}
-              firstName={p.nickname || p.firstName}
-              people={personOptions(id)}
-            />
+            <AddRelationship personId={id} firstName={p.nickname || p.firstName} />
           </Section>
 
           <Section

@@ -1,5 +1,5 @@
 import type { MetadataRoute } from 'next';
-import { BRAND } from '@crm/brand';
+import { BRAND, SURFACE } from '@crm/brand';
 
 /** Makes the app installable: "Add to Home Screen" on a phone, "Install" in Chrome. */
 export default function manifest(): MetadataRoute.Manifest {
@@ -12,8 +12,8 @@ export default function manifest(): MetadataRoute.Manifest {
     scope: '/',
     display: 'standalone',
     orientation: 'any',
-    background_color: '#fafafa',
-    theme_color: '#fafafa',
+    background_color: SURFACE.light,
+    theme_color: SURFACE.light,
     icons: [
       { src: '/icons/192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
       { src: '/icons/512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },

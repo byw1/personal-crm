@@ -1,9 +1,16 @@
 import Link from 'next/link';
-import { allCircles, allTags, cityCounts, listPeople } from '@/server/people';
+import { allCircles, allTags, cityCounts, pagePeople } from '@/server/people';
 import { db } from '@/server/db';
 import { allSmartLists } from '@/server/model/smart-lists';
 import { cleanPeopleQuery, isFiltered, peopleHref, type PeopleQuery } from '@/lib/people-query';
-import { Empty, buttonClass, inputClass, quietButtonClass } from '@/components/ui';
+import {
+  Empty,
+  EmptyState,
+  accentButtonClass,
+  buttonClass,
+  inputClass,
+  quietButtonClass,
+} from '@/components/ui';
 import { PeopleList } from '@/components/people-list';
 import { duplicateCount } from '@/server/model/duplicates';
 import { SaveSmartList } from '@/components/smart-list-forms';
@@ -13,6 +20,9 @@ export const metadata = { title: 'People' };
 
 type Search = Promise<Record<string, string | string[] | undefined>>;
 
+/** Rows per page: enough to scroll, small enough to stay quick on a phone. */
+const PAGE_SIZE = 100;
+
 const HEALTH_LABEL: Record<string, string> = { due: 'Overdue', soon: 'Due soon or overdue' };
 
 export default async function PeoplePage({ searchParams }: { searchParams: Search }) {
@@ -20,19 +30,31 @@ export default async function PeoplePage({ searchParams }: { searchParams: Searc
   const query = cleanPeopleQuery(raw as Record<string, unknown>);
   const sp = Object.fromEntries(new URLSearchParams(query)) as PeopleQuery;
 
-  const people = listPeople({
-    q: sp.q,
-    circleId: sp.circle,
-    tagId: sp.tag,
-    city: sp.city,
-    companyId: sp.company,
-    archived: sp.archived === '1',
-    starred: sp.starred === '1',
-    health: sp.health === 'due' || sp.health === 'soon' ? sp.health : undefined,
-    touched: sp.touched === 'never' ? 'never' : undefined,
-    addedWithinDays: sp.added ? Number.parseInt(sp.added, 10) || undefined : undefined,
-    sort: (['recent', 'due', 'added'] as const).find((s) => s === sp.sort),
-  });
+  const pageParam = Array.isArray(raw.page) ? raw.page[0] : raw.page;
+  const requestedPage = Math.max(1, Number.parseInt(pageParam ?? '1', 10) || 1);
+  const { people, total } = pagePeople(
+    {
+      q: sp.q,
+      circleId: sp.circle,
+      tagId: sp.tag,
+      city: sp.city,
+      companyId: sp.company,
+      archived: sp.archived === '1',
+      starred: sp.starred === '1',
+      health: sp.health === 'due' || sp.health === 'soon' ? sp.health : undefined,
+      touched: sp.touched === 'never' ? 'never' : undefined,
+      addedWithinDays: sp.added ? Number.parseInt(sp.added, 10) || undefined : undefined,
+      sort: (['recent', 'due', 'added'] as const).find((s) => s === sp.sort),
+    },
+    { offset: (requestedPage - 1) * PAGE_SIZE, limit: PAGE_SIZE },
+  );
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const pageNo = Math.min(requestedPage, pages);
+  const pageHref = (n: number) => {
+    const q = new URLSearchParams(query);
+    if (n > 1) q.set('page', String(n));
+    return peopleHref(q.toString());
+  };
   const circles = allCircles();
   const tags = allTags();
   const cities = cityCounts(12);
@@ -271,20 +293,21 @@ export default async function PeoplePage({ searchParams }: { searchParams: Searc
               </Link>
             </Empty>
           ) : (
-            <div className="rounded-xl border border-dashed border-neutral-300 p-10 text-center dark:border-neutral-700">
-              <p className="font-medium">No one here yet</p>
-              <p className="mt-1 text-sm text-neutral-500">
-                Add the people you want to keep up with.
-              </p>
-              <div className="mt-4 flex flex-wrap justify-center gap-2">
-                <Link href="/import" className={buttonClass}>
-                  Import from Apple, Google or LinkedIn
-                </Link>
-                <Link href="/people/new" className={quietButtonClass}>
-                  Add someone by hand
-                </Link>
-              </div>
-            </div>
+            <EmptyState
+              title="No one here yet"
+              action={
+                <div className="flex flex-wrap justify-center gap-2">
+                  <Link href="/import" className={accentButtonClass}>
+                    Import from Apple, Google or LinkedIn
+                  </Link>
+                  <Link href="/people/new" className={quietButtonClass}>
+                    Add someone by hand
+                  </Link>
+                </div>
+              }
+            >
+              Add the people you want to keep up with. Your contacts stay on your own Mac.
+            </EmptyState>
           )
         ) : (
           <PeopleList
@@ -294,8 +317,27 @@ export default async function PeoplePage({ searchParams }: { searchParams: Searc
             archived={sp.archived === '1'}
           />
         )}
-        <p className="mt-3 text-xs text-neutral-400">
-          {people.length} {people.length === 1 ? 'person' : 'people'}
+        {pages > 1 ? (
+          <nav aria-label="Pages" className="mt-4 flex items-center gap-3 text-sm">
+            {pageNo > 1 ? (
+              <Link href={pageHref(pageNo - 1)} rel="prev" className={quietButtonClass}>
+                ← Previous
+              </Link>
+            ) : null}
+            <span className="text-neutral-500" aria-current="page">
+              Page {pageNo} of {pages}
+            </span>
+            {pageNo < pages ? (
+              <Link href={pageHref(pageNo + 1)} rel="next" className={quietButtonClass}>
+                Next →
+              </Link>
+            ) : null}
+          </nav>
+        ) : null}
+        <p className="mt-3 text-xs text-neutral-500">
+          {pages > 1
+            ? `${(pageNo - 1) * PAGE_SIZE + 1}–${(pageNo - 1) * PAGE_SIZE + people.length} of ${total.toLocaleString('en-US')} people`
+            : `${total} ${total === 1 ? 'person' : 'people'}`}
           {sp.sort === 'due' ? ' · most overdue first' : ''}
           <span className="hidden md:inline"> · j / k to move, ↵ to open</span>
         </p>

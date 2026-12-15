@@ -19,6 +19,7 @@ import { db } from './db';
 import * as pk from './model/passkeys';
 import { revokeOtherSessions, revokeSession } from './model/sessions';
 import { requestPasskeyContext, safeNext, SKIP_OFFER_COOKIE } from './passkey-context';
+import { clientKey, signInLimiter, waitMessage } from './rate-limit';
 import { createSession, currentSessionId, isHttps, requireUser } from './session';
 
 const SKIP_OFFER_SECONDS = 90 * 24 * 60 * 60;
@@ -71,6 +72,10 @@ export async function passkeyLogin(
   const ctx = await requestPasskeyContext();
   if (!ctx.supported) return fail(ctx.reason);
 
+  const client = clientKey(await headers());
+  const wait = signInLimiter.retryAfter(client);
+  if (wait > 0) return fail(waitMessage(wait));
+
   const challenge = signedChallenge(response?.response?.clientDataJSON ?? '');
   const ch = challenge ? pk.takeChallenge(db(), challenge, 'login') : null;
   if (!ch || ch.rpId !== ctx.rpId) return fail('That took too long. Try again.');
@@ -98,16 +103,21 @@ export async function passkeyLogin(
       },
       requireUserVerification: true,
     });
-    if (!verified) return fail('That passkey didn’t check out. Try again.');
+    if (!verified) {
+      signInLimiter.fail(client);
+      return fail('That passkey didn’t check out. Try again.');
+    }
     pk.markPasskeyUsed(db(), key.id, {
       counter: authenticationInfo.newCounter,
       backedUp: authenticationInfo.credentialBackedUp,
     });
   } catch (e) {
     console.warn('[passkeys] sign-in failed:', (e as Error).message);
+    signInLimiter.fail(client);
     return fail('That passkey didn’t check out. Try again.');
   }
 
+  signInLimiter.succeed(client);
   await createSession(key.userId, { remember, method: 'passkey' });
   return { ok: true };
 }

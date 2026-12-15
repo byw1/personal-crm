@@ -1,0 +1,171 @@
+/**
+ * Fill a database with made-up people for performance work:
+ *
+ *   pnpm --filter @crm/db build
+ *   CRM_DATA_DIR=/tmp/crm-perf node packages/db/dist/migrate.js
+ *   CRM_DATA_DIR=/tmp/crm-perf node packages/db/dist/seed-demo.js 5000
+ *
+ * Deterministic (same count, same data), and refuses to touch a database
+ * that already has people in it, so it can't mix fake people into real ones.
+ */
+import { databasePath } from './paths.js';
+import { openSqlite } from './client.js';
+import { genId } from './schema/_helpers.js';
+
+const FIRST =
+  'Ada Ben Cara Dev Eli Fay Gus Hana Ivan Jo Kai Lena Milo Nora Omar Pia Quinn Rosa Sam Tess Uma Vik Wren Xia Yuri Zoe Amir Bea Cole Dina Ezra Flo Gwen Hugo Iris Jade Kofi Lior Maya Nils'.split(
+    ' ',
+  );
+const LAST =
+  'Abbott Baker Chen Diaz Evans Fischer Garcia Hughes Ito Jensen Kim Lopez Moreau Nguyen Okafor Patel Quist Rossi Silva Tanaka Usman Varga Weber Xu Young Zimmer Adler Brooks Costa Dubois'.split(
+    ' ',
+  );
+const CITY =
+  'Austin Berlin Chicago Denver Lisbon London Madrid Nairobi Oslo Paris Seoul Sydney Tokyo Toronto'.split(
+    ' ',
+  );
+const TAGS = 'founder investor climbing book-club family school work neighbour mentor design'.split(
+  ' ',
+);
+const KINDS = ['call', 'text', 'meet', 'video', 'email', 'social', 'other'] as const;
+const WORDS =
+  'coffee launch trip kids hiking project move intro dinner wedding conference podcast startup garden marathon recipe'.split(
+    ' ',
+  );
+
+/** Small seeded PRNG so runs are repeatable. */
+function rng(seed: number) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function seedDemo(path: string, count: number): void {
+  const db = openSqlite(path);
+  const existing = (db.prepare('select count(*) as n from people').get() as { n: number }).n;
+  if (existing > 0) throw new Error(`Refusing to seed: ${existing} people already in ${path}.`);
+
+  const r = rng(42);
+  const pick = <T>(a: readonly T[]) => a[Math.floor(r() * a.length)]!;
+  const now = Date.now();
+  const DAY = 86_400_000;
+  const circles = (db.prepare('select id from circles').all() as { id: string }[]).map((c) => c.id);
+
+  const ins = {
+    company: db.prepare('insert into companies (id, name, domain, city) values (?, ?, ?, ?)'),
+    person: db.prepare(
+      `insert into people (id, first_name, last_name, city, circle_id, starred, last_touch_at, summary, created_at, updated_at)
+       values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ),
+    method: db.prepare(
+      'insert into contact_methods (id, person_id, kind, value, normalized, is_primary) values (?, ?, ?, ?, ?, 1)',
+    ),
+    position: db.prepare(
+      'insert into positions (id, person_id, company_id, title) values (?, ?, ?, ?)',
+    ),
+    tag: db.prepare('insert into tags (id, name) values (?, ?)'),
+    personTag: db.prepare('insert or ignore into person_tags (person_id, tag_id) values (?, ?)'),
+    touch: db.prepare('insert into touches (id, kind, occurred_at, body) values (?, ?, ?, ?)'),
+    touchPerson: db.prepare('insert into touch_people (touch_id, person_id) values (?, ?)'),
+    note: db.prepare(
+      'insert into notes (id, body, person_id, created_at, updated_at) values (?, ?, ?, ?, ?)',
+    ),
+    date: db.prepare(
+      "insert into important_dates (id, person_id, kind, month, day, year) values (?, ?, 'birthday', ?, ?, ?)",
+    ),
+    reminder: db.prepare(
+      'insert into reminders (id, person_id, title, due_on) values (?, ?, ?, ?)',
+    ),
+  };
+
+  db.transaction(() => {
+    const companyIds: string[] = [];
+    for (let i = 0; i < Math.max(20, Math.round(count / 12)); i++) {
+      const id = genId('co')();
+      const name = `${pick(LAST)} ${pick(['Labs', 'Studio', 'Partners', 'Foods', 'Health', 'Capital'])} ${i}`;
+      ins.company.run(id, name, `${name.toLowerCase().replace(/\W+/g, '')}.example`, pick(CITY));
+      companyIds.push(id);
+    }
+    const tagIds = TAGS.map((t) => {
+      const id = genId('tag')();
+      ins.tag.run(id, t);
+      return id;
+    });
+
+    for (let i = 0; i < count; i++) {
+      const id = genId('per')();
+      const first = pick(FIRST);
+      const last = `${pick(LAST)}${i % 7 === 0 ? '' : ` ${i}`}`.trim();
+      const created = now - Math.floor(r() * 1500) * DAY;
+      const touches = Math.floor(r() * 8);
+      let lastTouch: number | null = null;
+      const touchTimes: number[] = [];
+      for (let t = 0; t < touches; t++) touchTimes.push(now - Math.floor(r() * 700 * DAY));
+      if (touchTimes.length) lastTouch = Math.max(...touchTimes);
+      ins.person.run(
+        id,
+        first,
+        last,
+        pick(CITY),
+        r() < 0.7 && circles.length ? pick(circles) : null,
+        r() < 0.05 ? 1 : 0,
+        lastTouch,
+        r() < 0.5 ? `Met through ${pick(WORDS)}; into ${pick(WORDS)}.` : null,
+        created,
+        created,
+      );
+      const email = `${first}.${i}@example.test`.toLowerCase();
+      ins.method.run(genId('cm')(), id, 'email', email, email);
+      if (r() < 0.8)
+        ins.position.run(
+          genId('pos')(),
+          id,
+          pick(companyIds),
+          pick(['CEO', 'Engineer', 'Designer', 'PM', 'Partner']),
+        );
+      for (let t = 0; t < Math.floor(r() * 3); t++) ins.personTag.run(id, pick(tagIds));
+      for (const at of touchTimes) {
+        const tid = genId('tch')();
+        ins.touch.run(tid, pick(KINDS), at, r() < 0.5 ? `Talked about ${pick(WORDS)}` : null);
+        ins.touchPerson.run(tid, id);
+      }
+      for (let n = 0; n < Math.floor(r() * 4); n++) {
+        const at = now - Math.floor(r() * 900 * DAY);
+        ins.note.run(
+          genId('note')(),
+          `${pick(WORDS)} ${pick(WORDS)}: ${Array.from({ length: 20 }, () => pick(WORDS)).join(' ')}`,
+          id,
+          at,
+          at,
+        );
+      }
+      if (r() < 0.4)
+        ins.date.run(
+          genId('dat')(),
+          id,
+          1 + Math.floor(r() * 12),
+          1 + Math.floor(r() * 28),
+          1960 + Math.floor(r() * 40),
+        );
+      if (r() < 0.1) {
+        const due = new Date(now + Math.floor((r() - 0.3) * 60) * DAY).toISOString().slice(0, 10);
+        ins.reminder.run(genId('rem')(), id, `Follow up about ${pick(WORDS)}`, due);
+      }
+    }
+  })();
+  db.exec('analyze');
+  db.close();
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const count = Number(process.argv[2] ?? 5000);
+  const path = databasePath();
+  const t = performance.now();
+  seedDemo(path, count);
+  console.log(`Seeded ${count} people into ${path} in ${Math.round(performance.now() - t)} ms.`);
+}

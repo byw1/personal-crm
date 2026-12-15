@@ -35,3 +35,4 @@ export const STABLE = {
   /** The database file inside the data directory. */
   databaseFile: 'crm.sqlite',
 } as const;
+export * from './design.js';

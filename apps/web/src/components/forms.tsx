@@ -15,6 +15,7 @@ import {
   type ActionState,
 } from '@/server/actions';
 import { MentionTextarea } from './mention-textarea';
+import { PersonPicker } from './person-picker';
 import { buttonClass, inputClass, linkButtonClass, quietButtonClass } from './ui';
 
 /**
@@ -150,12 +151,10 @@ export function LogTouchForm({
   personId,
   firstName,
   talkingPoints,
-  people,
 }: {
   personId: string;
   firstName: string;
   talkingPoints: { id: string; body: string }[];
-  people: { id: string; name: string }[];
 }) {
   const { state, run, ref, round } = useResettingAction(logTouchAction);
   const today = new Date().toISOString().slice(0, 10);
@@ -214,26 +213,22 @@ export function LogTouchForm({
             className={`${inputClass} w-auto py-1`}
           />
         </label>
-        {people.length > 0 ? (
-          withOthers ? (
-            <select
+        {withOthers ? (
+          <div className="w-64">
+            <PersonPicker
+              key={round}
               name="with"
+              label="Also there"
               multiple
-              className={`${inputClass} h-24 w-56`}
-              aria-label="Also there"
-            >
-              {people.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <button type="button" className={linkButtonClass} onClick={() => setWithOthers(true)}>
-              + someone else was there
-            </button>
-          )
-        ) : null}
+              exclude={personId}
+              autoFocus
+            />
+          </div>
+        ) : (
+          <button type="button" className={linkButtonClass} onClick={() => setWithOthers(true)}>
+            + someone else was there
+          </button>
+        )}
       </div>
       <ErrorText state={state} />
       {state?.ok ? <p className="text-sm text-emerald-700 dark:text-emerald-400">Logged.</p> : null}
@@ -423,37 +418,28 @@ export function DateForm({ personId, onDone }: { personId: string; onDone: () =>
 export function RelationshipForm({
   personId,
   firstName,
-  people,
   onDone,
 }: {
   personId: string;
   firstName: string;
-  people: { id: string; name: string }[];
   onDone: () => void;
 }) {
-  const { state, run, ref } = useResettingAction(addRelationshipAction);
-  const [inCrm, setInCrm] = useState(people.length > 0);
+  const { state, run, ref, round } = useResettingAction(addRelationshipAction);
+  const [inCrm, setInCrm] = useState(true);
   return (
     <form ref={ref} action={run} className="space-y-2">
       <input type="hidden" name="personId" value={personId} />
       <div className="flex items-center gap-2 text-sm">
         {inCrm ? (
-          <select
-            name="relatedPersonId"
-            required
-            className={inputClass}
-            aria-label="Person"
-            defaultValue=""
-          >
-            <option value="" disabled>
-              Pick someone
-            </option>
-            {people.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
+          <div className="w-full">
+            <PersonPicker
+              key={round}
+              name="relatedPersonId"
+              label="Person"
+              exclude={personId}
+              required
+            />
+          </div>
         ) : (
           <input
             name="relatedName"
@@ -474,11 +460,9 @@ export function RelationshipForm({
           ))}
         </select>
       </div>
-      {people.length > 0 ? (
-        <button type="button" className={linkButtonClass} onClick={() => setInCrm(!inCrm)}>
-          {inCrm ? 'They’re not in the CRM: just type a name' : 'Pick someone in the CRM instead'}
-        </button>
-      ) : null}
+      <button type="button" className={linkButtonClass} onClick={() => setInCrm(!inCrm)}>
+        {inCrm ? 'They’re not in the CRM: just type a name' : 'Pick someone in the CRM instead'}
+      </button>
       <ErrorText state={state} />
       <FormButtons onDone={onDone} />
     </form>
@@ -525,11 +509,7 @@ export function AddDate({ personId }: { personId: string }) {
   );
 }
 
-export function AddRelationship(props: {
-  personId: string;
-  firstName: string;
-  people: { id: string; name: string }[];
-}) {
+export function AddRelationship(props: { personId: string; firstName: string }) {
   return (
     <Disclosure label="Add partner, family or friend">
       {(close) => <RelationshipForm {...props} onDone={close} />}

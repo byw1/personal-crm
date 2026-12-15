@@ -13,11 +13,20 @@ import { pendingCounts } from '@/server/model/sync';
 import { AddReminderForm, DueList, ReminderList } from '@/components/check-in';
 import { QuickCapture } from '@/components/quick-capture';
 import { aiFeatures } from '@/server/ai/runtime';
-import { Empty, Section, buttonClass } from '@/components/ui';
+import {
+  Empty,
+  EmptyState,
+  Section,
+  accentButtonClass,
+  buttonClass,
+  quietButtonClass,
+} from '@/components/ui';
 
 export const metadata = { title: 'Today' };
 
 const SHOW_DUE = 8;
+/** Reminders shown before "Show all": a long overdue backlog shouldn't make Today slow. */
+const SHOW_REMINDERS = 20;
 
 const TOUCH_VERB: Record<string, string> = {
   meet: 'Met',
@@ -54,8 +63,9 @@ export default async function TodayPage({
   const d = db();
 
   const total = d.select({ n: count() }).from(people).where(isNull(people.deletedAt)).get()?.n ?? 0;
-  const due = duePeople(d, now);
-  const soon = duePeople(d, now, { soon: true }).filter((p) => p.health === 'soon');
+  const dueOrSoon = duePeople(d, now, { soon: true });
+  const due = dueOrSoon.filter((p) => p.health === 'due');
+  const soon = dueOrSoon.filter((p) => p.health === 'soon');
   const reminders = dueReminders(d, today);
   const dates = upcomingDates(d, today, 14);
   const recent = recentActivity(d, now, 7, 8);
@@ -123,15 +133,22 @@ export default async function TodayPage({
       ) : null}
 
       {total === 0 ? (
-        <Section title="Get started">
-          <p className="mb-3 text-sm">
-            Add the people you want to keep up with. Put them in a circle and this page tells you
-            who’s due for a check-in.
-          </p>
-          <Link href="/people/new" className={buttonClass}>
-            Add your first person
-          </Link>
-        </Section>
+        <EmptyState
+          title="Start with the people who matter"
+          action={
+            <div className="flex flex-wrap justify-center gap-2">
+              <Link href="/import" className={accentButtonClass}>
+                Import your contacts
+              </Link>
+              <Link href="/people/new" className={quietButtonClass}>
+                Add your first person
+              </Link>
+            </div>
+          }
+        >
+          Add the people you want to keep up with. Put them in a circle and this page tells you
+          who’s due for a check-in.
+        </EmptyState>
       ) : null}
 
       <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
@@ -177,7 +194,18 @@ export default async function TodayPage({
           </Section>
 
           <Section title={`Reminders${reminders.length ? ` · ${reminders.length}` : ''}`}>
-            <ReminderList reminders={reminders} empty="Nothing due today." />
+            <ReminderList
+              reminders={sp.reminders === 'all' ? reminders : reminders.slice(0, SHOW_REMINDERS)}
+              empty="Nothing due today."
+            />
+            {sp.reminders !== 'all' && reminders.length > SHOW_REMINDERS ? (
+              <Link
+                href="/?reminders=all"
+                className="mt-2 inline-block text-sm text-neutral-600 hover:underline dark:text-neutral-400"
+              >
+                Show all {reminders.length}
+              </Link>
+            ) : null}
             <div className="mt-3">
               <AddReminderForm collapsed />
             </div>

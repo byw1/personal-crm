@@ -3,6 +3,44 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
+const dev = process.env.NODE_ENV !== 'production';
+
+/**
+ * Sent with every response. The CSP still allows inline scripts and styles
+ * (Next.js streams its page data inline, and the theme script runs before
+ * paint); what it rules out is loading anything from other sites, plugins,
+ * <base> tricks, posting forms elsewhere and being framed by another page.
+ * HSTS only takes effect over https (Tailscale), where browsers honour it.
+ */
+const csp = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ''}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "connect-src 'self'",
+  "worker-src 'self'",
+  "manifest-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join('; ');
+
+const securityHeaders = [
+  { key: 'Content-Security-Policy', value: csp },
+  { key: 'X-Frame-Options', value: 'DENY' },
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  { key: 'Referrer-Policy', value: 'same-origin' },
+  { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
+  { key: 'Cross-Origin-Resource-Policy', value: 'same-origin' },
+  {
+    key: 'Permissions-Policy',
+    value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()',
+  },
+  { key: 'Strict-Transport-Security', value: 'max-age=31536000' },
+];
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   // No `output: 'standalone'`: the Docker image ships the whole workspace and
@@ -14,6 +52,9 @@ const nextConfig = {
   // at runtime instead of being bundled (bundling breaks the native binding).
   serverExternalPackages: ['better-sqlite3', '@crm/db', 'web-push', 'nodemailer'],
   poweredByHeader: false,
+  async headers() {
+    return [{ source: '/:path*', headers: securityHeaders }];
+  },
   experimental: {
     // Contact imports post a whole address book (parsed in the browser, so
     // photos are already dropped) in one server action.

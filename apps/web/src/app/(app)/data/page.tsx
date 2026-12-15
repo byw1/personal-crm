@@ -5,6 +5,8 @@ import { db } from '@/server/db';
 import { hasCaptureKey } from '@/server/capture';
 import { duplicateCount } from '@/server/model/duplicates';
 import { CaptureSetup } from '@/components/capture-setup';
+import { LoadSampleButton, RemoveSampleButton } from '@/components/onboarding';
+import { sampleStatus } from '@/server/model/sample';
 import { Section, buttonClass, quietButtonClass } from '@/components/ui';
 
 export const metadata = { title: 'Import and export' };
@@ -23,6 +25,7 @@ async function siteUrl(): Promise<string> {
 export default async function DataPage() {
   const origin = await siteUrl();
   const dupes = duplicateCount(db());
+  const sample = sampleStatus(db());
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div>
@@ -68,7 +71,22 @@ export default async function DataPage() {
         </div>
       </Section>
 
-      <Section title="Capture from anywhere">
+      <Section id="sample" title="Sample people">
+        <p className="mb-3 text-sm text-neutral-600 dark:text-neutral-400">
+          {sample.loaded
+            ? `${sample.people} made-up ${sample.people === 1 ? 'person is' : 'people are'} in here, with jobs, notes, touches and reminders. Removing them deletes them for good, along with anything you added to them, and leaves everyone else alone.`
+            : 'Ten made-up people with jobs, notes, touches, birthdays and reminders, to see how the app works before adding your own. They sit next to anyone you already have, and come out again in one go.'}
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          {sample.loaded ? (
+            <RemoveSampleButton />
+          ) : (
+            <LoadSampleButton>Load sample people</LoadSampleButton>
+          )}
+        </div>
+      </Section>
+
+      <Section id="capture" title="Capture from anywhere">
         <CaptureSetup origin={origin} hasKey={hasCaptureKey()} />
       </Section>
     </div>

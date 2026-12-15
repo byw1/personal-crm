@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { LoadSampleButton } from '@/components/onboarding';
 import { allCircles, allTags, cityCounts, listPeople } from '@/server/people';
 import { db } from '@/server/db';
 import { allSmartLists } from '@/server/model/smart-lists';
@@ -283,7 +284,12 @@ export default async function PeoplePage({ searchParams }: { searchParams: Searc
                 <Link href="/people/new" className={quietButtonClass}>
                   Add someone by hand
                 </Link>
+                <LoadSampleButton />
               </div>
+              <p className="mt-4 text-xs text-neutral-500">
+                Tip: on Today, type “Lunch with Sam from Acme” and they’re added with the touch
+                logged.
+              </p>
             </div>
           )
         ) : (

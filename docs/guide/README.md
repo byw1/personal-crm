@@ -1,0 +1,22 @@
+# User guide
+
+Everything you need to run the CRM for yourself: putting it on a Mac,
+getting started, using it from your iPhone, and keeping your data safe.
+Developer notes live one folder up, in [docs/](../).
+
+1. [Install it on a Mac](install-mac.md): the `.dmg`, the first-launch
+   welcome, keeping it running.
+2. [First steps](first-steps.md): the tour, sample people, importing your
+   contacts, circles and the daily loop.
+3. [Your iPhone](iphone.md): reaching it away from home with Tailscale,
+   adding it to the Home Screen, and Shortcuts for Siri and the share sheet.
+4. [Backups and restore](backups.md): nightly backups, restoring one, and
+   moving to a new Mac.
+5. [Troubleshooting](troubleshooting.md): when something doesn't open, sync
+   or back up.
+
+Inside the app, **Help** (top right, or `g` then `h`) has the keyboard
+shortcuts and a short version of this guide, and **⌘K** finds anything.
+
+> The app's name lives in one place, `packages/brand/src/index.ts`. This
+> guide says "the CRM" so it reads the same whatever the name is.

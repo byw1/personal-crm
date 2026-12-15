@@ -294,16 +294,20 @@ export function OpenPaletteButton({
   className,
   children,
   label = 'Search',
+  tour,
 }: {
   className?: string;
   children: React.ReactNode;
   label?: string;
+  /** Marks it for the onboarding tour (`data-tour`). */
+  tour?: string;
 }) {
   const { ctx } = useCommands();
   return (
     <button
       type="button"
       aria-label={label}
+      data-tour={tour}
       className={className}
       onClick={() => ctx.openPalette()}
     >

@@ -81,7 +81,10 @@ export function TabBar() {
           </span>
         </Link>
         {tabs.slice(half).map(tab)}
-        <OpenPaletteButton className="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] text-neutral-500">
+        <OpenPaletteButton
+          tour="palette"
+          className="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] text-neutral-500"
+        >
           <span aria-hidden className="text-lg leading-none">
             ⌕
           </span>

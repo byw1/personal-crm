@@ -28,6 +28,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
             <OpenPaletteButton
               label="Search and commands"
+              tour="palette"
               className="ml-auto hidden w-64 items-center justify-between rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-sm text-neutral-400 hover:border-neutral-400 md:flex dark:border-neutral-700 dark:bg-neutral-900"
             >
               <span>Search or jump to…</span>
@@ -40,6 +41,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               className="ml-auto flex h-9 w-9 items-center justify-center rounded-full text-lg text-neutral-500 hover:bg-neutral-100 md:hidden dark:hover:bg-neutral-900"
             >
               <span aria-hidden>⚙</span>
+            </Link>
+            <Link
+              href="/help"
+              className="hidden text-sm text-neutral-500 hover:text-neutral-900 md:block dark:hover:text-neutral-100"
+            >
+              Help
             </Link>
             <form action={logout} className="hidden md:block">
               <button className="text-sm text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-100">

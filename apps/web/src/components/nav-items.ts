@@ -80,6 +80,13 @@ export const NAV_ITEMS: NavItem[] = [
     keywords: ['backups', 'access', 'phone', 'qr', 'tailscale', 'updates', 'status', 'logs'],
   },
   {
+    href: '/help',
+    label: 'Help',
+    shortcut: 'g h',
+    icon: '?',
+    keywords: ['guide', 'shortcuts', 'keyboard', 'iphone', 'shortcut', 'siri', 'tour', 'how to'],
+  },
+  {
     href: '/trash',
     label: 'Trash',
     shortcut: 'g x',

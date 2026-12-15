@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { listCompanies } from '@/server/companies';
-import { buttonClass, Empty, inputClass } from '@/components/ui';
+import { buttonClass, Empty, Tip, inputClass } from '@/components/ui';
 
 export const metadata = { title: 'Companies' };
 
@@ -30,11 +30,11 @@ export default async function CompaniesPage({
         </Link>
       </div>
       {list.length === 0 ? (
-        <Empty>
-          {sp.q
-            ? 'No companies match.'
-            : 'No companies yet. They’re added when you add someone’s job, or here.'}
-        </Empty>
+        sp.q ? (
+          <Empty>No companies match.</Empty>
+        ) : (
+          <Tip tip="No companies yet. One is added whenever you give someone a job (“Sam from Acme” in quick capture counts), or add one here." />
+        )
       ) : (
         <ul className="divide-y divide-neutral-200 overflow-hidden rounded-xl border border-neutral-200 bg-white dark:divide-neutral-800 dark:border-neutral-800 dark:bg-neutral-900">
           {list.map((c) => (

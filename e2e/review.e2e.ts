@@ -12,6 +12,8 @@ test('weekly review walks through who is due', async ({ page }) => {
   await expect(page.getByRole('link', { name: /Start weekly review/ })).toBeVisible();
   await page.getByRole('link', { name: /Start weekly review/ }).click();
   await expect(page).toHaveURL(/\/review/);
+  // The URL changes while the loading skeleton shows: wait for the first card.
+  await expect(page.getByRole('article')).toBeVisible();
 
   // Other specs may have made people due too: skip them, log ours.
   let logged = false;

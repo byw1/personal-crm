@@ -8,7 +8,15 @@ import {
   type CircleStatus,
 } from '@/server/model/insights';
 import { BarChart, monthName, monthTicks, weekLabel, weekTicks } from '@/components/charts';
-import { CircleDot, Empty, PersonLink, Section } from '@/components/ui';
+import {
+  CircleDot,
+  Empty,
+  EmptyState,
+  PageHeader,
+  PersonLink,
+  Section,
+  quietButtonClass,
+} from '@/components/ui';
 
 export const metadata = { title: 'Insights' };
 
@@ -87,30 +95,29 @@ export default async function InsightsPage({
 
   if (ins.totals.touches === 0) {
     return (
-      <div className="space-y-6">
-        <h1 className="text-2xl font-semibold tracking-tight">Insights</h1>
-        <Section title="Nothing to chart yet">
-          <Empty>
-            Log a few touches (a call, a coffee, a text) and this page fills in: how often you reach
-            out, which circles are slipping, who's drifting, and your year in people.{' '}
-            <Link href="/" className="underline">
+      <div>
+        <PageHeader title="Insights" />
+        <EmptyState
+          title="Nothing to chart yet"
+          action={
+            <Link href="/" className={quietButtonClass}>
               Go to Today
             </Link>
-          </Empty>
-        </Section>
+          }
+        >
+          Log a few touches (a call, a coffee, a text) and this page fills in: how often you reach
+          out, which circles are slipping, who&apos;s drifting, and your year in people.
+        </EmptyState>
       </div>
     );
   }
 
   return (
     <div className="space-y-6">
-      <header>
-        <h1 className="text-2xl font-semibold tracking-tight">Insights</h1>
-        <p className="text-sm text-neutral-500">
-          {plural(ins.totals.touches, 'touch', 'touches')} with{' '}
-          {plural(ins.totals.people, 'person', 'people')} on record.
-        </p>
-      </header>
+      <PageHeader
+        title="Insights"
+        subtitle={`${plural(ins.totals.touches, 'touch', 'touches')} with ${plural(ins.totals.people, 'person', 'people')} on record.`}
+      />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat

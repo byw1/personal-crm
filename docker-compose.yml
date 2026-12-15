@@ -1,0 +1,50 @@
+# Postgres + the CRM, one command:
+#
+#   docker compose up -d
+#   → open http://localhost:3100 and create your account
+#
+# Updating, from any older version:
+#
+#   docker compose pull && docker compose up -d
+#
+# On start the app backs up the database to ./backups, then applies every
+# pending migration in one transaction (rolled back if anything fails).
+# Pin a release with CRM_TAG=0.2.0 in a .env file next to this one; build from
+# this checkout instead with `docker compose up --build`.
+#
+# No APP_SECRET is set on purpose: the app generates one on first boot.
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: crm
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d crm']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ${CRM_IMAGE:-ghcr.io/byw1/personal-crm}:${CRM_TAG:-latest}
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@postgres:5432/crm
+      CRM_BACKUP_DIR: /backups
+    volumes:
+      - ./backups:/backups
+    ports:
+      - '3100:3100'
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  pgdata:

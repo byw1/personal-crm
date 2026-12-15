@@ -35,7 +35,12 @@ export function backupFileName(label: string, at = new Date()): string {
 export function pruneBackups(dir: string, keep: number, label = ''): void {
   try {
     const files = readdirSync(dir)
-      .filter((f) => f.startsWith(`${BRAND.slug}-`) && f.endsWith('.sqlite') && f.includes(label))
+      .filter(
+        (f) =>
+          f.startsWith(`${BRAND.slug}-`) &&
+          (f.endsWith('.sqlite') || f.endsWith('.sqlite.enc')) &&
+          f.includes(label),
+      )
       .map((f) => ({ f, t: statSync(join(dir, f)).mtimeMs }))
       .sort((a, b) => b.t - a.t);
     for (const { f } of files.slice(Math.max(1, keep))) unlinkSync(join(dir, f));

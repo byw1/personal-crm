@@ -14,7 +14,10 @@ import {
   restoreFromBackup,
   runBackup,
   saveBackupConfig,
+  setBackupPassphrase,
 } from '../src/backups';
+import { BackupPassphraseError, isEncryptedBackup } from '../src/backup-crypto';
+import { readFileSync } from 'node:fs';
 import { backupFileName } from '../src/backup';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -141,5 +144,51 @@ describe('backups', () => {
       env,
     });
     expect(peopleNames()).toEqual(['Ada', 'Grace']);
+  });
+
+  it('encrypts backups with a passphrase and restores them', async () => {
+    const db = getDb(dbPath);
+    const dir = join(root, 'enc');
+    saveBackupConfig(db, { dir });
+    setBackupPassphrase(db, 'a long enough passphrase');
+    const run = await runBackup(db, 'manual', { env });
+    expect(run.ok).toBe(true);
+    expect(run.file).toMatch(/\.sqlite\.enc$/);
+    expect(isEncryptedBackup(run.file!)).toBe(true);
+    // No readable SQLite inside, and no plain copy left in the backup folder.
+    expect(readFileSync(run.file!).includes(Buffer.from('SQLite format 3'))).toBe(false);
+    expect(listBackups(dir).map((b) => [b.kind, b.encrypted])).toEqual([['manual', true]]);
+
+    const names = peopleNames();
+    addPerson('Linus');
+    await restoreFromBackup(run.file!, { databasePath: dbPath, migrationsFolder: migrations, env });
+    expect(peopleNames()).toEqual(names);
+    // Still on after the restore.
+    expect((await runBackup(getDb(dbPath), 'manual', { env })).file).toMatch(/\.enc$/);
+  });
+
+  it('needs the passphrase for a backup this machine has no key for', async () => {
+    const db = getDb(dbPath);
+    setBackupPassphrase(db, 'first passphrase here');
+    const run = await runBackup(db, 'manual', { env });
+    // Forget every key, as on a new Mac.
+    db.$client.prepare(`delete from app_settings where key = 'backup.encryption'`).run();
+    const opts = { databasePath: dbPath, migrationsFolder: migrations, env };
+    await expect(restoreFromBackup(run.file!, opts)).rejects.toBeInstanceOf(BackupPassphraseError);
+    await expect(
+      restoreFromBackup(run.file!, { ...opts, passphrase: 'wrong passphrase here' }),
+    ).rejects.toBeInstanceOf(BackupPassphraseError);
+    await restoreFromBackup(run.file!, { ...opts, passphrase: 'first passphrase here' });
+  });
+
+  it('keeps old keys when the passphrase changes or encryption is turned off', async () => {
+    const db = getDb(dbPath);
+    setBackupPassphrase(db, 'old passphrase words');
+    const old = await runBackup(db, 'manual', { env });
+    setBackupPassphrase(db, null);
+    const plain = await runBackup(getDb(dbPath), 'manual', { env });
+    expect(plain.file).toMatch(/\.sqlite$/);
+    // The old encrypted one still restores here without typing anything.
+    await restoreFromBackup(old.file!, { databasePath: dbPath, migrationsFolder: migrations, env });
   });
 });

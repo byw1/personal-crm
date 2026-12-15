@@ -27,14 +27,20 @@ export function SubmitButton({
   children,
   pendingText,
   quiet,
+  ...rest
 }: {
   children: React.ReactNode;
   pendingText?: string;
   quiet?: boolean;
-}) {
+} & Pick<React.ButtonHTMLAttributes<HTMLButtonElement>, 'name' | 'value' | 'formNoValidate'>) {
   const { pending } = useFormStatus();
   return (
-    <button type="submit" disabled={pending} className={quiet ? quietButtonClass : buttonClass}>
+    <button
+      type="submit"
+      disabled={pending}
+      className={quiet ? quietButtonClass : buttonClass}
+      {...rest}
+    >
       {pending ? (pendingText ?? 'Saving…') : children}
     </button>
   );

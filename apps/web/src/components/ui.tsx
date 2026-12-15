@@ -4,7 +4,7 @@ import type { TouchHealth } from '@crm/core/shared';
 /** Shared look: inputs, buttons, sections. Plain Tailwind, light and dark. */
 
 export const inputClass =
-  'block w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm outline-none placeholder:text-neutral-400 focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900 dark:border-neutral-700 dark:bg-neutral-900 dark:focus:border-neutral-100 dark:focus:ring-neutral-100';
+  'block w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-base outline-none sm:text-sm placeholder:text-neutral-400 focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900 dark:border-neutral-700 dark:bg-neutral-900 dark:focus:border-neutral-100 dark:focus:ring-neutral-100';
 
 export const buttonClass =
   'inline-flex items-center justify-center gap-1.5 rounded-md bg-neutral-900 px-3 py-2 text-sm font-medium text-white hover:bg-neutral-700 disabled:opacity-60 dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-neutral-300';
@@ -20,7 +20,9 @@ export function Section({
   action,
   children,
   className = '',
+  id,
 }: {
+  id?: string;
   title: string;
   action?: React.ReactNode;
   children: React.ReactNode;
@@ -28,7 +30,8 @@ export function Section({
 }) {
   return (
     <section
-      className={`rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900 ${className}`}
+      id={id}
+      className={`scroll-mt-20 rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900 ${className}`}
     >
       <div className="mb-3 flex items-center justify-between gap-2">
         <h2 className="text-xs font-semibold uppercase tracking-wide text-neutral-500">{title}</h2>

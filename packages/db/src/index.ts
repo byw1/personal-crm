@@ -33,3 +33,24 @@ export {
   count,
   exists,
 } from 'drizzle-orm';
+export { getSetting, setSetting } from './settings.js';
+export {
+  BACKUP_DEFAULTS,
+  backupConfig,
+  saveBackupConfig,
+  backupHistory,
+  checkBackupDir,
+  describeFsError,
+  runBackup,
+  isBackupDue,
+  listBackups,
+  inspectBackup,
+  restoreFromBackup,
+  migrationsFolder,
+  RestoreError,
+  type BackupConfig,
+  type BackupRun,
+  type BackupFile,
+  type BackupKind,
+  type BackupInspection,
+} from './backups.js';

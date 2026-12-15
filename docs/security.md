@@ -1,0 +1,45 @@
+# Security
+
+The CRM is one person's data on one machine, reached over the LAN and
+Tailscale. These are the protections in place and where they live.
+
+## Sign-in
+
+- Sessions: a random 32-byte token in the `crm_session` cookie (`HttpOnly`,
+  `SameSite=Lax`, `Secure` over https). Only its SHA-256 is stored. See
+  `apps/web/src/server/session.ts` and `docs/passkeys.md`.
+- Failed sign-ins are limited (`apps/web/src/server/rate-limit.ts`): 5 misses
+  per 15 minutes from one address, and 30 per hour from everyone together, so
+  faking `X-Forwarded-For` doesn't buy unlimited guesses. Passkey and password
+  sign-in share the limit. Counts are in memory and reset on restart.
+- Wrong capture keys (iOS Shortcut) have their own limit: 10 per 15 minutes per
+  address, 50 per hour overall.
+
+## Cross-site requests
+
+- Server actions: Next.js refuses a POST whose `Origin` doesn't match the host.
+- Route handlers that accept the session cookie for a POST (`/api/capture/*`)
+  call `sameOrigin()` (`apps/web/src/server/same-origin.ts`), which refuses
+  other sites and other apps on the same machine (another port is another
+  origin but the same "site", so `SameSite=Lax` alone doesn't cover it).
+- Bearer-key routes (`/api/capture/*` with a key, `/api/local/*`) don't use
+  cookies, so they aren't exposed to CSRF.
+
+## Headers
+
+Set for every response in `apps/web/next.config.mjs`: a Content-Security-Policy
+(only this origin; no plugins, no framing, forms post only here),
+`X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: same-origin`,
+`Cross-Origin-Opener-Policy`/`Resource-Policy: same-origin`, a
+`Permissions-Policy` that turns off camera, microphone and location, and HSTS
+(browsers only honour it over https).
+
+Inline scripts are still allowed: Next.js streams page data inline and the
+theme script must run before paint. Moving to nonces would make every page
+dynamic.
+
+## Notes (markdown)
+
+`components/markdown.tsx` renders notes with react-markdown, which doesn't
+render raw HTML and drops `javascript:` and other unsafe link schemes. Links
+starting `/` open in the app; `//host` links are treated as external.

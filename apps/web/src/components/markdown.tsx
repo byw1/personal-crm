@@ -14,7 +14,7 @@ export function Markdown({ body }: { body: string }) {
         remarkPlugins={[remarkGfm]}
         components={{
           a: ({ href, children }) =>
-            href?.startsWith('/') ? (
+            href?.startsWith('/') && !href.startsWith('//') && !href.startsWith('/\\') ? (
               <Link
                 href={href}
                 className="font-medium text-sky-700 hover:underline dark:text-sky-400"

@@ -6,6 +6,8 @@
  */
 import {
   and,
+  appSettings,
+  circles,
   companies,
   contactMethods,
   eq,
@@ -17,6 +19,7 @@ import {
   personTags,
   positions,
   relationships,
+  reminders,
   sql,
   tags,
   talkingPoints,
@@ -28,7 +31,9 @@ import {
 import {
   domainOf,
   isValidMonthDay,
+  nextRepeat,
   normalizeContact,
+  parseDay,
   parseMentions,
   type ContactKind,
   type RelationshipKind,
@@ -479,4 +484,131 @@ export function addTalkingPoint(db: Database, personId: string, body: string): s
     .values({ personId, body: text })
     .returning({ id: talkingPoints.id })
     .get().id;
+}
+
+// ─── Check-ins: snoozes, reminders, circles, reviews ──────────────────────────
+
+/** Start of a calendar day in the server's time zone (the Mac mini's). */
+export function startOfDay(day: string): Date {
+  const p = parseDay(day);
+  if (!p) throw new InputError('Pick a day.');
+  return new Date(p.year, p.month - 1, p.day);
+}
+
+/** Hide someone's cadence nudge until `day` (`YYYY-MM-DD`); null wakes them now. */
+export function snoozePerson(db: Database, id: string, day: string | null): void {
+  db.update(people)
+    .set({ snoozedUntil: day ? startOfDay(day) : null })
+    .where(eq(people.id, id))
+    .run();
+}
+
+export type ReminderRepeat = 'none' | 'weekly' | 'monthly' | 'yearly';
+
+export function addReminder(
+  db: Database,
+  input: {
+    personId?: string | null;
+    companyId?: string | null;
+    title: string;
+    dueOn: string;
+    repeat?: ReminderRepeat;
+  },
+): string {
+  const title = clean(input.title);
+  if (!title) throw new InputError('Say what to do.');
+  if (!parseDay(input.dueOn)) throw new InputError('Pick a day.');
+  return db
+    .insert(reminders)
+    .values({
+      personId: input.personId ?? null,
+      companyId: input.companyId ?? null,
+      title,
+      dueOn: input.dueOn,
+      repeat: input.repeat ?? 'none',
+    })
+    .returning({ id: reminders.id })
+    .get().id;
+}
+
+/**
+ * Tick a reminder off. A repeating one comes back as a new reminder on its
+ * next day, so the done one stays in history. Returns the new one's id.
+ */
+export function completeReminder(db: Database, id: string, today: string): string | null {
+  return db.transaction((tx) => {
+    const t = tx as unknown as Database;
+    const r = t.select().from(reminders).where(eq(reminders.id, id)).get();
+    if (!r || r.doneAt) return null;
+    t.update(reminders).set({ doneAt: new Date() }).where(eq(reminders.id, id)).run();
+    const next = nextRepeat(r.dueOn, r.repeat, today);
+    if (!next) return null;
+    return addReminder(t, {
+      personId: r.personId,
+      companyId: r.companyId,
+      title: r.title,
+      dueOn: next,
+      repeat: r.repeat,
+    });
+  });
+}
+
+/** Undo a tick: reopen it and drop the repeat it spawned, if that is untouched. */
+export function reopenReminder(db: Database, id: string, spawnedId?: string | null): void {
+  db.transaction((tx) => {
+    tx.update(reminders).set({ doneAt: null }).where(eq(reminders.id, id)).run();
+    if (spawnedId) {
+      tx.delete(reminders)
+        .where(and(eq(reminders.id, spawnedId), sql`${reminders.doneAt} is null`))
+        .run();
+    }
+  });
+}
+
+export function snoozeReminder(db: Database, id: string, day: string | null): void {
+  if (day && !parseDay(day)) throw new InputError('Pick a day.');
+  db.update(reminders).set({ snoozedUntil: day }).where(eq(reminders.id, id)).run();
+}
+
+export function deleteReminder(db: Database, id: string): void {
+  db.update(reminders).set({ deletedAt: new Date() }).where(eq(reminders.id, id)).run();
+}
+
+/** Rename a circle or change its preset cadence (null: no check-ins). */
+export function updateCircle(
+  db: Database,
+  id: string,
+  patch: { name?: string; cadenceDays?: number | null },
+): void {
+  const set: { name?: string; cadenceDays?: number | null } = {};
+  if (patch.name !== undefined) {
+    const name = clean(patch.name);
+    if (!name) throw new InputError('Give the circle a name.');
+    set.name = name;
+  }
+  if (patch.cadenceDays !== undefined) {
+    if (patch.cadenceDays !== null && !(patch.cadenceDays > 0 && patch.cadenceDays <= 3650)) {
+      throw new InputError('Pick how often to check in.');
+    }
+    set.cadenceDays = patch.cadenceDays;
+  }
+  db.update(circles).set(set).where(eq(circles.id, id)).run();
+}
+
+export function setPersonCircle(db: Database, id: string, circleId: string | null): void {
+  db.update(people).set({ circleId }).where(eq(people.id, id)).run();
+}
+
+export const REVIEW_SETTING = 'review.last_finished_at';
+
+export function markReviewFinished(db: Database, at = new Date()): void {
+  db.insert(appSettings)
+    .values({ key: REVIEW_SETTING, value: at.getTime() })
+    .onConflictDoUpdate({ target: appSettings.key, set: { value: at.getTime() } })
+    .run();
+}
+
+export function lastReviewFinished(db: Database): Date | null {
+  const row = db.select().from(appSettings).where(eq(appSettings.key, REVIEW_SETTING)).get();
+  return typeof row?.value === 'number' ? new Date(row.value) : null;
 }

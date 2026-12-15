@@ -1,0 +1,169 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { parseCapture, snoozeUntil, todayIn, type SnoozeKey } from '@crm/core/shared';
+import { db } from './db';
+import { requireUser } from './session';
+import * as m from './model/mutations';
+import {
+  commitCapture,
+  resolveCapture,
+  type CapturePerson,
+  type CapturePreview,
+  type CaptureResult,
+} from './model/capture';
+
+/**
+ * Server actions for the daily loop: one-tap touches, snoozes, reminders,
+ * circles, quick capture and the weekly review. Plain async functions that
+ * take ids (not forms), so buttons, the review screen, a command palette or
+ * keyboard shortcuts can all call them. Errors come back as `{ error }`.
+ */
+
+export type Result<T = undefined> = { ok: true; value: T } | { ok: false; error: string };
+
+async function run<T>(fn: () => T): Promise<Result<T>> {
+  await requireUser();
+  try {
+    return { ok: true, value: fn() };
+  } catch (err) {
+    if (err instanceof m.InputError) return { ok: false, error: err.message };
+    throw err;
+  }
+}
+
+/** Every screen that shows who's due or what's on today. */
+function refreshLoop(personIds: (string | null | undefined)[] = []) {
+  revalidatePath('/');
+  revalidatePath('/review');
+  revalidatePath('/people');
+  for (const id of personIds) if (id) revalidatePath(`/people/${id}`);
+}
+
+const today = () => todayIn();
+
+// ─── People ───────────────────────────────────────────────────────────────────
+
+/** One tap: "Called", "Texted", "Met". Returns the touch id, for Undo. */
+export async function quickLogTouch(personId: string, kind: m.TouchKind) {
+  const res = await run(() => m.logTouch(db(), { personIds: [personId], kind }));
+  refreshLoop([personId]);
+  return res;
+}
+
+export async function undoTouch(personId: string, touchId: string) {
+  const res = await run(() => m.deleteTouch(db(), touchId));
+  refreshLoop([personId]);
+  return res;
+}
+
+/** Snooze someone's check-in by preset; returns the day it ends, for the UI to say. */
+export async function snoozePersonPreset(personId: string, key: SnoozeKey) {
+  const until = snoozeUntil(key, today());
+  const res = await run(() => {
+    m.snoozePerson(db(), personId, until);
+    return until;
+  });
+  refreshLoop([personId]);
+  return res;
+}
+
+export async function unsnoozePerson(personId: string) {
+  const res = await run(() => m.snoozePerson(db(), personId, null));
+  refreshLoop([personId]);
+  return res;
+}
+
+export async function setCircle(personId: string, circleId: string | null) {
+  const res = await run(() => m.setPersonCircle(db(), personId, circleId || null));
+  refreshLoop([personId]);
+  return res;
+}
+
+// ─── Reminders ────────────────────────────────────────────────────────────────
+
+export async function addReminderAction(input: {
+  personId?: string | null;
+  title: string;
+  dueOn: string;
+  repeat?: m.ReminderRepeat;
+}) {
+  const res = await run(() => m.addReminder(db(), input));
+  refreshLoop([input.personId]);
+  return res;
+}
+
+/** Returns the id of the next copy of a repeating reminder, for Undo. */
+export async function completeReminderAction(id: string, personId?: string | null) {
+  const res = await run(() => m.completeReminder(db(), id, today()));
+  refreshLoop([personId]);
+  return res;
+}
+
+export async function reopenReminderAction(
+  id: string,
+  spawnedId: string | null,
+  personId?: string | null,
+) {
+  const res = await run(() => m.reopenReminder(db(), id, spawnedId));
+  refreshLoop([personId]);
+  return res;
+}
+
+export async function snoozeReminderPreset(id: string, key: SnoozeKey, personId?: string | null) {
+  const until = snoozeUntil(key, today());
+  const res = await run(() => {
+    m.snoozeReminder(db(), id, until);
+    return until;
+  });
+  refreshLoop([personId]);
+  return res;
+}
+
+export async function deleteReminderAction(id: string, personId?: string | null) {
+  const res = await run(() => m.deleteReminder(db(), id));
+  refreshLoop([personId]);
+  return res;
+}
+
+// ─── Circles ──────────────────────────────────────────────────────────────────
+
+export async function updateCircleAction(
+  id: string,
+  patch: { name?: string; cadenceDays?: number | null },
+) {
+  const res = await run(() => m.updateCircle(db(), id, patch));
+  refreshLoop();
+  revalidatePath('/circles');
+  revalidatePath('/people/[id]', 'page');
+  return res;
+}
+
+// ─── Quick capture ────────────────────────────────────────────────────────────
+
+/** Read a line and say what saving it would do. Changes nothing. */
+export async function previewCapture(text: string): Promise<Result<CapturePreview>> {
+  return run(() => resolveCapture(db(), parseCapture(text, today())));
+}
+
+/**
+ * Save a line. `people` is what the preview settled on after any changes
+ * (pick a different Sarah, or add a new one).
+ */
+export async function saveCapture(
+  text: string,
+  people: CapturePerson[],
+): Promise<Result<CaptureResult>> {
+  const parsed = parseCapture(text, today());
+  const res = await run(() => commitCapture(db(), { ...parsed, people }));
+  if (res.ok) refreshLoop(res.value.personIds);
+  return res;
+}
+
+// ─── Weekly review ────────────────────────────────────────────────────────────
+
+export async function finishReview() {
+  const res = await run(() => m.markReviewFinished(db()));
+  revalidatePath('/');
+  return res;
+}

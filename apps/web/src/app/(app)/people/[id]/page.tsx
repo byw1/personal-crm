@@ -24,7 +24,20 @@ import {
   archivePerson,
   setStarred,
 } from '@/server/actions';
-import { companyOptions, getPerson, personOptions, type TimelineItem } from '@/server/people';
+import {
+  allCircles,
+  companyOptions,
+  getPerson,
+  personOptions,
+  type TimelineItem,
+} from '@/server/people';
+import {
+  AddReminderForm,
+  CirclePicker,
+  LogTouchButtons,
+  PersonSnooze,
+  ReminderList,
+} from '@/components/check-in';
 import {
   AddContact,
   AddDate,
@@ -38,7 +51,6 @@ import { Markdown } from '@/components/markdown';
 import { NoteCard } from '@/components/note-card';
 import {
   Avatar,
-  CircleBadge,
   Empty,
   HealthDot,
   PersonLink,
@@ -81,6 +93,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   const current = data.jobs.find((j) => !j.position.endedOn);
   const localTime = p.timeZone ? safeLocalTime(p.timeZone) : null;
   const place = [p.city, p.region, p.country].filter(Boolean).join(', ');
+  const snoozedUntil = p.snoozedUntil && p.snoozedUntil > new Date() ? dayOf(p.snoozedUntil) : null;
 
   return (
     <div className="space-y-6">
@@ -135,7 +148,15 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
             {localTime ? <span className="text-neutral-400"> · {localTime} there</span> : null}
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-            <CircleBadge circle={data.circle} />
+            <CirclePicker
+              personId={id}
+              circleId={p.circleId}
+              circles={allCircles().map((c) => ({
+                id: c.id,
+                name: c.name,
+                cadenceDays: c.cadenceDays,
+              }))}
+            />
             <span className="inline-flex items-center gap-1.5 text-neutral-500">
               <HealthDot health={health.health} />
               {p.lastTouchAt ? `Last in touch ${timeAgo(p.lastTouchAt)}` : 'No touches logged yet'}
@@ -150,6 +171,10 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
                 <Tag name={t.name} />
               </Link>
             ))}
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <LogTouchButtons personId={id} />
+            {data.cadence ? <PersonSnooze personId={id} snoozedUntil={snoozedUntil} /> : null}
           </div>
           {p.summary ? (
             <p className="mt-3 max-w-2xl text-[15px] leading-relaxed">{p.summary}</p>
@@ -403,18 +428,23 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
             )}
           </Section>
 
-          {data.reminders.length > 0 ? (
-            <Section title="Reminders">
-              <ul className="space-y-1 text-sm">
-                {data.reminders.map((r) => (
-                  <li key={r.id} className="flex justify-between gap-2">
-                    <span>{r.title}</span>
-                    <span className="shrink-0 text-xs text-neutral-500">{r.dueOn}</span>
-                  </li>
-                ))}
-              </ul>
-            </Section>
-          ) : null}
+          <Section title="Reminders">
+            {
+              <ReminderList
+                showPerson={false}
+                reminders={data.reminders.map((r) => ({
+                  id: r.id,
+                  title: r.title,
+                  dueOn: r.dueOn,
+                  repeat: r.repeat,
+                  person: { id, name: data.name },
+                }))}
+              />
+            }
+            <div className="mt-2">
+              <AddReminderForm personId={id} collapsed />
+            </div>
+          </Section>
         </aside>
       </div>
     </div>
@@ -497,6 +527,11 @@ function Timeline({ items, personId }: { items: TimelineItem[]; personId: string
       )}
     </ol>
   );
+}
+
+/** A Date as `YYYY-MM-DD` in the server's time zone. */
+function dayOf(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
 function safeLocalTime(timeZone: string): string | null {

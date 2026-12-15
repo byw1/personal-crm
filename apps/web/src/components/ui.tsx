@@ -70,6 +70,15 @@ const DOT: Record<string, string> = {
   neutral: 'bg-neutral-400',
 };
 
+export function CircleDot({ color }: { color: string }) {
+  return (
+    <span
+      aria-hidden
+      className={`h-2.5 w-2.5 shrink-0 rounded-full ${DOT[color] ?? DOT.neutral}`}
+    />
+  );
+}
+
 export function CircleBadge({ circle }: { circle: { name: string; color: string } | null }) {
   if (!circle) return null;
   return (

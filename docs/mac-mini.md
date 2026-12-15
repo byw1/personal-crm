@@ -1,10 +1,59 @@
 # Running on a Mac mini
 
-## Install
+## The Mac app (recommended)
+
+Download **Personal CRM for Mac** from the
+[latest release](https://github.com/byw1/personal-crm/releases/latest):
+`personal-crm-mac-apple-silicon.dmg` for an M-series Mac, or
+`personal-crm-mac-intel.dmg` for an older one. Open it and drag the app to
+**Applications**.
+
+Until the app is signed with an Apple Developer ID, macOS blocks the first
+launch. Right-click the app in Applications and choose **Open**, then **Open**
+again (on macOS 15, open it once, then go to System Settings → Privacy &
+Security and press **Open Anyway**). After that it opens normally.
+
+The app has everything inside it, Node.js and the CRM, so there is nothing
+else to install. On first launch a short welcome asks:
+
+1. **Where to keep backups**: an external drive, iCloud Drive or the default
+   folder.
+2. **Keep it running**: start at login, keep the Mac awake, and start again
+   after a power cut (that last one asks for your password once). For a Mac
+   mini with no one logged in, turn on automatic login in Users & Groups; the
+   welcome screen links there.
+3. **Your phone**: a QR code to open the CRM on your phone, and a button to
+   turn on https through Tailscale if it's installed.
+
+Then it lives in the menu bar. The menu shows whether the CRM is running, the
+last backup and your phone address, and opens the CRM or the app window. The
+window has **Home**, **Phone & devices** (every address with a QR code),
+**Backups**, **Updates** and **Status**. The app restarts the CRM if it crashes
+or stops answering.
+
+### Updates in the app
+
+The app checks GitHub releases for a newer version. **Update** downloads the
+disk image, checks it, copies your database, swaps in the new app and opens
+it. If the new version doesn't come up healthy within three minutes, it puts
+the old app **and the database copy** back and opens the old version. The
+Update button in the CRM's own Settings → Updates page does the same thing.
+
+### Building it yourself
+
+`apps/mac/scripts/build.sh` on a Mac with Xcode, Node 22 and pnpm builds the
+app and the `.dmg`. See [apps/mac/README.md](../apps/mac/README.md).
+
+## Without the app: the command-line install
+
+For a Mac you only reach over SSH, or if you'd rather run the CRM as a
+background service that starts at boot before anyone logs in:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/byw1/personal-crm/main/scripts/mac/install.sh | bash
 ```
+
+Use one or the other, not both: they share the same data folder.
 
 The installer:
 
@@ -30,7 +79,7 @@ Run the same command again to repair or reinstall. Options go in front of
 | `CRM_PORT`    | Port, default 3100.                                            |
 | `CRM_YES`     | `1` answers yes to every question.                             |
 
-## Where things are
+## Where things are (command-line install)
 
 | What                 | Where                                                  |
 | -------------------- | ------------------------------------------------------ |
@@ -45,14 +94,14 @@ never touches your data.
 
 ## Reaching it from your phone and laptop
 
-**Settings → Access** lists every address with a QR code:
+**Phone & devices** in the app, or **Settings → Access** in the CRM, lists every address with a QR code:
 
 - **Tailscale** (recommended): a private `https://<mac>.<tailnet>.ts.net`
   address that works anywhere your phone has Tailscale, with nothing open to
   the internet. Install Tailscale on the Mac and the phone, sign in to the same
   account, enable HTTPS certificates in the Tailscale admin's DNS page, then
   press “Turn on https with Tailscale”.
-- **`http://crm.local:3100`**: announced over Bonjour by the service, for
+- **`http://crm.local:3100`**: announced over Bonjour by the app or the service, for
   devices on the same Wi-Fi.
 - **The LAN address** (`http://192.168.x.x:3100`), which can change when the
   router restarts.
@@ -67,10 +116,11 @@ click. A restore first backs up what it replaces, so it can be undone from the
 same list, and an older backup is brought forward to the current version.
 
 If macOS blocks the backup folder (external drives and iCloud Drive are
-protected), the page says so: add the Node shown there under System Settings
-→ Privacy & Security → Full Disk Access.
+protected), the page says so. With the Mac app, allow it under System Settings
+→ Privacy & Security → Full Disk Access (the Backups screen has a button that
+opens it); with the command-line install, add the Node shown on the page.
 
-## Updates
+## Updates (command-line install)
 
 **Settings → Updates** checks GitHub for a newer release. **Update** builds it
 next to the running version while the CRM keeps working, then:
@@ -90,7 +140,7 @@ back.
 how often it restarted, database size, free disk, backup health, recent errors,
 and a **Download logs** link.
 
-## crmctl
+## crmctl (command-line install)
 
 The installer puts a command at
 `~/Library/Application Support/personal-crm-app/bin/crmctl`:

@@ -49,7 +49,7 @@ export default async function UpdatesPage() {
               the <span className="font-mono">{check.channel}</span> branch
             </Row>
           ) : null}
-          {previous ? (
+          {previous && runMode() === 'mac' ? (
             <Row label="Previous">
               {previous.version} ({short(previous.sha)}). Roll back with{' '}
               <span className="font-mono">crmctl rollback</span>.
@@ -60,7 +60,11 @@ export default async function UpdatesPage() {
 
       <Section title="Update">
         {running || (check.available && can.ok) ? (
-          <UpdateButton target={latestLabel ?? 'latest'} running={running} />
+          <UpdateButton
+            target={latestLabel ?? 'latest'}
+            running={running}
+            app={runMode() === 'app'}
+          />
         ) : check.available ? (
           <p className="text-sm text-neutral-600 dark:text-neutral-400">{can.reason}</p>
         ) : (
@@ -92,7 +96,7 @@ export default async function UpdatesPage() {
         ) : null}
       </Section>
 
-      {runMode() === 'mac' ? (
+      {runMode() === 'mac' || runMode() === 'app' ? (
         <Section title="Restart">
           <p className="mb-3 text-sm text-neutral-500">
             Stops and starts the app. It also restarts on its own if it crashes or stops answering.

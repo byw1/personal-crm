@@ -1,0 +1,143 @@
+name: Mac app
+
+# Builds the Mac app (.dmg) on real Macs, Apple silicon and Intel, and starts
+# it once in self-test mode. On a v* tag the disk images are attached to the
+# GitHub release, where the app's Update button looks for them.
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: mac-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and self-test (${{ matrix.label }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            label: Apple silicon
+            asset: apple-silicon
+          - runner: macos-15-intel
+            label: Intel
+            asset: intel
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Version
+        id: version
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "version=${GITHUB_REF#refs/tags/v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Signing is optional: without these secrets the app is signed ad hoc and
+      # people open it the first time with right-click → Open.
+      - name: Import signing certificate
+        env:
+          CERT_P12: ${{ secrets.MAC_CERT_P12 }}
+          CERT_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+        if: env.CERT_P12 != ''
+        run: |
+          kc="$RUNNER_TEMP/signing.keychain-db"
+          pw="$(openssl rand -hex 16)"
+          echo "$CERT_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$pw" "$kc"
+          security set-keychain-settings -lut 21600 "$kc"
+          security unlock-keychain -p "$pw" "$kc"
+          security import "$RUNNER_TEMP/cert.p12" -P "$CERT_PASSWORD" -A -t cert -f pkcs12 -k "$kc"
+          security set-key-partition-list -S apple-tool:,apple: -k "$pw" "$kc" >/dev/null
+          security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
+          rm "$RUNNER_TEMP/cert.p12"
+
+      - name: Build the app and disk image
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          BUILD_NUMBER: ${{ github.run_number }}
+          CODESIGN_IDENTITY: ${{ secrets.MAC_CODESIGN_IDENTITY }}
+          NOTARY_APPLE_ID: ${{ secrets.MAC_NOTARY_APPLE_ID }}
+          NOTARY_TEAM_ID: ${{ secrets.MAC_NOTARY_TEAM_ID }}
+          NOTARY_PASSWORD: ${{ secrets.MAC_NOTARY_PASSWORD }}
+        run: apps/mac/scripts/build.sh
+
+      - name: Self-test (start the app's server, check it answers, back up)
+        run: |
+          source apps/mac/build/paths.env
+          export CRM_DATA_DIR="$(mktemp -d)"
+          export CRM_APP_FILES_DIR="$(mktemp -d)"
+          status=0
+          "$APP_EXE" --self-test || status=$?
+          if [ "$status" != 0 ]; then
+            echo "::group::Server log"; cat "$CRM_DATA_DIR/logs/crm.log" || true; echo "::endgroup::"
+            echo "::group::App log"; cat "$CRM_DATA_DIR/logs/app.log" || true; echo "::endgroup::"
+            exit "$status"
+          fi
+
+      - name: Check the disk image
+        run: |
+          source apps/mac/build/paths.env
+          hdiutil verify "$DMG_PATH"
+          mnt="$(mktemp -d)"
+          hdiutil attach -nobrowse -readonly -mountpoint "$mnt" "$DMG_PATH" >/dev/null
+          ls -la "$mnt"
+          codesign --verify --deep --strict "$mnt"/*.app
+          hdiutil detach "$mnt" >/dev/null
+
+      - name: Name the disk image for the updater
+        id: asset
+        run: |
+          source apps/mac/build/paths.env
+          slug="$(basename "$DMG_PATH" | sed -E 's/-[0-9][^-]*-(arm64|x86_64)\.dmg$//')"
+          out="apps/mac/build/$slug-mac-${{ matrix.asset }}.dmg"
+          cp "$DMG_PATH" "$out"
+          shasum -a 256 "$out" | awk '{print $1}' > "$out.sha256"
+          echo "path=$out" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-${{ matrix.asset }}
+          path: |
+            ${{ steps.asset.outputs.path }}
+            ${{ steps.asset.outputs.path }}.sha256
+          retention-days: 14
+
+  release:
+    name: Attach to the GitHub release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          ls -la dist
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || gh release create "$TAG" -R "$GITHUB_REPOSITORY" --title "$TAG" --generate-notes
+          gh release upload "$TAG" dist/* -R "$GITHUB_REPOSITORY" --clobber

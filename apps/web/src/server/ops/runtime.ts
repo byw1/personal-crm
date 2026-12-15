@@ -7,7 +7,11 @@ import { dataDir } from '@crm/db';
  * (scripts/mac/crmctl.mjs) keeps its files. The layout here must match
  * crmctl's `P` table.
  */
-export type RunMode = 'mac' | 'docker' | 'source';
+/**
+ * - `app`: inside the Mac app (apps/mac), which runs and updates the server.
+ * - `mac`: the headless Mac install (scripts/mac/crmctl.mjs).
+ */
+export type RunMode = 'app' | 'mac' | 'docker' | 'source';
 
 export interface ReleaseInfo {
   version: string;
@@ -58,6 +62,8 @@ export function runPaths() {
     node: install ? join(install, 'node', 'bin', 'node') : process.execPath,
     state: join(data, 'run', 'state.json'),
     restart: join(data, 'run', 'restart'),
+    /** The web Update button asks the Mac app to install an update by writing this. */
+    updateRequest: join(data, 'run', 'update-request'),
     logs: join(data, 'logs'),
     appLog: join(data, 'logs', 'crm.log'),
     supervisorLog: join(data, 'logs', 'supervisor.log'),
@@ -67,6 +73,7 @@ export function runPaths() {
 }
 
 export function runMode(): RunMode {
+  if (process.env.CRM_RUNTIME === 'mac-app') return 'app';
   if (process.env.CRM_SUPERVISED === '1' && process.env.CRM_INSTALL_DIR) return 'mac';
   if (existsSync('/.dockerenv') || process.env.CRM_DATA_DIR === '/data') return 'docker';
   return 'source';

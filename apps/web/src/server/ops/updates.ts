@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { closeSync, existsSync, mkdirSync, openSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { BRAND } from '@crm/brand';
 import { APP_VERSION, compareVersions } from '@crm/db';
@@ -39,7 +39,7 @@ export async function checkForUpdate(force = false): Promise<UpdateCheck> {
   if (!force && cached && Date.now() - new Date(cached.checkedAt).getTime() < CACHE_MS) {
     return cached;
   }
-  const channel = installConfig().channel;
+  const channel = runMode() === 'app' ? 'release' : installConfig().channel;
   const result: UpdateCheck = {
     checkedAt: new Date().toISOString(),
     channel,
@@ -78,6 +78,12 @@ export async function checkForUpdate(force = false): Promise<UpdateCheck> {
 }
 
 export function canUpdateInPlace(): { ok: boolean; reason: string | null } {
+  if (runMode() === 'app') {
+    if (updateStatus()?.state === 'running') {
+      return { ok: false, reason: 'An update is already running.' };
+    }
+    return { ok: true, reason: null };
+  }
   if (runMode() !== 'mac') {
     return {
       ok: false,
@@ -102,6 +108,16 @@ export function canUpdateInPlace(): { ok: boolean; reason: string | null } {
  */
 export function startUpdate(ref?: string): void {
   const p = runPaths();
+  if (runMode() === 'app') {
+    // The Mac app watches for this, then downloads, checks and installs the
+    // new version itself (it has to replace its own bundle).
+    mkdirSync(dirname(p.updateRequest), { recursive: true });
+    writeFileSync(
+      p.updateRequest,
+      JSON.stringify({ ref: ref ?? null, at: new Date().toISOString() }),
+    );
+    return;
+  }
   mkdirSync(dirname(p.updateLog), { recursive: true });
   const out = openSync(p.updateLog, 'a');
   const args = [p.crmctl!, 'update', '--quiet'];

@@ -1,0 +1,143 @@
+import { timingSafeEqual } from 'node:crypto';
+import { homedir } from 'node:os';
+import { isAbsolute, join } from 'node:path';
+import {
+  backupConfig,
+  backupDir,
+  backupHistory,
+  checkBackupDir,
+  getDb,
+  listBackups,
+  restoreFromBackup,
+  saveBackupConfig,
+} from '@crm/db';
+import { accessUrls, enableTailscaleServe } from '@/server/ops/access';
+import { backupNow, exclusive } from '@/server/ops/backup-runner';
+import { systemStatus } from '@/server/ops/status';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+/**
+ * The Mac app's window onto the server (apps/mac). Not for browsers: every
+ * call needs `Authorization: Bearer <CRM_LOCAL_TOKEN>`, a random token the app
+ * generates and hands only to the server process it starts. Without that
+ * variable this whole route answers 404.
+ *
+ *   GET  status            version, service, database, disks, backups, errors
+ *   GET  access            addresses (LAN, crm.local, Tailscale)
+ *   POST tailscale         `tailscale serve --bg <port>`
+ *   GET  backups           settings, history and the list of backups
+ *   PUT  backups           { dir, keep, hour, enabled }
+ *   POST backups/run       back up now
+ *   POST backups/restore   { name }
+ */
+function authorized(req: Request): boolean {
+  const token = process.env.CRM_LOCAL_TOKEN ?? '';
+  if (token.length < 32) return false;
+  const got = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
+  const a = Buffer.from(got);
+  const b = Buffer.from(token);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+const notFound = () => new Response('Not found', { status: 404 });
+const fail = (message: string, status = 400) => Response.json({ error: message }, { status });
+
+function backupsPayload() {
+  const db = getDb();
+  const config = backupConfig(db);
+  const dirs = [...new Set([config.dir, backupDir()])];
+  return {
+    config,
+    defaultDir: backupDir(),
+    ...backupHistory(db),
+    files: dirs.flatMap((d) => listBackups(d)).sort((a, b) => (a.at < b.at ? 1 : -1)),
+  };
+}
+
+type Ctx = { params: Promise<{ path: string[] }> };
+
+export async function GET(req: Request, { params }: Ctx) {
+  if (!authorized(req)) return notFound();
+  const path = (await params).path.join('/');
+  switch (path) {
+    case 'status':
+      return Response.json(systemStatus());
+    case 'access': {
+      const { urls, tailscale } = await accessUrls();
+      return Response.json({ urls: urls.map(({ qr: _qr, ...u }) => u), tailscale });
+    }
+    case 'backups':
+      return Response.json(backupsPayload());
+    default:
+      return notFound();
+  }
+}
+
+export async function POST(req: Request, { params }: Ctx) {
+  if (!authorized(req)) return notFound();
+  const path = (await params).path.join('/');
+  switch (path) {
+    case 'tailscale': {
+      const error = await enableTailscaleServe();
+      return error ? fail(error) : Response.json({ ok: true });
+    }
+    case 'backups/run': {
+      const run = await backupNow('manual');
+      return run.ok ? Response.json(run) : fail(run.error ?? 'The backup failed.', 500);
+    }
+    case 'backups/restore': {
+      const { name } = (await req.json().catch(() => ({}))) as { name?: string };
+      const found = backupsPayload().files.find((f) => f.name === name);
+      if (!found) return fail('That backup isn’t there any more.', 404);
+      try {
+        const result = await exclusive(() => restoreFromBackup(found.file));
+        return Response.json({ ok: true, ...result });
+      } catch (err) {
+        return fail((err as Error).message, 500);
+      }
+    }
+    default:
+      return notFound();
+  }
+}
+
+export async function PUT(req: Request, { params }: Ctx) {
+  if (!authorized(req)) return notFound();
+  if ((await params).path.join('/') !== 'backups') return notFound();
+  const body = (await req.json().catch(() => ({}))) as {
+    dir?: string | null;
+    keep?: number;
+    hour?: number;
+    enabled?: boolean;
+  };
+  if (
+    body.keep !== undefined &&
+    (!Number.isInteger(body.keep) || body.keep < 1 || body.keep > 365)
+  ) {
+    return fail('Keep between 1 and 365 backups.');
+  }
+  if (
+    body.hour !== undefined &&
+    (!Number.isInteger(body.hour) || body.hour < 0 || body.hour > 23)
+  ) {
+    return fail('Pick an hour from 0 to 23.');
+  }
+  let dir: string | null | undefined = undefined;
+  if (body.dir !== undefined) {
+    const raw = body.dir?.trim() || null;
+    dir = raw?.startsWith('~/') ? join(homedir(), raw.slice(2)) : raw;
+    if (dir && !isAbsolute(dir)) return fail('Pick a folder with a full path.');
+    const problem = checkBackupDir(dir ?? backupDir());
+    if (problem) return fail(problem);
+    if (dir === backupDir()) dir = null;
+  }
+  saveBackupConfig(getDb(), {
+    ...(dir !== undefined ? { dir } : {}),
+    ...(body.keep !== undefined ? { keep: body.keep } : {}),
+    ...(body.hour !== undefined ? { hour: body.hour } : {}),
+    ...(body.enabled !== undefined ? { enabled: body.enabled } : {}),
+  });
+  return Response.json(backupsPayload());
+}

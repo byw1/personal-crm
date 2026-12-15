@@ -1,10 +1,11 @@
 import Link from 'next/link';
-import { BRAND } from '@crm/brand';
 import { logout } from '@/server/auth-actions';
 import { NavLinks, TabBar } from './nav-links';
 import { ShellProviders } from './shell/providers';
 import { OpenPaletteButton } from './commands/provider';
 import { ServiceWorker } from './shell/service-worker';
+import { Logo } from './brand/logo';
+import { ThemeToggle } from './brand/theme';
 
 /**
  * The frame around every signed-in page. On a phone: a slim top bar and a
@@ -16,31 +17,34 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <ShellProviders>
       <div className="min-h-screen pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
         <header
-          className="sticky top-0 z-30 border-b border-neutral-200 bg-neutral-50/90 backdrop-blur dark:border-neutral-800 dark:bg-neutral-950/90"
+          className="sticky top-0 z-30 border-b border-neutral-200/80 bg-neutral-50/80 backdrop-blur-xl backdrop-saturate-150 dark:border-neutral-800/80 dark:bg-neutral-950/80"
           style={{ paddingTop: 'env(safe-area-inset-top)' }}
         >
           <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-2.5">
-            <Link href="/" className="shrink-0 text-sm font-semibold">
-              {BRAND.name}
+            <Link href="/" className="shrink-0 rounded-md transition-opacity hover:opacity-80">
+              <Logo />
             </Link>
             <div className="hidden md:block">
               <NavLinks />
             </div>
             <OpenPaletteButton
               label="Search and commands"
-              className="ml-auto hidden w-64 items-center justify-between rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-sm text-neutral-400 hover:border-neutral-400 md:flex dark:border-neutral-700 dark:bg-neutral-900"
+              className="ml-auto hidden w-64 items-center justify-between rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-sm text-neutral-400 shadow-card transition-colors hover:border-neutral-300 hover:text-neutral-500 md:flex dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-neutral-700"
             >
               <span>Search or jump to…</span>
-              <kbd className="font-sans text-xs">⌘K</kbd>
+              <kbd className="rounded border border-neutral-200 bg-neutral-50 px-1.5 py-0.5 font-sans text-[11px] text-neutral-500 dark:border-neutral-700 dark:bg-neutral-800">
+                ⌘K
+              </kbd>
             </OpenPaletteButton>
+            <ThemeToggle className="ml-auto md:ml-0" />
             <form action={logout} className="hidden md:block">
-              <button className="text-sm text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-100">
+              <button className="text-sm text-neutral-500 transition-colors hover:text-neutral-900 dark:hover:text-neutral-100">
                 Sign out
               </button>
             </form>
           </div>
         </header>
-        <main className="mx-auto max-w-6xl px-4 py-4 sm:py-6">{children}</main>
+        <main className="mx-auto max-w-6xl animate-fade-in px-4 py-4 sm:py-6">{children}</main>
         <TabBar />
       </div>
       <ServiceWorker />

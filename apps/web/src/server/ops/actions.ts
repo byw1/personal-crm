@@ -7,9 +7,11 @@ import { dirname } from 'node:path';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import {
+  MIN_PASSPHRASE_LENGTH,
   backupConfig,
   backupDir,
   checkBackupDir,
+  setBackupPassphrase,
   eq,
   getDb,
   listBackups,
@@ -61,6 +63,28 @@ export async function saveBackupSettingsAction(
   return { ok: true };
 }
 
+export async function setBackupPassphraseAction(
+  _prev: ActionState,
+  form: FormData,
+): Promise<ActionState> {
+  await requireUser();
+  if (form.get('intent') === 'off') {
+    setBackupPassphrase(getDb(), null);
+    revalidatePath('/settings/backups');
+    return { ok: true };
+  }
+  const passphrase = String(form.get('passphrase') ?? '');
+  if (passphrase.length < MIN_PASSPHRASE_LENGTH) {
+    return { error: `Use at least ${MIN_PASSPHRASE_LENGTH} characters.` };
+  }
+  if (passphrase !== String(form.get('confirm') ?? '')) {
+    return { error: 'The two passphrases don’t match.' };
+  }
+  setBackupPassphrase(getDb(), passphrase);
+  revalidatePath('/settings/backups');
+  return { ok: true };
+}
+
 export async function backupNowAction(): Promise<ActionState> {
   await requireUser();
   const run = await backupNow('manual');
@@ -79,8 +103,10 @@ export async function restoreBackupAction(
   const found = dirs.flatMap((d) => listBackups(d)).find((b) => b.name === name);
   if (!found) return { error: 'That backup isn’t there any more.' };
   try {
-    await exclusive(() => restoreFromBackup(found.file));
+    const passphrase = String(form.get('passphrase') ?? '') || undefined;
+    await exclusive(() => restoreFromBackup(found.file, { passphrase }));
   } catch (err) {
+    // A BackupPassphraseError's message asks for the passphrase; the form then shows a field.
     return { error: (err as Error).message };
   }
   // The restored data has its own sign-ins; keep this browser signed in.

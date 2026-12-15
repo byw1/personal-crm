@@ -48,9 +48,16 @@ export {
   restoreFromBackup,
   migrationsFolder,
   RestoreError,
+  backupsEncrypted,
+  setBackupPassphrase,
   type BackupConfig,
   type BackupRun,
   type BackupFile,
   type BackupKind,
   type BackupInspection,
 } from './backups.js';
+export {
+  BackupPassphraseError,
+  MIN_PASSPHRASE_LENGTH,
+  isEncryptedBackup,
+} from './backup-crypto.js';

@@ -34,7 +34,7 @@ pnpm-debug.log*
 coverage/
 .turbo/
 .railway/
-tmp/
+/tmp/
 /backups/
 
 # Playwright

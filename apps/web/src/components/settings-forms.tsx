@@ -10,6 +10,7 @@ import {
   restartAction,
   restoreBackupAction,
   saveBackupSettingsAction,
+  setBackupPassphraseAction,
   startUpdateAction,
 } from '@/server/ops/actions';
 import { ErrorText, SubmitButton } from './forms';
@@ -138,7 +139,65 @@ export function BackupNowButton() {
   );
 }
 
-export function RestoreButton({ name, label }: { name: string; label: string }) {
+/**
+ * Turn passphrase encryption on, change the passphrase, or turn it off. The
+ * passphrase itself is never stored; losing it means another Mac can't open
+ * these backups (this one still can).
+ */
+export function BackupEncryptionForm({ enabled }: { enabled: boolean }) {
+  const [state, run] = useActionState(setBackupPassphraseAction, undefined);
+  return (
+    <form action={run} className="space-y-3">
+      <p className="text-sm text-neutral-600 dark:text-neutral-400">
+        {enabled
+          ? 'New backups are locked with your passphrase. This Mac opens them on its own; anywhere else needs the passphrase. Keep it in your password manager.'
+          : 'Lock backups with a passphrase, so a backup on an external drive or in iCloud Drive is useless to anyone who finds it. Your data on this Mac isn’t changed.'}
+      </p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Label text={enabled ? 'New passphrase' : 'Passphrase'} hint="At least 12 characters.">
+          <input
+            name="passphrase"
+            type="password"
+            autoComplete="new-password"
+            minLength={12}
+            className={inputClass}
+          />
+        </Label>
+        <Label text="Type it again">
+          <input
+            name="confirm"
+            type="password"
+            autoComplete="new-password"
+            minLength={12}
+            className={inputClass}
+          />
+        </Label>
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <SubmitButton name="intent" value="set">
+          {enabled ? 'Change passphrase' : 'Encrypt backups'}
+        </SubmitButton>
+        {enabled ? (
+          <SubmitButton name="intent" value="off" quiet formNoValidate>
+            Turn off
+          </SubmitButton>
+        ) : null}
+        <Saved state={state} text="Saved. The next backup uses it." />
+      </div>
+      <ErrorText state={state} />
+    </form>
+  );
+}
+
+export function RestoreButton({
+  name,
+  label,
+  encrypted = false,
+}: {
+  name: string;
+  label: string;
+  encrypted?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [state, run] = useActionState(restoreBackupAction, undefined);
   if (!open) {
@@ -158,6 +217,17 @@ export function RestoreButton({ name, label }: { name: string; label: string }) 
         Replace everything with the backup from <strong>{label}</strong>? Your data as it is now is
         backed up first, so you can undo this from the same list.
       </p>
+      {encrypted && state?.error && /passphrase/i.test(state.error) ? (
+        <Label text="Backup passphrase">
+          <input
+            name="passphrase"
+            type="password"
+            autoComplete="current-password"
+            autoFocus
+            className={inputClass}
+          />
+        </Label>
+      ) : null}
       <div className="flex gap-2">
         <SubmitButton pendingText="Restoring…">Restore this backup</SubmitButton>
         <button type="button" className={quietButtonClass} onClick={() => setOpen(false)}>

@@ -10,7 +10,9 @@ const nextConfig = {
   // workspace packages resolve.
   outputFileTracingRoot: path.join(__dirname, '../../'),
   eslint: { ignoreDuringBuilds: true },
-  serverExternalPackages: ['pg'],
+  // The database package and its native SQLite driver load from node_modules
+  // at runtime instead of being bundled (bundling breaks the native binding).
+  serverExternalPackages: ['better-sqlite3', '@crm/db'],
   poweredByHeader: false,
 };
 

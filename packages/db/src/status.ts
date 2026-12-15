@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm';
+import { statSync } from 'node:fs';
 import type { Database } from './client.js';
 import { EXPECTED_MIGRATION_COUNT } from './migrations-meta.js';
 
@@ -9,6 +9,8 @@ export interface UpgradeStatus {
   applied: number;
   /** `ok`: on this build's schema; `behind`: migrate didn't run; `ahead`: a newer release upgraded it. */
   state: 'ok' | 'behind' | 'ahead';
+  /** Size of the database file in bytes (null for an in-memory database). */
+  sizeBytes: number | null;
   /** The last upgrade run, as written by upgrade.ts. */
   last: {
     fromVersion: string | null;
@@ -20,44 +22,51 @@ export interface UpgradeStatus {
 }
 
 /** Where the database stands against this build, for /api/health and Settings. */
-export async function upgradeStatus(db: Database): Promise<UpgradeStatus> {
-  const exists = await db.execute<{ migrations: boolean; upgrades: boolean }>(sql`
-    select
-      to_regclass('drizzle.__drizzle_migrations') is not null as migrations,
-      to_regclass('drizzle.crm_upgrades') is not null as upgrades`);
-  const flags = exists.rows[0];
+export function upgradeStatus(db: Database): UpgradeStatus {
+  const sqlite = db.$client;
+  const has = (name: string) =>
+    !!sqlite.prepare(`select 1 from sqlite_master where type = 'table' and name = ?`).get(name);
 
-  let applied = 0;
-  if (flags?.migrations) {
-    const r = await db.execute<{ n: string }>(
-      sql`select count(*)::text as n from drizzle.__drizzle_migrations`,
-    );
-    applied = Number(r.rows[0]?.n ?? 0);
-  }
+  const applied = has('__drizzle_migrations')
+    ? (sqlite.prepare('select count(*) as n from __drizzle_migrations').get() as { n: number }).n
+    : 0;
 
   let last: UpgradeStatus['last'] = null;
-  if (flags?.upgrades) {
-    const r = await db.execute<{
-      from_version: string | null;
-      to_version: string;
-      ok: boolean | null;
-      error: string | null;
-      finished_at: Date | string | null;
-    }>(sql`select from_version, to_version, ok, error, finished_at
-           from drizzle.crm_upgrades order by id desc limit 1`);
-    const row = r.rows[0];
+  if (has('__crm_upgrades')) {
+    const row = sqlite
+      .prepare(
+        'select from_version, to_version, ok, error, finished_at from __crm_upgrades order by id desc limit 1',
+      )
+      .get() as
+      | {
+          from_version: string | null;
+          to_version: string;
+          ok: number | null;
+          error: string | null;
+          finished_at: number | null;
+        }
+      | undefined;
     if (row) {
       last = {
         fromVersion: row.from_version,
         toVersion: row.to_version,
-        ok: row.ok,
+        ok: row.ok === null ? null : row.ok === 1,
         error: row.error,
         finishedAt: row.finished_at ? new Date(row.finished_at).toISOString() : null,
       };
     }
   }
 
+  let sizeBytes: number | null = null;
+  if (!sqlite.memory) {
+    try {
+      sizeBytes = statSync(sqlite.name).size;
+    } catch {
+      /* unknown */
+    }
+  }
+
   const expected = EXPECTED_MIGRATION_COUNT;
   const state = applied === expected ? 'ok' : applied < expected ? 'behind' : 'ahead';
-  return { expected, applied, state, last };
+  return { expected, applied, state, sizeBytes, last };
 }

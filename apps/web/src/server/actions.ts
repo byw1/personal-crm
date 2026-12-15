@@ -1,0 +1,421 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
+import {
+  companies,
+  contactMethods,
+  eq,
+  importantDates,
+  notes,
+  positions,
+  relationships,
+  searchIndex,
+  talkingPoints,
+  type Database,
+} from '@crm/db';
+import {
+  parsePartialDate,
+  RELATIONSHIP_KINDS,
+  type ContactKind,
+  type RelationshipKind,
+} from '@crm/core';
+import { db } from './db';
+import { requireUser } from './session';
+import * as m from './model/mutations';
+
+/**
+ * Server actions for the people and company screens. Each checks the session,
+ * calls a mutation in model/mutations.ts and refreshes the pages that show it.
+ * Form actions return `{ error }` for the form to show, and keep what was typed.
+ */
+export type ActionState =
+  { error?: string; ok?: boolean; values?: Record<string, string> } | undefined;
+
+const str = (form: FormData, key: string) => String(form.get(key) ?? '').trim();
+const opt = (form: FormData, key: string) => str(form, key) || null;
+const int = (form: FormData, key: string) => {
+  const v = str(form, key);
+  if (!v) return null;
+  const n = Number.parseInt(v, 10);
+  return Number.isFinite(n) ? n : null;
+};
+const values = (form: FormData) =>
+  Object.fromEntries([...form.entries()].filter(([, v]) => typeof v === 'string')) as Record<
+    string,
+    string
+  >;
+
+/** Run a mutation; turn InputErrors into a message for the form. */
+async function attempt(
+  form: FormData | null,
+  fn: () => void | Promise<void>,
+): Promise<ActionState> {
+  await requireUser();
+  try {
+    await fn();
+    return { ok: true };
+  } catch (err) {
+    if (err instanceof m.InputError)
+      return { error: err.message, values: form ? values(form) : undefined };
+    throw err;
+  }
+}
+
+const refreshPerson = (id: string) => {
+  revalidatePath(`/people/${id}`);
+  revalidatePath('/people');
+};
+
+// ─── People ───────────────────────────────────────────────────────────────────
+
+export async function createPersonAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  let id = '';
+  const res = await attempt(form, () => {
+    id = m.createPerson(db(), {
+      firstName: str(form, 'firstName'),
+      lastName: opt(form, 'lastName'),
+      company: opt(form, 'company'),
+      title: opt(form, 'title'),
+      email: opt(form, 'email'),
+      phone: opt(form, 'phone'),
+      city: opt(form, 'city'),
+      circleId: opt(form, 'circleId'),
+      howWeMet: opt(form, 'howWeMet'),
+      introducedById: opt(form, 'introducedById'),
+    });
+  });
+  if (res?.error) return res;
+  revalidatePath('/people');
+  redirect(`/people/${id}`);
+}
+
+export async function updatePersonAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const id = str(form, 'id');
+  const metOnRaw = str(form, 'metOn');
+  const metOn = parsePartialDate(metOnRaw);
+  if (metOnRaw && !metOn) {
+    return { error: 'Write “when you met” as 2019, 2019-06 or 2019-06-14.', values: values(form) };
+  }
+  const cadenceRaw = str(form, 'cadence');
+  const res = await attempt(form, () => {
+    db().transaction((tx) => {
+      const t = tx as unknown as Database;
+      m.updatePerson(t, id, {
+        firstName: str(form, 'firstName'),
+        lastName: opt(form, 'lastName'),
+        nickname: opt(form, 'nickname'),
+        summary: opt(form, 'summary'),
+        howWeMet: opt(form, 'howWeMet'),
+        metOn,
+        introducedById: opt(form, 'introducedById'),
+        city: opt(form, 'city'),
+        region: opt(form, 'region'),
+        country: opt(form, 'country'),
+        timeZone: opt(form, 'timeZone'),
+        circleId: opt(form, 'circleId'),
+        // "" = use the circle's; "0" = never; a number = every N days.
+        cadenceDays: cadenceRaw === '' ? null : Number.parseInt(cadenceRaw, 10) || 0,
+      });
+      m.setPersonTags(t, id, str(form, 'tags').split(','));
+    });
+  });
+  if (res?.error) return res;
+  refreshPerson(id);
+  redirect(`/people/${id}`);
+}
+
+export async function setStarred(id: string, starred: boolean) {
+  await requireUser();
+  m.updatePerson(db(), id, { starred });
+  refreshPerson(id);
+}
+
+export async function archivePerson(id: string, archived: boolean) {
+  await requireUser();
+  m.updatePerson(db(), id, { archivedAt: archived ? new Date() : null });
+  refreshPerson(id);
+}
+
+/** Moves to the trash; restorable until the trash is emptied. */
+export async function trashPerson(id: string) {
+  await requireUser();
+  m.updatePerson(db(), id, { deletedAt: new Date() });
+  revalidatePath('/people');
+  redirect('/people');
+}
+
+export async function restorePerson(id: string) {
+  await requireUser();
+  m.updatePerson(db(), id, { deletedAt: null });
+  refreshPerson(id);
+}
+
+// ─── Details on the person page ───────────────────────────────────────────────
+
+export async function addContactAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const personId = str(form, 'personId');
+  const kind = (str(form, 'kind') || 'other') as ContactKind;
+  const res = await attempt(form, () => {
+    m.addContact(db(), personId, { kind, value: str(form, 'value'), label: opt(form, 'label') });
+  });
+  refreshPerson(personId);
+  return res;
+}
+
+export async function removeContact(personId: string, id: string) {
+  await requireUser();
+  db().delete(contactMethods).where(eq(contactMethods.id, id)).run();
+  refreshPerson(personId);
+}
+
+export async function addPositionAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const personId = str(form, 'personId');
+  const res = await attempt(form, () => {
+    m.addPosition(db(), personId, {
+      company: str(form, 'company'),
+      title: opt(form, 'title'),
+      startedOn: parsePartialDate(str(form, 'startedOn')),
+      endedOn: parsePartialDate(str(form, 'endedOn')),
+    });
+  });
+  refreshPerson(personId);
+  revalidatePath('/companies');
+  return res;
+}
+
+export async function endPosition(personId: string, id: string, ended: boolean) {
+  await requireUser();
+  const today = new Date().toISOString().slice(0, 7);
+  db()
+    .update(positions)
+    .set({ endedOn: ended ? today : null })
+    .where(eq(positions.id, id))
+    .run();
+  refreshPerson(personId);
+}
+
+export async function removePosition(personId: string, id: string) {
+  await requireUser();
+  db().delete(positions).where(eq(positions.id, id)).run();
+  refreshPerson(personId);
+}
+
+export async function addDateAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const personId = str(form, 'personId');
+  const remind = str(form, 'remind');
+  const res = await attempt(form, () => {
+    m.addImportantDate(db(), personId, {
+      kind: (str(form, 'kind') || 'birthday') as 'birthday' | 'anniversary' | 'other',
+      label: opt(form, 'label'),
+      month: int(form, 'month') ?? 0,
+      day: int(form, 'day') ?? 0,
+      year: int(form, 'year'),
+      remindDaysBefore: remind === 'none' ? null : Number.parseInt(remind || '0', 10),
+    });
+  });
+  refreshPerson(personId);
+  return res;
+}
+
+export async function removeDate(personId: string, id: string) {
+  await requireUser();
+  db().delete(importantDates).where(eq(importantDates.id, id)).run();
+  refreshPerson(personId);
+}
+
+export async function addRelationshipAction(
+  _prev: ActionState,
+  form: FormData,
+): Promise<ActionState> {
+  const personId = str(form, 'personId');
+  const kind = str(form, 'kind') as RelationshipKind;
+  if (!RELATIONSHIP_KINDS.includes(kind)) return { error: 'Pick how they’re related.' };
+  const relatedPersonId = opt(form, 'relatedPersonId');
+  const res = await attempt(form, () => {
+    m.addRelationship(db(), personId, {
+      kind,
+      relatedPersonId,
+      relatedName: opt(form, 'relatedName'),
+      label: opt(form, 'label'),
+    });
+  });
+  refreshPerson(personId);
+  if (relatedPersonId) refreshPerson(relatedPersonId);
+  return res;
+}
+
+export async function removeRelationship(personId: string, id: string) {
+  await requireUser();
+  db().delete(relationships).where(eq(relationships.id, id)).run();
+  refreshPerson(personId);
+}
+
+// ─── Talk about next time ─────────────────────────────────────────────────────
+
+export async function addTalkingPointAction(
+  _prev: ActionState,
+  form: FormData,
+): Promise<ActionState> {
+  const personId = str(form, 'personId');
+  const res = await attempt(form, () => {
+    m.addTalkingPoint(db(), personId, str(form, 'body'));
+  });
+  refreshPerson(personId);
+  return res;
+}
+
+export async function completeTalkingPoint(personId: string, id: string, done: boolean) {
+  await requireUser();
+  db()
+    .update(talkingPoints)
+    .set({ doneAt: done ? new Date() : null })
+    .where(eq(talkingPoints.id, id))
+    .run();
+  refreshPerson(personId);
+}
+
+export async function removeTalkingPoint(personId: string, id: string) {
+  await requireUser();
+  db().delete(talkingPoints).where(eq(talkingPoints.id, id)).run();
+  refreshPerson(personId);
+}
+
+// ─── Notes ────────────────────────────────────────────────────────────────────
+
+const refreshSubject = (personId: string | null, companyId: string | null) => {
+  if (personId) refreshPerson(personId);
+  if (companyId) revalidatePath(`/companies/${companyId}`);
+  // Mentioned people's timelines change too.
+  revalidatePath('/people/[id]', 'page');
+  revalidatePath('/companies/[id]', 'page');
+};
+
+export async function createNoteAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const personId = opt(form, 'personId');
+  const companyId = opt(form, 'companyId');
+  const res = await attempt(form, () => {
+    m.createNote(db(), {
+      body: String(form.get('body') ?? ''),
+      personId,
+      companyId,
+      pinned: form.get('pinned') === 'on',
+    });
+  });
+  refreshSubject(personId, companyId);
+  return res;
+}
+
+export async function updateNoteAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const id = str(form, 'id');
+  const res = await attempt(form, () => m.updateNote(db(), id, String(form.get('body') ?? '')));
+  const note = db().select().from(notes).where(eq(notes.id, id)).get();
+  refreshSubject(note?.personId ?? null, note?.companyId ?? null);
+  return res;
+}
+
+export async function pinNote(id: string, pinned: boolean) {
+  await requireUser();
+  m.setNotePinned(db(), id, pinned);
+  const note = db().select().from(notes).where(eq(notes.id, id)).get();
+  refreshSubject(note?.personId ?? null, note?.companyId ?? null);
+}
+
+export async function deleteNote(id: string) {
+  await requireUser();
+  db().update(notes).set({ deletedAt: new Date() }).where(eq(notes.id, id)).run();
+  const note = db().select().from(notes).where(eq(notes.id, id)).get();
+  refreshSubject(note?.personId ?? null, note?.companyId ?? null);
+}
+
+// ─── Touches ──────────────────────────────────────────────────────────────────
+
+export async function logTouchAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const personId = str(form, 'personId');
+  const others = form.getAll('with').map(String);
+  const day = str(form, 'on');
+  const occurredAt =
+    day && day !== new Date().toISOString().slice(0, 10) ? new Date(`${day}T12:00:00`) : new Date();
+  const res = await attempt(form, () => {
+    m.logTouch(db(), {
+      personIds: [personId, ...others],
+      kind: (str(form, 'kind') || 'other') as m.TouchKind,
+      occurredAt,
+      body: opt(form, 'body'),
+      talkingPointIds: form.getAll('done').map(String),
+    });
+  });
+  for (const id of [personId, ...others]) refreshPerson(id);
+  return res;
+}
+
+export async function deleteTouch(personId: string, id: string) {
+  await requireUser();
+  m.deleteTouch(db(), id);
+  refreshPerson(personId);
+}
+
+// ─── Companies ────────────────────────────────────────────────────────────────
+
+const companyInput = (form: FormData): m.CompanyInput => ({
+  name: str(form, 'name'),
+  website: opt(form, 'website'),
+  summary: opt(form, 'summary'),
+  city: opt(form, 'city'),
+  region: opt(form, 'region'),
+  country: opt(form, 'country'),
+});
+
+export async function createCompanyAction(
+  _prev: ActionState,
+  form: FormData,
+): Promise<ActionState> {
+  let id = '';
+  const res = await attempt(form, () => {
+    id = m.createCompany(db(), companyInput(form));
+  });
+  if (res?.error) return res;
+  revalidatePath('/companies');
+  redirect(`/companies/${id}`);
+}
+
+export async function updateCompanyAction(
+  _prev: ActionState,
+  form: FormData,
+): Promise<ActionState> {
+  const id = str(form, 'id');
+  const res = await attempt(form, () => m.updateCompany(db(), id, companyInput(form)));
+  if (res?.error) return res;
+  revalidatePath(`/companies/${id}`);
+  revalidatePath('/companies');
+  revalidatePath('/people/[id]', 'page');
+  redirect(`/companies/${id}`);
+}
+
+export async function archiveCompany(id: string, archived: boolean) {
+  await requireUser();
+  db()
+    .update(companies)
+    .set({ archivedAt: archived ? new Date() : null })
+    .where(eq(companies.id, id))
+    .run();
+  revalidatePath(`/companies/${id}`);
+  revalidatePath('/companies');
+}
+
+export async function trashCompany(id: string) {
+  await requireUser();
+  db().update(companies).set({ deletedAt: new Date() }).where(eq(companies.id, id)).run();
+  revalidatePath('/companies');
+  redirect('/companies');
+}
+
+/** For the search box and @mention picker. */
+export async function searchPeopleAndCompanies(q: string) {
+  await requireUser();
+  return searchIndex(db(), q, { kinds: ['person', 'company'], limit: 8 }).map((h) => ({
+    kind: h.kind,
+    id: h.id,
+    name: h.title,
+  }));
+}

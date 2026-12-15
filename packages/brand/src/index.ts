@@ -30,4 +30,8 @@ export const STABLE = {
   envPrefix: 'CRM_',
   sessionCookie: 'crm_session',
   signatureHeader: 'CRM-Signature',
+  /** Folder name for the data directory (database, backups). Moving it would orphan installs. */
+  dataDirName: 'personal-crm',
+  /** The database file inside the data directory. */
+  databaseFile: 'crm.sqlite',
 } as const;

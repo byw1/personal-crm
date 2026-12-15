@@ -3,7 +3,7 @@
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { hashPassword, verifyPassword, MIN_PASSWORD_LENGTH } from '@crm/core';
-import { eq, sql, users } from '@crm/db';
+import { eq, users } from '@crm/db';
 import { db } from './db';
 import { createSession, destroySession, hasOwner } from './session';
 
@@ -27,8 +27,8 @@ const setupSchema = z.object({
 
 /**
  * First run: create the owner account and sign them in. Only works while no
- * account exists; a transaction-scoped advisory lock stops two browsers
- * racing to become the owner.
+ * account exists; an immediate transaction (SQLite's write lock) stops two
+ * browsers racing to become the owner.
  */
 export async function setupOwner(_prev: FormState, form: FormData): Promise<FormState> {
   const parsed = setupSchema.safeParse(Object.fromEntries(form));
@@ -41,16 +41,19 @@ export async function setupOwner(_prev: FormState, form: FormData): Promise<Form
   const { name, email, password } = parsed.data;
   const passwordHash = await hashPassword(password);
 
-  const userId = await db().transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('crm:setup'))`);
-    const existing = await tx.select({ id: users.id }).from(users).limit(1);
-    if (existing.length > 0) return null;
-    const [row] = await tx
-      .insert(users)
-      .values({ name, email, passwordHash, role: 'owner' })
-      .returning({ id: users.id });
-    return row?.id ?? null;
-  });
+  const userId = db().transaction(
+    (tx) => {
+      const existing = tx.select({ id: users.id }).from(users).limit(1).get();
+      if (existing) return null;
+      const row = tx
+        .insert(users)
+        .values({ name, email, passwordHash, role: 'owner' })
+        .returning({ id: users.id })
+        .get();
+      return row?.id ?? null;
+    },
+    { behavior: 'immediate' },
+  );
   if (!userId) redirect('/login');
 
   await createSession(userId);

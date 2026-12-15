@@ -1,0 +1,52 @@
+'use client';
+
+import { useCallback, useState } from 'react';
+import { deleteNote, pinNote } from '@/server/actions';
+import { EditNoteForm } from './forms';
+
+/** A note with its menu: pin, edit, delete. The rendered markdown comes in as children. */
+export function NoteCard({
+  id,
+  body,
+  pinned,
+  meta,
+  children,
+}: {
+  id: string;
+  body: string;
+  pinned: boolean;
+  meta: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  const [editing, setEditing] = useState(false);
+  const done = useCallback(() => setEditing(false), []);
+  return (
+    <article className="group">
+      <div className="mb-1 flex items-center justify-between gap-2 text-xs text-neutral-500">
+        <div className="flex items-center gap-1.5">{meta}</div>
+        {!editing ? (
+          <div className="flex gap-3 opacity-100 transition sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">
+            <button
+              type="button"
+              onClick={() => pinNote(id, !pinned)}
+              className="hover:text-neutral-900 dark:hover:text-neutral-100"
+            >
+              {pinned ? 'Unpin' : 'Pin'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setEditing(true)}
+              className="hover:text-neutral-900 dark:hover:text-neutral-100"
+            >
+              Edit
+            </button>
+            <button type="button" onClick={() => deleteNote(id)} className="hover:text-red-600">
+              Delete
+            </button>
+          </div>
+        ) : null}
+      </div>
+      {editing ? <EditNoteForm id={id} body={body} onDone={done} /> : children}
+    </article>
+  );
+}

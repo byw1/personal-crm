@@ -47,13 +47,13 @@ export function CaptureSetup({ origin, hasKey }: { origin: string; hasKey: boole
         <div className="mt-3 rounded-lg bg-neutral-100 p-3 dark:bg-neutral-800">
           {key ? (
             <>
-              <p className="text-xs text-neutral-500">
+              <p className="text-xs text-neutral-600 dark:text-neutral-400">
                 Your key. Copy it now; it won’t be shown again.
               </p>
               <code className="mt-1 block select-all break-all font-mono text-xs">{key}</code>
             </>
           ) : (
-            <p className="text-xs text-neutral-500">
+            <p className="text-xs text-neutral-600 dark:text-neutral-400">
               {had
                 ? 'A key is set. Make a new one if you lost it; the old one stops working.'
                 : 'No key yet.'}

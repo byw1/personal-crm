@@ -77,7 +77,7 @@ export function RenameSmartList({ id, name }: { id: string; name: string }) {
         }}
       />
       <SubmitButton quiet>Save</SubmitButton>
-      {error ? <span className="text-sm text-red-600">{error}</span> : null}
+      {error ? <span className="text-sm text-red-600 dark:text-red-400">{error}</span> : null}
     </form>
   );
 }

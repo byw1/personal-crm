@@ -131,7 +131,7 @@ export function PeopleList({
             </button>
           </div>
         ) : null}
-        {pending ? <span className="text-neutral-400">Saving…</span> : null}
+        {pending ? <span className="text-neutral-500 dark:text-neutral-400">Saving…</span> : null}
         {message && !pending ? <span className="text-neutral-500">{message}</span> : null}
       </div>
 
@@ -249,7 +249,7 @@ export function PeopleList({
               </div>
               <div className="hidden shrink-0 flex-col items-end gap-1 sm:flex">
                 <CircleBadge circle={p.circle} />
-                <span className="text-xs text-neutral-400">
+                <span className="text-xs text-neutral-500 dark:text-neutral-400">
                   {p.lastTouchAt ? timeAgo(p.lastTouchAt) : 'No touches yet'}
                 </span>
               </div>

@@ -23,7 +23,7 @@ export default async function EditCompanyPage({ params }: { params: Promise<{ id
         <UndoButton
           action={trashCompany.bind(null, id)}
           then="/companies"
-          className={`${quietButtonClass} text-red-600`}
+          className={`${quietButtonClass} text-red-600 dark:text-red-400`}
         >
           Move to trash
         </UndoButton>

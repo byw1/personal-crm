@@ -44,7 +44,7 @@ export default async function EditPersonPage({ params }: { params: Promise<{ id:
         <UndoButton
           action={trashPerson.bind(null, id)}
           then="/people"
-          className={`${quietButtonClass} text-red-600`}
+          className={`${quietButtonClass} text-red-600 dark:text-red-400`}
         >
           Move to trash
         </UndoButton>

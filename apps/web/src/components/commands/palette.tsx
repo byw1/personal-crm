@@ -236,7 +236,7 @@ export function Palette() {
         style={{ paddingTop: 'env(safe-area-inset-top)' }}
       >
         <div className="flex items-center gap-2 border-b border-neutral-200 px-4 dark:border-neutral-800">
-          <span aria-hidden className="text-neutral-400">
+          <span aria-hidden className="text-neutral-500 dark:text-neutral-400">
             ⌕
           </span>
           <input
@@ -269,7 +269,7 @@ export function Palette() {
             <kbd className="hidden font-sans text-xs sm:inline">Esc</kbd>
           </button>
         </div>
-        {error ? <p className="px-4 pt-2 text-sm text-red-600">{error}</p> : null}
+        {error ? <p className="px-4 pt-2 text-sm text-red-600 dark:text-red-400">{error}</p> : null}
         <div ref={listRef} id="palette-list" role="listbox" className="flex-1 overflow-y-auto py-2">
           {rows.length === 0 ? (
             <p className="px-4 py-6 text-center text-sm text-neutral-500">
@@ -327,7 +327,9 @@ export function Keys({ shortcut, mac }: { shortcut: string; mac: boolean }) {
     <span className="flex shrink-0 items-center gap-1 text-xs text-neutral-500">
       {shortcutLabel(shortcut, mac).map((step, i) => (
         <span key={i} className="flex gap-0.5">
-          {i > 0 ? <span className="px-0.5 text-neutral-400">then</span> : null}
+          {i > 0 ? (
+            <span className="px-0.5 text-neutral-500 dark:text-neutral-400">then</span>
+          ) : null}
           {step.map((k) => (
             <kbd
               key={k}

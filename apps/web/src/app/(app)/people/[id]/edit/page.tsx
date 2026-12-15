@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import { EditPersonForm } from '@/components/person-forms';
 import { archivePerson, trashPerson } from '@/server/actions';
-import { allCircles, getPerson, personOptions } from '@/server/people';
+import { allCircles, getPerson } from '@/server/people';
 import { quietButtonClass } from '@/components/ui';
 import { UndoButton } from '@/components/shell/toast';
 
@@ -34,7 +34,7 @@ export default async function EditPersonPage({ params }: { params: Promise<{ id:
           tags: data.tags.map((t) => t.name).join(', '),
         }}
         circles={allCircles()}
-        people={personOptions(id)}
+        introducedBy={data.introducedBy}
         timeZones={Intl.supportedValuesOf('timeZone')}
       />
       <div className="mt-12 flex flex-wrap gap-3 border-t border-neutral-200 pt-6 dark:border-neutral-800">

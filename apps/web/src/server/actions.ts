@@ -464,6 +464,15 @@ export async function trashCompany(id: string): Promise<UndoResult> {
 }
 
 /** For the search box and @mention picker. */
+/** People whose name matches what was typed, for the person picker. */
+export async function findPeople(q: string, excludeId?: string) {
+  await requireUser();
+  return searchIndex(db(), q, { kinds: ['person'], limit: 11 })
+    .filter((h) => h.id !== excludeId)
+    .slice(0, 10)
+    .map((h) => ({ id: h.id, name: h.title }));
+}
+
 export async function searchPeopleAndCompanies(q: string) {
   await requireUser();
   return searchIndex(db(), q, { kinds: ['person', 'company'], limit: 8 }).map((h) => ({

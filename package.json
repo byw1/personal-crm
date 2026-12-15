@@ -19,7 +19,8 @@
     "format": "prettier --write \"**/*.{ts,tsx,js,mjs,json,md,css,yml}\"",
     "format:check": "prettier --check \"**/*.{ts,tsx,js,mjs,json,md,css,yml}\"",
     "db:generate": "pnpm --filter @crm/db build && pnpm --filter @crm/db generate",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "seed:demo": "node packages/db/dist/seed-demo.js"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0",

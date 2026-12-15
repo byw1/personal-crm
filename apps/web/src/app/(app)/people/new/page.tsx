@@ -1,5 +1,5 @@
 import { NewPersonForm } from '@/components/person-forms';
-import { allCircles, personOptions } from '@/server/people';
+import { allCircles } from '@/server/people';
 
 export const metadata = { title: 'New person' };
 
@@ -10,7 +10,7 @@ export default function NewPersonPage() {
       <p className="mb-6 text-sm text-neutral-500">
         Only the first name is needed. Add the rest whenever.
       </p>
-      <NewPersonForm circles={allCircles()} people={personOptions()} />
+      <NewPersonForm circles={allCircles()} />
     </div>
   );
 }

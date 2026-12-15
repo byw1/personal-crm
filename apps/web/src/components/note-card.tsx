@@ -3,6 +3,7 @@
 import { useCallback, useState } from 'react';
 import { deleteNote, pinNote } from '@/server/actions';
 import { EditNoteForm } from './forms';
+import { UndoButton } from './shell/toast';
 
 /** A note with its menu: pin, edit, delete. The rendered markdown comes in as children. */
 export function NoteCard({
@@ -40,9 +41,9 @@ export function NoteCard({
             >
               Edit
             </button>
-            <button type="button" onClick={() => deleteNote(id)} className="hover:text-red-600">
+            <UndoButton action={deleteNote.bind(null, id)} className="hover:text-red-600">
               Delete
-            </button>
+            </UndoButton>
           </div>
         ) : null}
       </div>

@@ -1,0 +1,241 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useRef, useState, useTransition } from 'react';
+import { shortDay } from '@crm/core/shared';
+import { previewCapture, saveCapture, undoTouch } from '@/server/checkin-actions';
+import type { CapturePerson, CapturePreview } from '@/server/model/capture';
+import { buttonClass } from './ui';
+
+const KIND_DONE: Record<string, string> = {
+  meet: 'Logged a meetup',
+  call: 'Logged a call',
+  text: 'Logged a text',
+  video: 'Logged a video call',
+  email: 'Logged an email',
+};
+
+const KIND_LABEL: Record<string, string> = {
+  meet: 'Met up',
+  call: 'Call',
+  text: 'Text',
+  video: 'Video call',
+  email: 'Email',
+};
+
+/**
+ * One line for anything that happened: "Coffee with Sarah from Stripe,
+ * follow up in 2 weeks". As you type it shows who it found (or will add),
+ * how you were in touch and the follow-up day. Enter saves.
+ */
+export function QuickCapture({
+  autoFocus,
+  placeholder = 'Coffee with Sarah from Stripe, follow up in 2 weeks',
+}: {
+  autoFocus?: boolean;
+  placeholder?: string;
+}) {
+  const [text, setText] = useState('');
+  const [preview, setPreview] = useState<CapturePreview | null>(null);
+  // Per name: a person id, or "new" to add them.
+  const [picks, setPicks] = useState<Record<string, string>>({});
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState<{
+    text: string;
+    people: { id: string; name: string }[];
+    undo?: () => void;
+  } | null>(null);
+  const [pending, start] = useTransition();
+  const seq = useRef(0);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // Preview as they type (debounced); a stale answer never overwrites a newer one.
+  useEffect(() => {
+    const value = text.trim();
+    if (!value) {
+      setPreview(null);
+      return;
+    }
+    const n = ++seq.current;
+    const t = setTimeout(async () => {
+      const res = await previewCapture(value);
+      if (n !== seq.current || !res.ok) return;
+      setPreview(res.value);
+      setPicks((old) => {
+        const next: Record<string, string> = {};
+        for (const nm of res.value.names) next[nm.text] = old[nm.text] ?? nm.pick ?? 'new';
+        return next;
+      });
+    }, 250);
+    return () => clearTimeout(t);
+  }, [text]);
+
+  const people = (): CapturePerson[] => {
+    if (!preview) return [];
+    const out: CapturePerson[] = preview.names.map((n) => {
+      const pick = picks[n.text] ?? n.pick ?? 'new';
+      return pick === 'new' ? { firstName: n.firstName, lastName: n.lastName } : { id: pick };
+    });
+    for (const m of preview.mentioned) out.push({ id: m.id });
+    return out;
+  };
+
+  const nameFor = (p: CapturePerson) => {
+    if (!('id' in p)) return [p.firstName, p.lastName].filter(Boolean).join(' ');
+    const fromName = preview?.names.flatMap((n) => n.candidates).find((c) => c.id === p.id);
+    return fromName?.name ?? preview?.mentioned.find((m) => m.id === p.id)?.name ?? '';
+  };
+
+  const save = () => {
+    const value = text.trim();
+    if (!value || pending) return;
+    start(async () => {
+      // Make sure the preview matches what's in the box before saving.
+      let pv = preview;
+      if (!pv || pv.parsed.text !== value.replace(/\s+/g, ' ')) {
+        const res = await previewCapture(value);
+        if (!res.ok) return setError(res.error);
+        pv = res.value;
+        setPreview(pv);
+      }
+      const who =
+        pv === preview
+          ? people()
+          : pv.names
+              .map((n): CapturePerson =>
+                n.pick ? { id: n.pick } : { firstName: n.firstName, lastName: n.lastName },
+              )
+              .concat(pv.mentioned.map((m) => ({ id: m.id })));
+      const res = await saveCapture(value, who);
+      if (!res.ok) return setError(res.error);
+      setError(null);
+      const r = res.value;
+      const names = who.map((p, i) => ({ id: r.personIds[i] ?? '', name: nameFor(p) }));
+      const bits = [
+        r.touchId ? (KIND_DONE[pv.parsed.kind ?? ''] ?? 'Logged a touch') : 'Saved a note',
+        r.created.length ? `added ${r.created.length} new` : null,
+        pv.parsed.followUp ? `reminder ${shortDay(pv.parsed.followUp.dueOn)}` : null,
+      ].filter(Boolean);
+      const firstId = r.personIds[0];
+      const touchId = r.touchId;
+      setSaved({
+        text: bits.join(', '),
+        people: names.filter((n) => n.id),
+        undo:
+          touchId && firstId && r.created.length === 0 && !r.reminderId
+            ? () => start(async () => void (await undoTouch(firstId, touchId), setSaved(null)))
+            : undefined,
+      });
+      setText('');
+      setPreview(null);
+      setPicks({});
+      inputRef.current?.focus();
+    });
+  };
+
+  const fu = preview?.parsed.followUp;
+  return (
+    <div className="space-y-2">
+      <form
+        className="flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          save();
+        }}
+      >
+        <input
+          ref={inputRef}
+          value={text}
+          onChange={(e) => {
+            setText(e.target.value);
+            setSaved(null);
+            setError(null);
+          }}
+          autoFocus={autoFocus}
+          placeholder={placeholder}
+          aria-label="Quick capture"
+          enterKeyHint="done"
+          className="block w-full rounded-lg border border-neutral-300 bg-white px-3 py-2.5 text-[15px] outline-none placeholder:text-neutral-400 focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900 dark:border-neutral-700 dark:bg-neutral-900 dark:focus:border-neutral-100 dark:focus:ring-neutral-100"
+        />
+        <button type="submit" disabled={pending || !text.trim()} className={buttonClass}>
+          {pending ? 'Saving…' : 'Save'}
+        </button>
+      </form>
+
+      {preview && text.trim() ? (
+        <div className="flex flex-wrap items-center gap-1.5 text-xs" aria-live="polite">
+          <span className="rounded-full bg-neutral-100 px-2 py-0.5 dark:bg-neutral-800">
+            {preview.parsed.kind ? KIND_LABEL[preview.parsed.kind] : 'Note'}
+          </span>
+          {preview.names.map((n) => (
+            <select
+              key={n.text}
+              aria-label={`Who is ${n.text}?`}
+              value={picks[n.text] ?? n.pick ?? 'new'}
+              onChange={(e) => setPicks((p) => ({ ...p, [n.text]: e.target.value }))}
+              className={`rounded-full border bg-transparent py-0.5 pl-2 pr-6 text-xs ${
+                n.ambiguous ? 'border-amber-500' : 'border-neutral-300 dark:border-neutral-700'
+              }`}
+            >
+              {n.candidates.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                  {c.company ? ` (${c.company})` : ''}
+                </option>
+              ))}
+              <option value="new">
+                + New: {n.text}
+                {preview.parsed.company ? ` at ${preview.parsed.company}` : ''}
+              </option>
+            </select>
+          ))}
+          {preview.mentioned.map((m) => (
+            <span
+              key={m.id}
+              className="rounded-full bg-neutral-100 px-2 py-0.5 dark:bg-neutral-800"
+            >
+              {m.name}
+            </span>
+          ))}
+          {preview.names.length === 0 && preview.mentioned.length === 0 ? (
+            <span className="text-amber-700 dark:text-amber-400">
+              Say who: “with Sarah”, “Called Tom”
+            </span>
+          ) : null}
+          {fu ? (
+            <span className="rounded-full bg-amber-50 px-2 py-0.5 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+              ⏰ {fu.title ?? 'Follow up'} · {shortDay(fu.dueOn)}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+
+      {error ? <p className="text-sm text-red-600">{error}</p> : null}
+      {saved ? (
+        <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">
+          {saved.text}
+          {saved.people.length ? ' · ' : ''}
+          {saved.people.map((p, i) => (
+            <span key={p.id}>
+              {i > 0 ? ', ' : ''}
+              <Link
+                href={`/people/${p.id}`}
+                className="font-medium underline-offset-2 hover:underline"
+              >
+                {p.name}
+              </Link>
+            </span>
+          ))}
+          {saved.undo ? (
+            <>
+              {' · '}
+              <button type="button" className="font-medium underline" onClick={saved.undo}>
+                Undo
+              </button>
+            </>
+          ) : null}
+        </p>
+      ) : null}
+    </div>
+  );
+}

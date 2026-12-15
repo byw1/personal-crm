@@ -1,0 +1,54 @@
+import Link from 'next/link';
+import { and, count, isNull, people } from '@crm/db';
+import { allCircles } from '@/server/people';
+import { db } from '@/server/db';
+import { CircleEditor } from '@/components/circle-editor';
+import { Section } from '@/components/ui';
+
+export const metadata = { title: 'Circles' };
+
+/** Circles and how often to check in with each. Changing one moves everyone in it. */
+export default function CirclesPage() {
+  const circles = allCircles();
+  const counts = new Map(
+    db()
+      .select({ circleId: people.circleId, n: count() })
+      .from(people)
+      .where(and(isNull(people.deletedAt), isNull(people.archivedAt)))
+      .groupBy(people.circleId)
+      .all()
+      .map((r) => [r.circleId, r.n]),
+  );
+  const unsorted = counts.get(null) ?? 0;
+  return (
+    <div className="mx-auto max-w-2xl space-y-6">
+      <header>
+        <h1 className="text-2xl font-semibold tracking-tight">Circles</h1>
+        <p className="mt-1 text-sm text-neutral-500">
+          Put people in a circle instead of setting a cadence for each one. Today shows who’s due
+          based on their circle. A person’s own “check in every” setting still wins.
+        </p>
+      </header>
+      <Section title="Your circles">
+        <ul className="divide-y divide-neutral-100 dark:divide-neutral-800">
+          {circles.map((c) => (
+            <li key={c.id} className="py-3">
+              <CircleEditor
+                circle={{ id: c.id, name: c.name, color: c.color, cadenceDays: c.cadenceDays }}
+                people={counts.get(c.id) ?? 0}
+              />
+            </li>
+          ))}
+        </ul>
+      </Section>
+      {unsorted > 0 ? (
+        <p className="text-sm text-neutral-500">
+          <Link href="/people?circle=none" className="font-medium hover:underline">
+            {unsorted} {unsorted === 1 ? 'person isn’t' : 'people aren’t'} in a circle
+          </Link>{' '}
+          yet, so they won’t come up on Today.
+        </p>
+      ) : null}
+    </div>
+  );
+}

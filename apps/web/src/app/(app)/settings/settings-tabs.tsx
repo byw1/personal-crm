@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 
 const TABS = [
   { href: '/settings', label: 'Access' },
+  { href: '/settings/sign-in', label: 'Sign-in' },
   { href: '/settings/backups', label: 'Backups' },
   { href: '/settings/updates', label: 'Updates' },
   { href: '/settings/status', label: 'Status' },

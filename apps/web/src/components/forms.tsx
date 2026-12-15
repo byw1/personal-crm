@@ -87,7 +87,7 @@ export function Disclosure({
 export function NoteForm({ personId, companyId }: { personId?: string; companyId?: string }) {
   const { state, run, ref, round } = useResettingAction(createNoteAction);
   return (
-    <form ref={ref} action={run} className="space-y-2">
+    <form ref={ref} action={run} id="note-form" className="space-y-2">
       {personId ? <input type="hidden" name="personId" value={personId} /> : null}
       {companyId ? <input type="hidden" name="companyId" value={companyId} /> : null}
       <MentionTextarea key={round} name="body" placeholder="Add a note…" />

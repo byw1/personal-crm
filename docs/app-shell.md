@@ -1,0 +1,68 @@
+# App shell: palette, shortcuts, undo, smart lists
+
+How to plug a new screen or action into the shell. Everything below lives in
+`apps/web/src/components/` unless noted.
+
+## A new section (Today, Reminders…)
+
+Add one entry to `NAV_ITEMS` in `nav-items.ts`. That gives it a header link
+(`header: true`), a phone tab (`tab: true`; keep tabs to about four), a
+"Go to" command in the palette and its `g …` shortcut.
+
+## Commands (⌘K palette and keyboard shortcuts)
+
+A `Command` (`commands/types.ts`) has a title, optional group, keywords and
+shortcut, and either an `href` or a `run(ctx)` function.
+
+- **Everywhere:** append to `GLOBAL_COMMANDS` in `commands/global-commands.ts`.
+- **From a client component:** `useRegisterCommands('my-feature', [...])`
+  registers while the component is mounted.
+- **From a server page:** render `<PageCommands id="…" commands={[...]} />`.
+  Its commands are serializable: `href`, a bound server `action` (an
+  `UndoResult` it returns shows as a toast), `then` to navigate afterwards,
+  or `focus`, a CSS selector to focus or open (a `<details>`, a button, or a
+  section whose first text box gets focus). `recent` adds the page to the
+  palette's Recent list.
+
+Shortcut strings: `mod+k`, `g p`, `?`, `e` (see `lib/shortcuts.ts`). Plain-key
+shortcuts never fire while typing in a field; set `whileTyping` only for
+`mod+` shortcuts. Later registrations win on the same id, so a page can
+override a global. `?` lists everything registered.
+
+Taken: `mod+k` palette, `/` search, `?` help, `mod+z` undo, `j`/`k` list rows,
+`c` new person, `g p` / `g c` / `g l` / `g x` sections. On a person page:
+`l` log a touch, `n` note, `t` talk about next time, `e` edit, `s` star.
+On a company page: `e`, `n`.
+
+Rows you can step through with `j`/`k` carry `data-nav-item`; the page's own
+search box carries `data-page-search` so `/` focuses it.
+
+## Deleting: undo, not "Are you sure?"
+
+Delete at once and offer Undo. A server action returns an `UndoResult`
+(`lib/undo.ts`) built with `rememberUndo(fn, pathsToRefresh)` from
+`server/undo.ts`; the page calls it through `<UndoButton>` (in
+`shell/toast.tsx`), which shows the toast. ⌘Z also undoes the latest.
+Tokens live in the server process for ten minutes.
+
+- People, companies, notes and touches go to the trash (`deleted_at`) via
+  `server/model/trash.ts`; `/trash` restores or purges them.
+- Small rows on a person page are deleted outright; `server/model/detail-rows.ts`
+  keeps a snapshot so Undo puts back the same row.
+- The only irreversible steps (Delete forever, Empty trash) use
+  `<TwoStepButton>`: tap once to arm, again to do it.
+
+## Smart lists
+
+A smart list is a saved `/people` query string (`server/model/smart-lists.ts`,
+stored in `app_settings` under `smart_lists`). `lib/people-query.ts` is the
+one list of query keys; a new People filter just needs a key there and a
+condition in `listPeople`, and then it can be saved in lists too.
+
+## Phone and install
+
+`app/manifest.ts`, `app/icons/[name]` (icons drawn from `BRAND.name`) and
+`public/sw.js` make the app installable. The service worker never caches
+pages, only `/_next/static` and icons, and shows `public/offline.html` when
+the server can't be reached. Browsers only register it over HTTPS or on
+localhost, so on the Mac mini it needs the HTTPS access set up for remote use.

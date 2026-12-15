@@ -23,8 +23,22 @@ import {
   restorePerson,
   archivePerson,
   setStarred,
+  trashPerson,
 } from '@/server/actions';
-import { companyOptions, getPerson, personOptions, type TimelineItem } from '@/server/people';
+import {
+  allCircles,
+  companyOptions,
+  getPerson,
+  personOptions,
+  type TimelineItem,
+} from '@/server/people';
+import {
+  AddReminderForm,
+  CirclePicker,
+  LogTouchButtons,
+  PersonSnooze,
+  ReminderList,
+} from '@/components/check-in';
 import {
   AddContact,
   AddDate,
@@ -36,9 +50,11 @@ import {
 } from '@/components/forms';
 import { Markdown } from '@/components/markdown';
 import { NoteCard } from '@/components/note-card';
+import { PageCommands } from '@/components/commands/page-commands';
+import { UndoButton } from '@/components/shell/toast';
+import type { UndoResult } from '@/lib/undo';
 import {
   Avatar,
-  CircleBadge,
   Empty,
   HealthDot,
   PersonLink,
@@ -62,14 +78,16 @@ const TOUCH_VERB: Record<string, string> = {
   other: 'Touched base',
 };
 
-/** Tiny "×" button that runs a bound server action. */
-function Remove({ action, label }: { action: () => Promise<void>; label: string }) {
+/** Tiny "×" button that deletes at once and offers Undo. */
+function Remove({ action, label }: { action: () => Promise<UndoResult>; label: string }) {
   return (
-    <form action={action} className="inline">
-      <button aria-label={label} title={label} className="px-1 text-neutral-400 hover:text-red-600">
-        ×
-      </button>
-    </form>
+    <UndoButton
+      action={action}
+      label={label}
+      className="-my-2 px-2 py-2 text-neutral-400 hover:text-red-600 sm:my-0 sm:px-1 sm:py-0"
+    >
+      ×
+    </UndoButton>
   );
 }
 
@@ -81,9 +99,48 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   const current = data.jobs.find((j) => !j.position.endedOn);
   const localTime = p.timeZone ? safeLocalTime(p.timeZone) : null;
   const place = [p.city, p.region, p.country].filter(Boolean).join(', ');
+  const snoozedUntil = p.snoozedUntil && p.snoozedUntil > new Date() ? dayOf(p.snoozedUntil) : null;
 
+  const who = p.nickname || p.firstName;
   return (
     <div className="space-y-6">
+      <PageCommands
+        id="person"
+        recent={{
+          href: `/people/${id}`,
+          title: data.name,
+          subtitle: current ? current.company.name : place || null,
+        }}
+        commands={[
+          { id: 'touch', title: `Log a touch with ${who}`, shortcut: 'l', focus: '#log-touch' },
+          {
+            id: 'note',
+            title: `Add a note about ${who}`,
+            shortcut: 'n',
+            focus: '#note-form textarea',
+          },
+          {
+            id: 'talk',
+            title: 'Add something to talk about next time',
+            shortcut: 't',
+            focus: '#talk-next input:not([type=hidden])',
+          },
+          { id: 'edit', title: `Edit ${data.name}`, shortcut: 'e', href: `/people/${id}/edit` },
+          {
+            id: 'star',
+            title: p.starred ? `Unstar ${who}` : `Star ${who}`,
+            shortcut: 's',
+            action: setStarred.bind(null, id, !p.starred),
+          },
+          {
+            id: 'trash',
+            title: `Move ${data.name} to the trash`,
+            keywords: ['delete', 'remove'],
+            action: trashPerson.bind(null, id),
+            then: '/people',
+          },
+        ]}
+      />
       {p.deletedAt || p.archivedAt ? (
         <div className="flex items-center justify-between rounded-lg bg-amber-50 px-4 py-2 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
           <span>{p.deletedAt ? 'In the trash.' : 'Archived: hidden from lists.'}</span>
@@ -135,7 +192,15 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
             {localTime ? <span className="text-neutral-400"> · {localTime} there</span> : null}
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-            <CircleBadge circle={data.circle} />
+            <CirclePicker
+              personId={id}
+              circleId={p.circleId}
+              circles={allCircles().map((c) => ({
+                id: c.id,
+                name: c.name,
+                cadenceDays: c.cadenceDays,
+              }))}
+            />
             <span className="inline-flex items-center gap-1.5 text-neutral-500">
               <HealthDot health={health.health} />
               {p.lastTouchAt ? `Last in touch ${timeAgo(p.lastTouchAt)}` : 'No touches logged yet'}
@@ -151,6 +216,10 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
               </Link>
             ))}
           </div>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <LogTouchButtons personId={id} />
+            {data.cadence ? <PersonSnooze personId={id} snoozedUntil={snoozedUntil} /> : null}
+          </div>
           {p.summary ? (
             <p className="mt-3 max-w-2xl text-[15px] leading-relaxed">{p.summary}</p>
           ) : null}
@@ -162,7 +231,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
 
       <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
         <div className="min-w-0 space-y-6">
-          <Section title="Talk about next time">
+          <Section id="talk-next" title="Talk about next time">
             {data.talkingPoints.length > 0 ? (
               <ul className="mb-3 space-y-1">
                 {data.talkingPoints.map((tp) => (
@@ -183,7 +252,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
             <TalkingPointForm personId={id} />
           </Section>
 
-          <Section title={`Log a touch with ${p.nickname || p.firstName}`}>
+          <Section id="log-touch" title={`Log a touch with ${who}`}>
             <LogTouchForm
               personId={id}
               firstName={p.nickname || p.firstName}
@@ -403,18 +472,23 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
             )}
           </Section>
 
-          {data.reminders.length > 0 ? (
-            <Section title="Reminders">
-              <ul className="space-y-1 text-sm">
-                {data.reminders.map((r) => (
-                  <li key={r.id} className="flex justify-between gap-2">
-                    <span>{r.title}</span>
-                    <span className="shrink-0 text-xs text-neutral-500">{r.dueOn}</span>
-                  </li>
-                ))}
-              </ul>
-            </Section>
-          ) : null}
+          <Section title="Reminders">
+            {
+              <ReminderList
+                showPerson={false}
+                reminders={data.reminders.map((r) => ({
+                  id: r.id,
+                  title: r.title,
+                  dueOn: r.dueOn,
+                  repeat: r.repeat,
+                  person: { id, name: data.name },
+                }))}
+              />
+            }
+            <div className="mt-2">
+              <AddReminderForm personId={id} collapsed />
+            </div>
+          </Section>
         </aside>
       </div>
     </div>
@@ -484,12 +558,12 @@ function Timeline({ items, personId }: { items: TimelineItem[]; personId: string
                   year: 'numeric',
                 })}
               </span>
-              <form
+              <UndoButton
                 action={deleteTouch.bind(null, personId, item.id)}
-                className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
+                className="opacity-100 hover:text-red-600 focus:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
               >
-                <button className="hover:text-red-600">Delete</button>
-              </form>
+                Delete
+              </UndoButton>
             </div>
             {item.body ? <Markdown body={item.body} /> : null}
           </li>
@@ -497,6 +571,11 @@ function Timeline({ items, personId }: { items: TimelineItem[]; personId: string
       )}
     </ol>
   );
+}
+
+/** A Date as `YYYY-MM-DD` in the server's time zone. */
+function dayOf(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
 function safeLocalTime(timeZone: string): string | null {

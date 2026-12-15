@@ -156,9 +156,7 @@ export default async function InsightsPage({
             4,
           )}
         />
-        <p className="mt-2 text-xs text-neutral-500">
-          The last bar is this week so far. Hover a bar for the week's count.
-        </p>
+        <p className="mt-2 text-xs text-neutral-500">The last bar is this week so far.</p>
       </Section>
 
       <div className="grid gap-6 lg:grid-cols-2">

@@ -61,8 +61,9 @@ export function BarChart({
           {[...ticks.entries()].map(([i, text]) => (
             <span
               key={i}
-              className="absolute -translate-x-1/2 whitespace-nowrap"
-              style={{ left: `${((i + 0.5) / n) * 100}%` }}
+              // Centred under its bar, but the last one hugs the right edge.
+              className={`absolute whitespace-nowrap ${i === n - 1 ? '' : '-translate-x-1/2'}`}
+              style={i === n - 1 ? { right: 0 } : { left: `${((i + 0.5) / n) * 100}%` }}
             >
               {text}
             </span>

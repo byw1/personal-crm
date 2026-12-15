@@ -203,9 +203,10 @@ build_app
 sign_app
 make_dmg
 # For CI: where the app and its executable are.
+# Quoted for `source` (the app name has a space).
 {
-  echo "APP_PATH=$APP"
-  echo "APP_EXE=$APP/Contents/MacOS/$EXE"
-  echo "DMG_PATH=$DMG"
+  printf 'APP_PATH=%q\n' "$APP"
+  printf 'APP_EXE=%q\n' "$APP/Contents/MacOS/$EXE"
+  printf 'DMG_PATH=%q\n' "$DMG"
 } >"$OUT/paths.env"
 du -sh "$APP" "$DMG"

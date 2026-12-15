@@ -1,16 +1,29 @@
 import Link from 'next/link';
 import { listCompanies } from '@/server/companies';
-import { buttonClass, Empty, Tip, inputClass } from '@/components/ui';
+import { buttonClass, Empty, Tip, inputClass, quietButtonClass } from '@/components/ui';
 
 export const metadata = { title: 'Companies' };
+
+const PAGE_SIZE = 100;
 
 export default async function CompaniesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; archived?: string }>;
+  searchParams: Promise<{ q?: string; archived?: string; page?: string }>;
 }) {
   const sp = await searchParams;
-  const list = listCompanies({ q: sp.q, archived: sp.archived === '1' });
+  const all = listCompanies({ q: sp.q, archived: sp.archived === '1' });
+  const pages = Math.max(1, Math.ceil(all.length / PAGE_SIZE));
+  const pageNo = Math.min(Math.max(1, Number.parseInt(sp.page ?? '1', 10) || 1), pages);
+  const list = all.slice((pageNo - 1) * PAGE_SIZE, pageNo * PAGE_SIZE);
+  const pageHref = (n: number) => {
+    const q = new URLSearchParams();
+    if (sp.q) q.set('q', sp.q);
+    if (sp.archived) q.set('archived', sp.archived);
+    if (n > 1) q.set('page', String(n));
+    const s = q.toString();
+    return s ? `/companies?${s}` : '/companies';
+  };
   return (
     <div className="mx-auto max-w-3xl">
       <div className="mb-4 flex items-center gap-2">
@@ -58,6 +71,23 @@ export default async function CompaniesPage({
           ))}
         </ul>
       )}
+      {pages > 1 ? (
+        <nav aria-label="Pages" className="mt-4 flex items-center gap-3 text-sm">
+          {pageNo > 1 ? (
+            <Link href={pageHref(pageNo - 1)} rel="prev" className={quietButtonClass}>
+              ← Previous
+            </Link>
+          ) : null}
+          <span className="text-neutral-500" aria-current="page">
+            Page {pageNo} of {pages} · {all.length.toLocaleString('en-US')} companies
+          </span>
+          {pageNo < pages ? (
+            <Link href={pageHref(pageNo + 1)} rel="next" className={quietButtonClass}>
+              Next →
+            </Link>
+          ) : null}
+        </nav>
+      ) : null}
       <p className="mt-3 text-xs">
         <Link
           href={sp.archived ? '/companies' : '/companies?archived=1'}

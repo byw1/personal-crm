@@ -10,7 +10,7 @@ import {
   removeSampleAction,
 } from '@/server/onboarding-actions';
 import { TwoStepButton } from './shell/two-step-button';
-import { buttonClass, linkButtonClass, quietButtonClass } from './ui';
+import { accentButtonClass, buttonClass, linkButtonClass, quietButtonClass } from './ui';
 
 // ─── Sample people ───────────────────────────────────────────────────────────
 
@@ -113,11 +113,11 @@ export function WelcomeCard({ empty, sampleLoaded }: { empty: boolean; sampleLoa
       </p>
       <div className="mt-4 flex flex-wrap items-center gap-2">
         {empty && !sampleLoaded ? (
-          <LoadSampleButton className={buttonClass} thenTour>
+          <LoadSampleButton className={accentButtonClass} thenTour>
             Show me, with sample people
           </LoadSampleButton>
         ) : (
-          <Link href="/?tour=1" className={buttonClass}>
+          <Link href="/?tour=1" className={accentButtonClass}>
             Take the tour
           </Link>
         )}

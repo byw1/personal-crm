@@ -64,7 +64,7 @@ export default async function MergePage({ searchParams }: { searchParams: Search
       <Link href="/people/duplicates" className={linkButtonClass}>
         ← Duplicates
       </Link>
-      <h1 className="mt-2 text-xl font-semibold">
+      <h1 className="mt-2 text-2xl font-semibold tracking-tight">
         Merge {fullName(drop)} into {fullName(keep)}
       </h1>
       <p className="mb-6 mt-1 text-sm text-neutral-500">

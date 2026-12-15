@@ -12,9 +12,22 @@ import {
 } from '@/server/actions';
 import { CADENCE_PRESETS, cadenceLabel } from '@crm/core/shared';
 import { ErrorText, SubmitButton } from './forms';
+import { PersonPicker } from './person-picker';
 import { Label, inputClass, linkButtonClass } from './ui';
 
 type Opt = { id: string; name: string };
+
+/** Like <Label>, but a <div>: the picker has its own buttons and its own label. */
+function PickerLabel({ text, children }: { text: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <span className="text-sm font-medium" aria-hidden="true">
+        {text}
+      </span>
+      <div className="mt-1">{children}</div>
+    </div>
+  );
+}
 
 const v = (state: ActionState, key: string, fallback?: string | null) =>
   state?.values?.[key] ?? fallback ?? '';
@@ -113,12 +126,10 @@ function PasteToFill({ formRef }: { formRef: React.RefObject<HTMLFormElement | n
 /** Quick add: the few things you know when you've just met someone. */
 export function NewPersonForm({
   circles,
-  people,
   initial = {},
   source,
 }: {
   circles: Opt[];
-  people: Opt[];
   initial?: NewPersonInitial;
   source?: string;
 }) {
@@ -199,22 +210,9 @@ export function NewPersonForm({
           <textarea name="note" rows={3} defaultValue={iv('note')} className={inputClass} />
         </Label>
       ) : null}
-      {people.length > 0 ? (
-        <Label text="Introduced by">
-          <select
-            name="introducedById"
-            defaultValue={v(state, 'introducedById')}
-            className={inputClass}
-          >
-            <option value="">Nobody</option>
-            {people.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </Label>
-      ) : null}
+      <PickerLabel text="Introduced by">
+        <PersonPicker name="introducedById" label="Introduced by" placeholder="Nobody" />
+      </PickerLabel>
       <ErrorText state={state} />
       <div className="flex items-center gap-3">
         <SubmitButton>Add person</SubmitButton>
@@ -247,12 +245,12 @@ export interface EditablePerson {
 export function EditPersonForm({
   person: p,
   circles,
-  people,
+  introducedBy,
   timeZones,
 }: {
   person: EditablePerson;
   circles: (Opt & { cadenceDays: number | null })[];
-  people: Opt[];
+  introducedBy: Opt | null;
   timeZones: string[];
 }) {
   const [state, run] = useActionState(updatePersonAction, undefined);
@@ -319,20 +317,15 @@ export function EditPersonForm({
             className={inputClass}
           />
         </Label>
-        <Label text="Introduced by">
-          <select
+        <PickerLabel text="Introduced by">
+          <PersonPicker
             name="introducedById"
-            defaultValue={v(state, 'introducedById', p.introducedById)}
-            className={inputClass}
-          >
-            <option value="">Nobody</option>
-            {people.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.name}
-              </option>
-            ))}
-          </select>
-        </Label>
+            label="Introduced by"
+            placeholder="Nobody"
+            exclude={p.id}
+            initial={introducedBy ? [introducedBy] : []}
+          />
+        </PickerLabel>
       </fieldset>
 
       <fieldset className="grid gap-4 sm:grid-cols-2">

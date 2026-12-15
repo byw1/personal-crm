@@ -12,7 +12,7 @@ export default async function ImportPage({ searchParams }: { searchParams: Searc
   const welcome = (await searchParams).welcome === '1';
   return (
     <div className="mx-auto max-w-4xl">
-      <h1 className="text-xl font-semibold">
+      <h1 className="text-2xl font-semibold tracking-tight">
         {welcome ? 'Bring in the people you already know' : 'Import contacts'}
       </h1>
       <p className="mb-6 mt-1 text-sm text-neutral-500">

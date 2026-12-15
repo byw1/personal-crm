@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { db } from '@/server/db';
 import { allSmartLists } from '@/server/model/smart-lists';
-import { listPeople } from '@/server/people';
+import { pagePeople } from '@/server/people';
 import { deleteSmartListAction } from '@/server/shell-actions';
 import { peopleHref, parsePeopleQuery } from '@/lib/people-query';
 import { Tip, linkButtonClass } from '@/components/ui';
@@ -15,18 +15,21 @@ export const metadata = { title: 'Smart lists' };
 /** Count matches the same way the People screen filters. */
 function countFor(query: string): number {
   const q = parsePeopleQuery(query);
-  return listPeople({
-    q: q.q,
-    circleId: q.circle,
-    tagId: q.tag,
-    city: q.city,
-    companyId: q.company,
-    archived: q.archived === '1',
-    starred: q.starred === '1',
-    health: q.health === 'due' || q.health === 'soon' ? q.health : undefined,
-    touched: q.touched === 'never' ? 'never' : undefined,
-    addedWithinDays: q.added ? Number.parseInt(q.added, 10) || undefined : undefined,
-  }).length;
+  return pagePeople(
+    {
+      q: q.q,
+      circleId: q.circle,
+      tagId: q.tag,
+      city: q.city,
+      companyId: q.company,
+      archived: q.archived === '1',
+      starred: q.starred === '1',
+      health: q.health === 'due' || q.health === 'soon' ? q.health : undefined,
+      touched: q.touched === 'never' ? 'never' : undefined,
+      addedWithinDays: q.added ? Number.parseInt(q.added, 10) || undefined : undefined,
+    },
+    { offset: 0, limit: 0 },
+  ).total;
 }
 
 export default function ListsPage() {
@@ -44,7 +47,7 @@ export default function ListsPage() {
         }))}
       />
       <div>
-        <h1 className="text-xl font-semibold">Smart lists</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Smart lists</h1>
         <p className="mt-1 text-sm text-neutral-500">
           Saved filters for People. Filter the People list any way you like, then press “Save as a
           smart list”.

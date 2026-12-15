@@ -5,6 +5,70 @@
 :root {
   color-scheme: light dark;
 }
+:root.light {
+  color-scheme: light;
+}
+:root.dark {
+  color-scheme: dark;
+}
+
+/* Brand basics: type rendering, selection, focus. */
+@layer base {
+  html {
+    font-feature-settings:
+      'cv11' 1,
+      'ss01' 1;
+    text-rendering: optimizeLegibility;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-display tracking-tight;
+  }
+  ::selection {
+    @apply bg-accent-200 text-neutral-900;
+  }
+  :focus-visible {
+    @apply outline-none ring-2 ring-accent-500/60 ring-offset-1 ring-offset-neutral-50 dark:ring-offset-neutral-950;
+  }
+  input[type='checkbox'],
+  input[type='radio'] {
+    @apply accent-accent-500;
+  }
+}
+
+/* Loading placeholders: a soft moving sheen. */
+@layer components {
+  .skeleton {
+    @apply animate-shimmer rounded-md bg-neutral-200/70 dark:bg-neutral-800/70;
+    background-image: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgb(255 255 255 / 0.45) 50%,
+      transparent 100%
+    );
+    background-size: 200% 100%;
+  }
+  :is(.dark *) .skeleton,
+  .dark .skeleton {
+    background-image: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgb(255 255 255 / 0.05) 50%,
+      transparent 100%
+    );
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
 
 /* Markdown in notes: modest spacing, no typography plugin needed. */
 .prose-note > * + * {
@@ -24,9 +88,7 @@
   font-weight: 600;
 }
 .prose-note blockquote {
-  border-left: 2px solid rgb(212 212 212);
-  padding-left: 0.75rem;
-  color: rgb(115 115 115);
+  @apply border-l-2 border-accent-300 pl-3 text-neutral-500 dark:border-accent-800;
 }
 .prose-note code {
   font-size: 0.85em;
@@ -35,7 +97,7 @@
   border-radius: 0.25rem;
 }
 .prose-note a {
-  text-decoration: none;
+  @apply text-accent-700 underline decoration-accent-300 underline-offset-2 hover:decoration-accent-500 dark:text-accent-400 dark:decoration-accent-800;
 }
 
 /* Phone and keyboard. */
@@ -50,9 +112,10 @@ button,
 }
 /* Rows you move through with j / k. */
 [data-nav-item]:focus-visible {
-  outline: 2px solid currentColor;
+  outline: 2px solid theme('colors.accent.500');
   outline-offset: -2px;
   border-radius: 0.5rem;
+  --tw-ring-shadow: 0 0 #0000;
 }
 @media (display-mode: standalone) {
   /* Installed app: no pull-to-refresh bounce revealing the page behind. */

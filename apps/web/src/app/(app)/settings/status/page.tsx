@@ -1,3 +1,4 @@
+import { BRAND } from '@crm/brand';
 import { Section } from '@/components/ui';
 import { ago, Dot, formatBytes, formatDuration, Rows, Row, when } from '@/components/settings-ui';
 import { systemStatus } from '@/server/ops/status';
@@ -6,6 +7,7 @@ export const metadata = { title: 'Status' };
 export const dynamic = 'force-dynamic';
 
 const MODE = {
+  app: `${BRAND.name} for Mac`,
   mac: process.platform === 'darwin' ? 'Mac service (launchd)' : 'Background service (crmctl)',
   docker: 'Docker',
   source: 'From source',

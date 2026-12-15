@@ -89,10 +89,10 @@ export default async function AccessPage() {
             </li>
           ))}
         </ul>
-        {mode !== 'mac' ? (
+        {mode !== 'mac' && mode !== 'app' ? (
           <p className="mt-3 text-xs text-neutral-500">
-            The <span className="font-mono">crm.local</span> name is announced by the Mac
-            installer’s service. Install with it to get one.
+            The <span className="font-mono">crm.local</span> name is announced by the Mac app. Run
+            the CRM with it to get one.
           </p>
         ) : null}
       </Section>

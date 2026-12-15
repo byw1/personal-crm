@@ -1,0 +1,58 @@
+# The Mac app
+
+A native menu bar app (SwiftUI, macOS 13+) that runs the CRM on a Mac mini.
+It carries its own Node.js and the built CRM inside the `.app`, so installing
+it is drag-to-Applications. For people: see [docs/mac-mini.md](../../docs/mac-mini.md).
+
+## Build
+
+On a Mac with Xcode (or the Command Line Tools), Node 22 and pnpm:
+
+```bash
+apps/mac/scripts/build.sh
+open "apps/mac/build/Personal CRM.app"
+```
+
+The script downloads Node (checksum-checked), builds the CRM in a clean copy,
+drops dev dependencies, builds the Swift app, assembles the bundle, signs it
+(ad hoc unless `CODESIGN_IDENTITY` is set) and makes the `.dmg`. For
+Swift-only changes, `SKIP_SERVER=1` reuses the last server build.
+
+`.github/workflows/mac-app.yml` does the same on Apple silicon and Intel
+runners for every pull request, runs the app once with `--self-test`, and on a
+`v*` tag attaches `personal-crm-mac-apple-silicon.dmg` and
+`personal-crm-mac-intel.dmg` to the release. Those names are what the app's
+updater looks for.
+
+### Signing (optional)
+
+Without secrets the app is signed ad hoc and opens the first time with
+right-click → Open. For a Developer ID build, set these repository secrets:
+`MAC_CERT_P12` (base64 of the .p12), `MAC_CERT_PASSWORD`,
+`MAC_CODESIGN_IDENTITY` (`Developer ID Application: …`), and for notarizing
+`MAC_NOTARY_APPLE_ID`, `MAC_NOTARY_TEAM_ID`, `MAC_NOTARY_PASSWORD`.
+
+## How it fits together
+
+| File              | What it does                                                                                                                    |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `App.swift`       | Menu bar item, windows, first-run welcome, `--self-test`.                                                                       |
+| `Server.swift`    | Runs `migrate` then `next start` with the bundled Node; restarts on crash or hang; announces `crm.local`.                       |
+| `LocalAPI.swift`  | Talks to the CRM's `/api/local/*` routes with a per-launch token (`CRM_LOCAL_TOKEN`). Anything without the token gets a 404.    |
+| `Updater.swift`   | Checks GitHub releases, verifies the download, swaps the app, and rolls back the app and database if the new one isn't healthy. |
+| `MacSystem.swift` | Login item, staying awake, restart after power failure, System Settings links.                                                  |
+| `Screens.swift`   | Home, Phone & devices, Backups, Updates, Status.                                                                                |
+| `Brand.swift`     | Name, slug and repo, read from Info.plist, which the build fills in from `packages/brand`.                                      |
+
+The CRM knows it runs inside the app from `CRM_RUNTIME=mac-app`: the web
+Settings pages then hand updates and restarts to the app (by writing
+`<data>/run/update-request` and `<data>/run/restart`) instead of running
+`crmctl`.
+
+Data lives in the same folder as every other install,
+`~/Library/Application Support/personal-crm/`. The app keeps its own files
+(previous app versions for rollback) in
+`~/Library/Application Support/personal-crm-mac/`.
+
+The bundle id `com.personal-crm.mac` must never change: macOS ties the login
+item, permissions and Full Disk Access to it.

@@ -227,7 +227,15 @@ interface UpdateStatusView {
  * version starts, so this keeps polling through the gap and reloads once the
  * update has finished either way.
  */
-export function UpdateButton({ target, running }: { target: string; running: boolean }) {
+export function UpdateButton({
+  target,
+  running,
+  app = false,
+}: {
+  target: string;
+  running: boolean;
+  app?: boolean;
+}) {
   const [state, run] = useActionState(startUpdateAction, undefined);
   const started = running || !!state?.ok;
   return started ? (
@@ -236,8 +244,9 @@ export function UpdateButton({ target, running }: { target: string; running: boo
     <form action={run} className="space-y-2">
       <SubmitButton pendingText="Starting…">Update to {target}</SubmitButton>
       <p className="text-xs text-neutral-500">
-        The new version is built next to this one, then swapped in. If it doesn’t start cleanly, the
-        old version and your data are put back on their own.
+        {app
+          ? 'The Mac app downloads the new version, checks its signature and restarts into it. If it doesn’t start cleanly, the old app and your data are put back on their own.'
+          : 'The new version is built next to this one, then swapped in. If it doesn’t start cleanly, the old version and your data are put back on their own.'}
       </p>
       <ErrorText state={state} />
     </form>

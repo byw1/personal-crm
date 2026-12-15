@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Filled in by scripts/build.sh: names come from packages/brand. -->
+<plist version="1.0">
+<dict>
+  <key>CFBundleDevelopmentRegion</key>
+  <string>en</string>
+  <key>CFBundleDisplayName</key>
+  <string>__NAME__</string>
+  <key>CFBundleName</key>
+  <string>__NAME__</string>
+  <key>CFBundleExecutable</key>
+  <string>__EXECUTABLE__</string>
+  <key>CFBundleIconFile</key>
+  <string>AppIcon</string>
+  <key>CFBundleIdentifier</key>
+  <string>__BUNDLE_ID__</string>
+  <key>CFBundleInfoDictionaryVersion</key>
+  <string>6.0</string>
+  <key>CFBundlePackageType</key>
+  <string>APPL</string>
+  <key>CFBundleShortVersionString</key>
+  <string>__VERSION__</string>
+  <key>CFBundleVersion</key>
+  <string>__BUILD__</string>
+  <key>CRMSlug</key>
+  <string>__SLUG__</string>
+  <key>CRMRepo</key>
+  <string>__REPO__</string>
+  <key>CRMTagline</key>
+  <string>__TAGLINE__</string>
+  <key>CRMCommit</key>
+  <string>__COMMIT__</string>
+  <key>LSApplicationCategoryType</key>
+  <string>public.app-category.productivity</string>
+  <key>LSMinimumSystemVersion</key>
+  <string>13.0</string>
+  <!-- Lives in the menu bar; gets a Dock icon only while its window is open. -->
+  <key>LSUIElement</key>
+  <true/>
+  <key>NSHumanReadableCopyright</key>
+  <string>Open source under the AGPL-3.0.</string>
+  <key>NSAppTransportSecurity</key>
+  <dict>
+    <key>NSAllowsLocalNetworking</key>
+    <true/>
+  </dict>
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>__NAME__ serves your contacts to your phone and laptop on this network.</string>
+  <key>NSBonjourServices</key>
+  <array>
+    <string>_http._tcp</string>
+  </array>
+  <key>NSAppleEventsUsageDescription</key>
+  <string>__NAME__ asks for your password once to make this Mac start again after a power cut.</string>
+</dict>
+</plist>

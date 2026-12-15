@@ -8,11 +8,12 @@ and works on its own or next to
 > "Personal CRM" is a working name. It lives in one place,
 > [`packages/brand/src/index.ts`](packages/brand/src/index.ts).
 
-**Status:** early. First-run setup, sign-in, safe upgrades, and the core
-model: people, companies, notes with @mentions, important dates, how you met,
-location, and a person page with a timeline. The Today screen, quick capture,
-a one-command Mac mini install with nightly backups, phone access, one-click
-updates and a status page. The Today screen, quick capture and import follow.
+**Status:** early. First-run setup, sign-in with passkeys, safe upgrades, and
+the core model: people, companies, notes with @mentions, important dates, how
+you met, location, and a person page with a timeline. The Today screen and
+weekly review, quick capture, import and duplicate cleanup, a ⌘K palette, and
+a Mac app (.dmg) for a Mac mini with nightly backups, phone access, one-click
+updates and a status page.
 
 ## Run it
 
@@ -38,15 +39,16 @@ pnpm start
 
 ### Mac mini (recommended)
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/byw1/personal-crm/main/scripts/mac/install.sh | bash
-```
+Download **Personal CRM for Mac** (`.dmg`) from the
+[latest release](https://github.com/byw1/personal-crm/releases/latest) and
+drag it to Applications. It has everything inside it. A short welcome sets up
+backups, start at login, keeping the Mac awake and your phone (with a QR
+code); then it lives in the menu bar, restarts the CRM if it stops, backs up
+every night and updates itself, putting the old version back if an update
+fails. Until it is signed, open it the first time with right-click → Open.
 
-One command: it downloads its own Node, builds the latest release, installs a
-service that starts the CRM when the Mac boots and restarts it if it stops,
-and opens it in your browser. It offers to turn on https through Tailscale and
-to keep the Mac awake. Then open **Settings** in the app for QR codes to your
-phone, backups and updates. See [docs/mac-mini.md](docs/mac-mini.md).
+Prefer a headless service that starts at boot? There is a one-command install
+too. See [docs/mac-mini.md](docs/mac-mini.md) for both.
 
 ## Your data
 

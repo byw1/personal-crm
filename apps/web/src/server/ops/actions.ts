@@ -118,7 +118,9 @@ export async function startUpdateAction(): Promise<ActionState> {
 
 export async function restartAction(): Promise<ActionState> {
   await requireUser();
-  if (runMode() !== 'mac') return { error: 'Restart works when installed with the Mac installer.' };
+  if (runMode() !== 'mac' && runMode() !== 'app') {
+    return { error: 'Restart works when the CRM runs as a Mac app or service.' };
+  }
   const file = runPaths().restart;
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, new Date().toISOString());

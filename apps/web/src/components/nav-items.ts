@@ -66,6 +66,13 @@ export const NAV_ITEMS: NavItem[] = [
     keywords: ['stats', 'trends', 'streak', 'recap', 'year', 'drifting', 'circle health'],
   },
   {
+    href: '/suggestions',
+    label: 'Suggestions',
+    shortcut: 'g i',
+    icon: '✦',
+    keywords: ['inbox', 'apple contacts', 'calendar', 'meetings', 'sync', 'review'],
+  },
+  {
     href: '/data',
     label: 'Import & export',
     header: true,

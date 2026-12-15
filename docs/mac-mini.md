@@ -44,6 +44,20 @@ Update button in the CRM's own Settings → Updates page does the same thing.
 `apps/mac/scripts/build.sh` on a Mac with Xcode, Node 22 and pnpm builds the
 app and the `.dmg`. See [apps/mac/README.md](../apps/mac/README.md).
 
+### Apple Contacts and your calendar
+
+In the app, open **Contacts & Calendar** and turn on either switch. macOS
+asks for permission once. The app then reads Contacts and the last 30 days of
+every calendar on the Mac (iCloud, Google, Exchange: whatever you added in
+Calendar's settings) whenever they change and every 15 minutes, and the CRM
+lists what it found on **Suggestions**: people to add, details to fill in, and
+meetings to log as "Met". Nothing changes until you accept, unless you turn
+on "Log meetings by myself" there. Nothing leaves the Mac.
+
+If you said no to the permission prompt, turn it on again in System Settings →
+Privacy & Security → Contacts (or Calendars). Unsigned builds may ask again
+after an update.
+
 ## Without the app: the command-line install
 
 For a Mac you only reach over SSH, or if you'd rather run the CRM as a

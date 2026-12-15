@@ -3,13 +3,14 @@ import SwiftUI
 
 /// The main window: a sidebar and one screen per job.
 enum Screen: String, CaseIterable, Identifiable {
-    case home, devices, backups, updates, status
+    case home, devices, backups, updates, status, sync
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .home: return "Home"
         case .devices: return "Phone & devices"
+        case .sync: return "Contacts & Calendar"
         case .backups: return "Backups"
         case .updates: return "Updates"
         case .status: return "Status"
@@ -20,6 +21,7 @@ enum Screen: String, CaseIterable, Identifiable {
         switch self {
         case .home: return "house"
         case .devices: return "iphone"
+        case .sync: return "person.2.circle"
         case .backups: return "externaldrive.badge.timemachine"
         case .updates: return "arrow.down.circle"
         case .status: return "waveform.path.ecg"
@@ -64,6 +66,7 @@ struct MainWindow: View {
                     switch screen ?? .home {
                     case .home: HomeScreen(go: { screen = $0 })
                     case .devices: DevicesScreen()
+                    case .sync: SyncScreen(sync: model.sync)
                     case .backups: BackupsScreen()
                     case .updates: UpdatesScreen()
                     case .status: StatusScreen()
@@ -121,6 +124,16 @@ struct HomeScreen: View {
                     Label("Add your phone", systemImage: "qrcode").frame(maxWidth: .infinity).padding(.vertical, 3)
                 }
                 .controlSize(.large)
+            }
+
+            if let pending = model.sync.status?.pending, pending.total > 0 {
+                Card(title: "From Contacts & Calendar", systemImage: "tray.full") {
+                    HStack {
+                        Text(SyncScreen.pendingText(pending))
+                        Spacer()
+                        Button("Review") { model.openCRM("suggestions") }
+                    }
+                }
             }
 
             if case .available(let r) = updater.state {

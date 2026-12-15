@@ -205,6 +205,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 notes.append("local api: \(ok)")
             }
             if ok {
+                // The sync routes answer (empty lists: this reads no real Contacts).
+                ok = await model.syncSelfTest()
+                notes.append("sync api: \(ok)")
+            }
+            if ok {
                 ok = await model.notificationsEndpointWorks()
                 notes.append("notifications api: \(ok)")
             }

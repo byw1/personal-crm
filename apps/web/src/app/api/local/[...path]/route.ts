@@ -14,6 +14,13 @@ import {
 import { accessUrls, enableTailscaleServe } from '@/server/ops/access';
 import { backupNow, exclusive } from '@/server/ops/backup-runner';
 import { systemStatus } from '@/server/ops/status';
+import {
+  syncAppleContacts,
+  syncCalendar,
+  syncStatus,
+  type AppleContact,
+  type CalendarEvent,
+} from '@/server/model/sync';
 import { ackMac, pendingForMac } from '@/server/notify/engine';
 
 export const runtime = 'nodejs';
@@ -32,6 +39,12 @@ export const dynamic = 'force-dynamic';
  *   PUT  backups           { dir, keep, hour, enabled }
  *   POST backups/run       back up now
  *   POST backups/restore   { name }
+ *   GET  sync              suggestion counts, last syncs, calendar settings
+ *   POST contacts/sync     { contacts: AppleContact[], complete } from Apple Contacts
+ *   POST calendar/sync     { events: CalendarEvent[], from, to } from the Mac's calendars
+ *
+ * The two sync routes only add suggestions to /suggestions (see
+ * server/model/sync.ts); nothing about a person changes until it's accepted.
  *   GET  notifications     notifications to show now (digest, reminders, birthdays)
  *   POST notifications/ack { ids } shown; don't send again
  */
@@ -73,6 +86,8 @@ export async function GET(req: Request, { params }: Ctx) {
     }
     case 'backups':
       return Response.json(backupsPayload());
+    case 'sync':
+      return Response.json(syncStatus(getDb()));
     case 'notifications':
       return Response.json({
         items: pendingForMac(getDb()).map((n) => ({
@@ -118,6 +133,30 @@ export async function POST(req: Request, { params }: Ctx) {
       } catch (err) {
         return fail((err as Error).message, 500);
       }
+    }
+    case 'contacts/sync': {
+      const body = (await req.json().catch(() => null)) as {
+        contacts?: AppleContact[];
+        complete?: boolean;
+      } | null;
+      if (!body || !Array.isArray(body.contacts)) return fail('Send { contacts: [...] }.');
+      const result = syncAppleContacts(getDb(), body.contacts, { complete: !!body.complete });
+      return Response.json(result);
+    }
+    case 'calendar/sync': {
+      const body = (await req.json().catch(() => null)) as {
+        events?: CalendarEvent[];
+        from?: string;
+        to?: string;
+      } | null;
+      if (!body || !Array.isArray(body.events)) return fail('Send { events: [...] }.');
+      const day = (v?: string) => {
+        const d = v ? new Date(v) : null;
+        return d && !Number.isNaN(d.getTime()) ? d : null;
+      };
+      return Response.json(
+        syncCalendar(getDb(), body.events, { from: day(body.from), to: day(body.to) }),
+      );
     }
     default:
       return notFound();

@@ -3,6 +3,7 @@ import { CompanyForm } from '@/components/person-forms';
 import { archiveCompany, trashCompany } from '@/server/actions';
 import { getCompany } from '@/server/companies';
 import { quietButtonClass } from '@/components/ui';
+import { UndoButton } from '@/components/shell/toast';
 
 export const metadata = { title: 'Edit company' };
 
@@ -19,9 +20,13 @@ export default async function EditCompanyPage({ params }: { params: Promise<{ id
         <form action={archiveCompany.bind(null, id, !c.archivedAt)}>
           <button className={quietButtonClass}>{c.archivedAt ? 'Unarchive' : 'Archive'}</button>
         </form>
-        <form action={trashCompany.bind(null, id)}>
-          <button className={`${quietButtonClass} text-red-600`}>Move to trash</button>
-        </form>
+        <UndoButton
+          action={trashCompany.bind(null, id)}
+          then="/companies"
+          className={`${quietButtonClass} text-red-600`}
+        >
+          Move to trash
+        </UndoButton>
       </div>
     </div>
   );

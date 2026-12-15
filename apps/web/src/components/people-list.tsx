@@ -208,7 +208,7 @@ export function PeopleList({
         </form>
       ) : null}
 
-      <ul className="divide-y divide-neutral-200 overflow-hidden rounded-xl border border-neutral-200 bg-white dark:divide-neutral-800 dark:border-neutral-800 dark:bg-neutral-900">
+      <ul className="-mx-4 divide-y divide-neutral-200 overflow-hidden border-y border-neutral-200 bg-white sm:mx-0 sm:rounded-xl sm:border dark:divide-neutral-800 dark:border-neutral-800 dark:bg-neutral-900">
         {people.map((p) => (
           <li
             key={p.id}
@@ -224,7 +224,8 @@ export function PeopleList({
             </label>
             <Link
               href={`/people/${p.id}`}
-              className="flex min-w-0 flex-1 items-center gap-3 px-3 py-3 hover:bg-neutral-50 dark:hover:bg-neutral-800/50"
+              data-nav-item
+              className="flex min-w-0 flex-1 items-center gap-3 px-3 py-3 hover:bg-neutral-50 focus:bg-neutral-50 dark:hover:bg-neutral-800/50 dark:focus:bg-neutral-800/50"
             >
               <Avatar initials={initials(p)} />
               <div className="min-w-0 flex-1">

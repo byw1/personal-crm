@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { NAV_ITEMS } from './nav-items';
 import { OpenPaletteButton } from './commands/provider';
+import { NavIcon } from './brand/icons';
 
 const isActive = (path: string, href: string) =>
   href === '/'
@@ -52,13 +53,11 @@ export function TabBar() {
         key={l.href}
         href={l.href}
         aria-current={active ? 'page' : undefined}
-        className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] ${
+        className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] transition-colors ${
           active ? 'font-semibold text-accent-600 dark:text-accent-400' : 'text-neutral-500'
         }`}
       >
-        <span aria-hidden className="text-lg leading-none">
-          {l.icon}
-        </span>
+        <NavIcon href={l.href} fallback={l.icon} />
         {l.tabLabel ?? l.label}
       </Link>
     );
@@ -82,9 +81,7 @@ export function TabBar() {
         </Link>
         {tabs.slice(half).map(tab)}
         <OpenPaletteButton className="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] text-neutral-500">
-          <span aria-hidden className="text-lg leading-none">
-            ⌕
-          </span>
+          <NavIcon href="search" />
           Search
         </OpenPaletteButton>
       </div>

@@ -26,7 +26,7 @@ export default async function DataPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div>
-        <h1 className="text-xl font-semibold">Import and export</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Import and export</h1>
         <p className="mt-1 text-sm text-neutral-500">
           Bring people in, keep the list clean, take everything out whenever you like.
         </p>

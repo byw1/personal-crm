@@ -44,7 +44,7 @@ export default function ListsPage() {
         }))}
       />
       <div>
-        <h1 className="text-xl font-semibold">Smart lists</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Smart lists</h1>
         <p className="mt-1 text-sm text-neutral-500">
           Saved filters for People. Filter the People list any way you like, then press “Save as a
           smart list”.

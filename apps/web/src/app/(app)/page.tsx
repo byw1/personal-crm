@@ -11,7 +11,14 @@ import {
 } from '@/server/model/today';
 import { AddReminderForm, DueList, ReminderList } from '@/components/check-in';
 import { QuickCapture } from '@/components/quick-capture';
-import { Empty, Section, buttonClass } from '@/components/ui';
+import {
+  Empty,
+  EmptyState,
+  Section,
+  accentButtonClass,
+  buttonClass,
+  quietButtonClass,
+} from '@/components/ui';
 
 export const metadata = { title: 'Today' };
 
@@ -97,15 +104,22 @@ export default async function TodayPage({
       <QuickCapture autoFocus={false} />
 
       {total === 0 ? (
-        <Section title="Get started">
-          <p className="mb-3 text-sm">
-            Add the people you want to keep up with. Put them in a circle and this page tells you
-            who’s due for a check-in.
-          </p>
-          <Link href="/people/new" className={buttonClass}>
-            Add your first person
-          </Link>
-        </Section>
+        <EmptyState
+          title="Start with the people who matter"
+          action={
+            <div className="flex flex-wrap justify-center gap-2">
+              <Link href="/import" className={accentButtonClass}>
+                Import your contacts
+              </Link>
+              <Link href="/people/new" className={quietButtonClass}>
+                Add your first person
+              </Link>
+            </div>
+          }
+        >
+          Add the people you want to keep up with. Put them in a circle and this page tells you
+          who’s due for a check-in.
+        </EmptyState>
       ) : null}
 
       <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">

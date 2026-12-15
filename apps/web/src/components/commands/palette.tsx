@@ -206,7 +206,7 @@ export function Palette() {
   let lastGroup = '';
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/30 p-0 backdrop-blur-sm sm:p-4 sm:pt-[12vh]"
+      className="fixed inset-0 z-50 flex animate-fade-in items-start justify-center bg-neutral-950/30 p-0 backdrop-blur-sm sm:p-4 sm:pt-[12vh]"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) ctx.closePalette();
       }}
@@ -215,7 +215,7 @@ export function Palette() {
         role="dialog"
         aria-modal="true"
         aria-label="Search and commands"
-        className="flex max-h-[100dvh] w-full flex-col overflow-hidden bg-white shadow-2xl sm:max-h-[70vh] sm:max-w-xl sm:rounded-xl dark:bg-neutral-900"
+        className="flex max-h-[100dvh] w-full animate-pop-in flex-col overflow-hidden bg-white shadow-pop ring-1 ring-neutral-200/80 sm:max-h-[70vh] sm:max-w-xl sm:rounded-2xl dark:bg-neutral-900 dark:ring-neutral-800"
         style={{ paddingTop: 'env(safe-area-inset-top)' }}
       >
         <div className="flex items-center gap-2 border-b border-neutral-200 px-4 dark:border-neutral-800">
@@ -274,7 +274,9 @@ export function Palette() {
                     onMouseMove={() => setActive(i)}
                     onClick={() => perform(row)}
                     className={`mx-2 flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-sm ${
-                      i === active ? 'bg-neutral-100 dark:bg-neutral-800' : ''
+                      i === active
+                        ? 'bg-accent-50 text-accent-900 dark:bg-accent-950/60 dark:text-accent-100'
+                        : ''
                     }`}
                   >
                     <div className="min-w-0 flex-1">

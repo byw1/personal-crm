@@ -14,7 +14,7 @@ export default async function EditCompanyPage({ params }: { params: Promise<{ id
   const c = data.company;
   return (
     <div className="mx-auto max-w-2xl">
-      <h1 className="mb-6 text-xl font-semibold">Edit {c.name}</h1>
+      <h1 className="mb-6 text-2xl font-semibold tracking-tight">Edit {c.name}</h1>
       <CompanyForm company={c} />
       <div className="mt-12 flex gap-3 border-t border-neutral-200 pt-6 dark:border-neutral-800">
         <form action={archiveCompany.bind(null, id, !c.archivedAt)}>

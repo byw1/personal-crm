@@ -25,7 +25,7 @@ export default async function CapturePage({ searchParams }: { searchParams: Sear
   if (existing) {
     return (
       <div className="mx-auto max-w-lg">
-        <h1 className="text-xl font-semibold">You already have {existing.name}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">You already have {existing.name}</h1>
         <p className="mt-1 text-sm text-neutral-500">This profile is on their page.</p>
         <Link href={`/people/${existing.id}`} className={`${buttonClass} mt-4`}>
           Open {existing.name}
@@ -51,7 +51,7 @@ export default async function CapturePage({ searchParams }: { searchParams: Sear
 
   return (
     <div className="mx-auto max-w-2xl">
-      <h1 className="mb-1 text-xl font-semibold">Add to CRM</h1>
+      <h1 className="mb-1 text-2xl font-semibold tracking-tight">Add to CRM</h1>
       <p className="mb-6 text-sm text-neutral-500">
         {got.firstName
           ? 'Filled in from the page. Check it, then save.'

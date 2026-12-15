@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { NAV_ITEMS } from './nav-items';
 import { OpenPaletteButton } from './commands/provider';
+import { NavIcon } from './brand/icons';
 
 const isActive = (path: string, href: string) =>
   href === '/'
@@ -22,10 +23,10 @@ export function NavLinks() {
             key={l.href}
             href={l.href}
             aria-current={active ? 'page' : undefined}
-            className={`rounded-md px-2.5 py-1 ${
+            className={`rounded-md px-2.5 py-1 transition-colors ${
               active
-                ? 'bg-neutral-200 font-medium dark:bg-neutral-800'
-                : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-900'
+                ? 'bg-white font-medium text-neutral-900 shadow-card ring-1 ring-neutral-200 dark:bg-neutral-800 dark:text-white dark:ring-neutral-700'
+                : 'text-neutral-600 hover:bg-neutral-200/60 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-900 dark:hover:text-neutral-100'
             }`}
           >
             {l.label}
@@ -52,13 +53,11 @@ export function TabBar() {
         key={l.href}
         href={l.href}
         aria-current={active ? 'page' : undefined}
-        className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] ${
-          active ? 'font-semibold text-neutral-900 dark:text-white' : 'text-neutral-500'
+        className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] transition-colors ${
+          active ? 'font-semibold text-accent-700 dark:text-accent-400' : 'text-neutral-500'
         }`}
       >
-        <span aria-hidden className="text-lg leading-none">
-          {l.icon}
-        </span>
+        <NavIcon href={l.href} fallback={l.icon} />
         {l.tabLabel ?? l.label}
       </Link>
     );
@@ -66,7 +65,7 @@ export function TabBar() {
   return (
     <nav
       aria-label="Sections"
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-neutral-200 bg-neutral-50/95 backdrop-blur md:hidden dark:border-neutral-800 dark:bg-neutral-950/95"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-neutral-200/80 bg-neutral-50/85 backdrop-blur-xl backdrop-saturate-150 md:hidden dark:border-neutral-800/80 dark:bg-neutral-950/85"
       style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
     >
       <div className="flex h-16 items-stretch">
@@ -76,15 +75,13 @@ export function TabBar() {
           aria-label="New person"
           className="flex flex-1 items-center justify-center"
         >
-          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-neutral-900 text-2xl text-white shadow dark:bg-white dark:text-neutral-900">
+          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-b from-[#ff7a59] to-accent-600 text-2xl text-white shadow-lift transition-transform active:scale-95">
             +
           </span>
         </Link>
         {tabs.slice(half).map(tab)}
         <OpenPaletteButton className="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] text-neutral-500">
-          <span aria-hidden className="text-lg leading-none">
-            ⌕
-          </span>
+          <NavIcon href="search" />
           Search
         </OpenPaletteButton>
       </div>

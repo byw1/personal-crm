@@ -3,7 +3,14 @@ import { allCircles, allTags, cityCounts, pagePeople } from '@/server/people';
 import { db } from '@/server/db';
 import { allSmartLists } from '@/server/model/smart-lists';
 import { cleanPeopleQuery, isFiltered, peopleHref, type PeopleQuery } from '@/lib/people-query';
-import { Empty, buttonClass, inputClass, quietButtonClass } from '@/components/ui';
+import {
+  Empty,
+  EmptyState,
+  accentButtonClass,
+  buttonClass,
+  inputClass,
+  quietButtonClass,
+} from '@/components/ui';
 import { PeopleList } from '@/components/people-list';
 import { duplicateCount } from '@/server/model/duplicates';
 import { SaveSmartList } from '@/components/smart-list-forms';
@@ -288,20 +295,21 @@ export default async function PeoplePage({ searchParams }: { searchParams: Searc
               </Link>
             </Empty>
           ) : (
-            <div className="rounded-xl border border-dashed border-neutral-300 p-10 text-center dark:border-neutral-700">
-              <p className="font-medium">No one here yet</p>
-              <p className="mt-1 text-sm text-neutral-500">
-                Add the people you want to keep up with.
-              </p>
-              <div className="mt-4 flex flex-wrap justify-center gap-2">
-                <Link href="/import" className={buttonClass}>
-                  Import from Apple, Google or LinkedIn
-                </Link>
-                <Link href="/people/new" className={quietButtonClass}>
-                  Add someone by hand
-                </Link>
-              </div>
-            </div>
+            <EmptyState
+              title="No one here yet"
+              action={
+                <div className="flex flex-wrap justify-center gap-2">
+                  <Link href="/import" className={accentButtonClass}>
+                    Import from Apple, Google or LinkedIn
+                  </Link>
+                  <Link href="/people/new" className={quietButtonClass}>
+                    Add someone by hand
+                  </Link>
+                </div>
+              }
+            >
+              Add the people you want to keep up with. Your contacts stay on your own Mac.
+            </EmptyState>
           )
         ) : (
           <PeopleList

@@ -240,13 +240,13 @@ export function QuickCapture({
             </span>
           ) : null}
           {preview.source === 'ai' ? (
-            <span className="text-neutral-400" title="Read by Claude">
+            <span className="text-neutral-500 dark:text-neutral-400" title="Read by Claude">
               ✨ Claude
             </span>
           ) : reading ? (
-            <span className="text-neutral-400">Claude is reading…</span>
+            <span className="text-neutral-500 dark:text-neutral-400">Claude is reading…</span>
           ) : preview.note ? (
-            <span className="text-neutral-400" title={preview.note}>
+            <span className="text-neutral-500 dark:text-neutral-400" title={preview.note}>
               Read by the built-in rules
             </span>
           ) : null}

@@ -120,7 +120,7 @@ function ToastView({
       role="status"
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
-      className="pointer-events-auto flex w-full max-w-sm items-center gap-3 rounded-lg bg-neutral-900 px-4 py-3 text-sm text-white shadow-lg dark:bg-neutral-100 dark:text-neutral-900"
+      className="pointer-events-auto flex w-full max-w-sm animate-rise-in items-center gap-3 rounded-xl bg-neutral-900 px-4 py-3 text-sm text-white shadow-pop dark:bg-neutral-100 dark:text-neutral-900"
     >
       <span className="flex-1">{toast.message}</span>
       {toast.undo ? (
@@ -128,7 +128,7 @@ function ToastView({
           type="button"
           disabled={pending}
           onClick={() => start(() => onUndo(toast.undo!, toast.id))}
-          className="font-semibold text-amber-300 hover:underline disabled:opacity-60 dark:text-amber-700"
+          className="font-semibold text-accent-300 hover:underline disabled:opacity-60 dark:text-accent-700"
         >
           Undo
         </button>

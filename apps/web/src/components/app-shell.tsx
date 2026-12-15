@@ -57,12 +57,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             >
               <NavIcon href="/settings" className="h-[18px] w-[18px]" />
             </Link>
-            <Link
-              href="/help"
-              className="hidden whitespace-nowrap text-sm text-neutral-500 transition-colors hover:text-neutral-900 md:block dark:hover:text-neutral-100"
-            >
-              Help
-            </Link>
             <form action={logout} className="hidden md:block">
               <button className="whitespace-nowrap text-sm text-neutral-500 transition-colors hover:text-neutral-900 dark:hover:text-neutral-100">
                 Sign out

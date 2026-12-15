@@ -15,7 +15,7 @@ Developer notes live one folder up, in [docs/](../).
 5. [Troubleshooting](troubleshooting.md): when something doesn't open, sync
    or back up.
 
-Inside the app, **Help** (top right, or `g` then `h`) has the keyboard
+Inside the app, **Help** (in ⌘K, or `g` then `h`) has the keyboard
 shortcuts and a short version of this guide, and **⌘K** finds anything.
 
 > The app's name lives in one place, `packages/brand/src/index.ts`. This

@@ -1,7 +1,9 @@
 import Link from 'next/link';
-import { initials, timeAgo } from '@crm/core';
 import { allCircles, allTags, cityCounts, listPeople } from '@/server/people';
-import { Avatar, CircleBadge, Empty, HealthDot, buttonClass, inputClass } from '@/components/ui';
+import { duplicateCount } from '@/server/model/duplicates';
+import { db } from '@/server/db';
+import { PeopleList } from '@/components/people-list';
+import { Empty, buttonClass, inputClass, quietButtonClass } from '@/components/ui';
 
 export const metadata = { title: 'People' };
 
@@ -21,6 +23,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Searc
   const circles = allCircles();
   const tags = allTags();
   const cities = cityCounts(12);
+  const dupes = duplicateCount(db());
   const filtered = !!(sp.q || sp.circle || sp.tag || sp.city || sp.archived);
 
   const href = (patch: Record<string, string | undefined>) => {
@@ -75,6 +78,17 @@ export default async function PeoplePage({ searchParams }: { searchParams: Searc
             ))}
           </FilterGroup>
         ) : null}
+        <FilterGroup title="Tidy up">
+          <FilterLink href="/import" active={false}>
+            Import contacts
+          </FilterLink>
+          <FilterLink href="/people/duplicates" active={false}>
+            Duplicates{dupes ? <span className="text-neutral-400"> {dupes}</span> : null}
+          </FilterLink>
+          <FilterLink href="/data" active={false}>
+            Export and capture
+          </FilterLink>
+        </FilterGroup>
         <FilterGroup title="Show">
           <FilterLink
             href={href({ archived: sp.archived ? undefined : '1' })}
@@ -137,49 +151,23 @@ export default async function PeoplePage({ searchParams }: { searchParams: Searc
               <p className="mt-1 text-sm text-neutral-500">
                 Add the people you want to keep up with.
               </p>
-              <Link href="/people/new" className={`${buttonClass} mt-4`}>
-                Add your first person
-              </Link>
+              <div className="mt-4 flex flex-wrap justify-center gap-2">
+                <Link href="/import" className={buttonClass}>
+                  Import from Apple, Google or LinkedIn
+                </Link>
+                <Link href="/people/new" className={quietButtonClass}>
+                  Add someone by hand
+                </Link>
+              </div>
             </div>
           )
         ) : (
-          <ul className="divide-y divide-neutral-200 overflow-hidden rounded-xl border border-neutral-200 bg-white dark:divide-neutral-800 dark:border-neutral-800 dark:bg-neutral-900">
-            {people.map((p) => (
-              <li key={p.id}>
-                <Link
-                  href={`/people/${p.id}`}
-                  className="flex items-center gap-3 px-4 py-3 hover:bg-neutral-50 dark:hover:bg-neutral-800/50"
-                >
-                  <Avatar initials={initials(p)} />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="truncate font-medium">{p.name}</span>
-                      {p.starred ? <span aria-label="Starred">★</span> : null}
-                      <HealthDot health={p.health} />
-                    </div>
-                    <p className="truncate text-sm text-neutral-500">
-                      {[
-                        p.title && p.company
-                          ? `${p.title} at ${p.company.name}`
-                          : (p.company?.name ?? p.title),
-                        p.city,
-                      ]
-                        .filter(Boolean)
-                        .join(' · ') ||
-                        p.summary ||
-                        ' '}
-                    </p>
-                  </div>
-                  <div className="hidden shrink-0 flex-col items-end gap-1 sm:flex">
-                    <CircleBadge circle={p.circle} />
-                    <span className="text-xs text-neutral-400">
-                      {p.lastTouchAt ? timeAgo(p.lastTouchAt) : 'No touches yet'}
-                    </span>
-                  </div>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <PeopleList
+            people={people}
+            circles={circles.map((c) => ({ id: c.id, name: c.name }))}
+            tags={tags.map((t) => ({ id: t.id, name: t.name }))}
+            archived={sp.archived === '1'}
+          />
         )}
         <p className="mt-3 text-xs text-neutral-400">
           {people.length} {people.length === 1 ? 'person' : 'people'}

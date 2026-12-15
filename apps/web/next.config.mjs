@@ -14,6 +14,11 @@ const nextConfig = {
   // at runtime instead of being bundled (bundling breaks the native binding).
   serverExternalPackages: ['better-sqlite3', '@crm/db'],
   poweredByHeader: false,
+  experimental: {
+    // Contact imports post a whole address book (parsed in the browser, so
+    // photos are already dropped) in one server action.
+    serverActions: { bodySizeLimit: '25mb' },
+  },
 };
 
 export default nextConfig;

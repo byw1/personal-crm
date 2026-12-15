@@ -48,6 +48,21 @@ rather than writing the tables directly, so derived data stays right:
 - **Mentions.** `createNote` and `updateNote` rewrite `note_mentions` from the
   body. A note shows on its subject's timeline and on the timeline of
   everyone it mentions.
+- **Import.** `importContacts` creates people or fills in ones you have
+  (only details they lack; a repeat import adds nothing). The preview that
+  decides which is `planImportContacts` in `model/imports.ts`; files are
+  parsed by `parseContactsFile` in `@crm/core` (vCard, Google, LinkedIn,
+  any CSV). Matching uses `contactKeys`: lowercase email, last 10 phone
+  digits, bare profile URL.
+- **Merge.** `mergePeople` moves everything from one person to another
+  (details, jobs, dates, notes, touches, talking points, reminders, tags,
+  relationships, introductions), rewrites `@mentions` of the dropped
+  person, recomputes last touch, then hard-deletes the dropped row. "Not a
+  duplicate" pairs live in `app_settings` (`duplicates.dismissed`).
+- **Bulk edit.** `bulkEditPeople` applies one change to many people in one
+  transaction.
+- **Capture key.** The iOS Shortcut's key is stored hashed in
+  `app_settings` (`capture.keyHash`); see `server/capture.ts`.
 - **Search.** Needs nothing: triggers update `search_index` on every write,
   including a person's emails, phones, city and employer. Query it with
   `searchIndex()` from `@crm/db`.

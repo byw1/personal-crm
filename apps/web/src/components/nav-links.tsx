@@ -7,6 +7,7 @@ const LINKS = [
   { href: '/', label: 'Today' },
   { href: '/people', label: 'People' },
   { href: '/companies', label: 'Companies' },
+  { href: '/data', label: 'Import & export' },
 ];
 
 export function NavLinks() {

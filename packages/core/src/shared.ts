@@ -9,3 +9,8 @@ export * from './mentions.js';
 export * from './webauthn.js';
 export * from './checkin.js';
 export * from './capture.js';
+export * from './csv.js';
+export * from './contacts.js';
+export * from './vcard.js';
+export * from './paste.js';
+export * from './duplicates.js';

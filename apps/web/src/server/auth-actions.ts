@@ -58,7 +58,13 @@ export async function setupOwner(_prev: FormState, form: FormData): Promise<Form
   if (!userId) redirect('/login');
 
   await createSession(userId);
-  redirect((await shouldOfferPasskey(userId)) ? '/passkey-setup' : '/');
+  // First run: offer a passkey where it works, then offer to bring in contacts.
+  const welcome = '/import?welcome=1';
+  redirect(
+    (await shouldOfferPasskey(userId))
+      ? `/passkey-setup?next=${encodeURIComponent(welcome)}`
+      : welcome,
+  );
 }
 
 const loginSchema = z.object({

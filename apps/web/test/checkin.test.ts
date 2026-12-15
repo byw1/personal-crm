@@ -144,7 +144,8 @@ describe('Today extras', () => {
     const a = add('Ana', { circleId: 'cir_inner' });
     m.addContact(db, a, { kind: 'phone', value: '512 555 0100' });
     m.addTalkingPoint(db, a, 'Ask about Lisbon');
-    const q = reviewQueue(db, NOW);
+    const { queue: q, more } = reviewQueue(db, NOW);
+    expect(more).toBe(0);
     expect(q[0]?.points.map((p) => p.body)).toEqual(['Ask about Lisbon']);
     expect(q[0]?.phone).toBe('512 555 0100');
     expect(reviewStatus(db, NOW).due).toBe(true);

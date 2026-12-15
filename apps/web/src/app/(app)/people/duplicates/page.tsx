@@ -6,8 +6,12 @@ import { Empty, buttonClass, linkButtonClass } from '@/components/ui';
 
 export const metadata = { title: 'Duplicates' };
 
+/** Pairs shown at once; merging or dismissing brings up the next ones. */
+const SHOW = 50;
+
 export default function DuplicatesPage() {
-  const pairs = duplicateCandidates(db());
+  const all = duplicateCandidates(db());
+  const pairs = all.slice(0, SHOW);
   return (
     <div className="mx-auto max-w-3xl">
       <Link href="/people" className={linkButtonClass}>
@@ -17,6 +21,7 @@ export default function DuplicatesPage() {
       <p className="mb-6 mt-1 text-sm text-neutral-500">
         People who share an email, phone or profile, or have the same full name. Merging keeps
         everything from both: details, notes, touches, dates and tags.
+        {all.length > SHOW ? ` Showing ${SHOW} of ${all.length.toLocaleString('en-US')}.` : ''}
       </p>
       {pairs.length === 0 ? (
         <Empty>No duplicates. Everyone is in here once.</Empty>

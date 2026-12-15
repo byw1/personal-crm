@@ -8,7 +8,7 @@ export const metadata = { title: 'Weekly review' };
 /** Step through everyone due or nearly due: done, snooze or skip on each. */
 export default function ReviewPage() {
   const now = new Date();
-  const queue = reviewQueue(db(), now);
+  const { queue, more } = reviewQueue(db(), now);
   const status = reviewStatus(db(), now);
   return (
     <div className="space-y-6">
@@ -21,6 +21,9 @@ export default function ReviewPage() {
               : status.daysSince === 0
                 ? 'Last finished today.'
                 : `Last finished ${status.daysSince} day${status.daysSince === 1 ? '' : 's'} ago.`}
+            {more > 0
+              ? ` The ${queue.length} most overdue now; ${more.toLocaleString('en-US')} more next time.`
+              : ''}
           </p>
         </div>
         <Link href="/" className="text-sm text-neutral-500 hover:underline">

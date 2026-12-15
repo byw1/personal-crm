@@ -8,6 +8,7 @@ import {
   asc,
   circles,
   contactMethods,
+  count,
   desc,
   eq,
   gte,
@@ -75,22 +76,17 @@ export function duePeople(db: Database, now: Date, opts: { soon?: boolean } = {}
     }
   }
   if (out.length) {
-    const counts = new Map<string, number>();
-    for (const r of db
-      .select({ personId: talkingPoints.personId })
-      .from(talkingPoints)
-      .where(
-        and(
-          isNull(talkingPoints.doneAt),
-          inArray(
-            talkingPoints.personId,
-            out.map((p) => p.id),
-          ),
-        ),
-      )
-      .all()) {
-      counts.set(r.personId, (counts.get(r.personId) ?? 0) + 1);
-    }
+    // Grouped over all open points rather than `in (…every due id…)`, which
+    // grows past SQLite's variable limit with a big address book.
+    const counts = new Map(
+      db
+        .select({ personId: talkingPoints.personId, n: count() })
+        .from(talkingPoints)
+        .where(isNull(talkingPoints.doneAt))
+        .groupBy(talkingPoints.personId)
+        .all()
+        .map((r) => [r.personId, r.n] as const),
+    );
     for (const p of out) p.openPoints = counts.get(p.id) ?? 0;
   }
   // Overdue first, then by how overdue relative to the cadence, stars breaking ties.
@@ -270,9 +266,18 @@ export interface ReviewCard extends DuePerson {
 }
 
 /** The weekly review queue: everyone due or nearly due, with what you need to reach out. */
-export function reviewQueue(db: Database, now: Date): ReviewCard[] {
-  const due = duePeople(db, now, { soon: true });
-  return due.map((p): ReviewCard => {
+/** How many people one weekly review walks through, most overdue first. */
+export const REVIEW_BATCH = 50;
+
+/**
+ * The people for this week's review: the most overdue `REVIEW_BATCH`, and
+ * how many more are waiting. A long backlog (say, right after importing a
+ * whole address book into circles) is worked down a batch at a time.
+ */
+export function reviewQueue(db: Database, now: Date): { queue: ReviewCard[]; more: number } {
+  const all = duePeople(db, now, { soon: true });
+  const due = all.slice(0, REVIEW_BATCH);
+  const queue = due.map((p): ReviewCard => {
     const points = db
       .select({ id: talkingPoints.id, body: talkingPoints.body })
       .from(talkingPoints)
@@ -309,6 +314,7 @@ export function reviewQueue(db: Database, now: Date): ReviewCard[] {
       email: contacts.find((c) => c.kind === 'email')?.value ?? null,
     };
   });
+  return { queue, more: all.length - due.length };
 }
 
 /** Is a weekly review due? (Never done, or the last one finished 7+ days ago.) */

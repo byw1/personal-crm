@@ -640,6 +640,8 @@ export function markReviewFinished(db: Database, at = new Date()): void {
 export function lastReviewFinished(db: Database): Date | null {
   const row = db.select().from(appSettings).where(eq(appSettings.key, REVIEW_SETTING)).get();
   return typeof row?.value === 'number' ? new Date(row.value) : null;
+}
+
 // ─── Import ───────────────────────────────────────────────────────────────────
 
 /** What to do with one imported contact: make someone new, or fill in someone you have. */

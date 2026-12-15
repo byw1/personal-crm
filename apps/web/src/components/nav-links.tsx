@@ -6,7 +6,9 @@ import { NAV_ITEMS } from './nav-items';
 import { OpenPaletteButton } from './commands/provider';
 
 const isActive = (path: string, href: string) =>
-  href === '/' ? path === '/' || path.startsWith('/review') : path === href || path.startsWith(`${href}/`);
+  href === '/'
+    ? path === '/' || path.startsWith('/review')
+    : path === href || path.startsWith(`${href}/`);
 
 /** Sections in the desktop header. */
 export function NavLinks() {

@@ -39,7 +39,7 @@ export function searchIndex(
   const rows = db.$client
     .prepare(
       `select s.kind, s.ref_id as id, s.title, s.parent_id as parentId,
-              snippet(search_index, 3, '[', ']', '…', 12) as snippet
+              snippet(search_index, -1, '[', ']', '…', 12) as snippet
          from search_index s
         where search_index match ?
           and s.kind in (${kinds.map(() => '?').join(',')})

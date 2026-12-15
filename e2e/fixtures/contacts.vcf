@@ -1,0 +1,22 @@
+BEGIN:VCARD
+VERSION:3.0
+FN:Ada Lovelace
+N:Lovelace;Ada;;;
+EMAIL:ada@example.com
+TEL:+1 555 0100
+ORG:Analytical Engines
+BDAY:1815-12-10
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:Grace Hopper
+N:Hopper;Grace;;;
+EMAIL:grace@example.com
+ORG:Navy
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:Alan Turing
+N:Turing;Alan;;;
+EMAIL:alan@example.com
+END:VCARD

@@ -33,7 +33,7 @@ import { CircleBadge, Empty, HealthDot, buttonClass, inputClass } from './ui';
  */
 
 const chip =
-  'inline-flex items-center gap-1 rounded-full border border-neutral-300 px-2.5 py-1 text-xs font-medium hover:bg-neutral-100 disabled:opacity-50 dark:border-neutral-700 dark:hover:bg-neutral-800';
+  'inline-flex items-center gap-1 rounded-full border border-neutral-300 bg-white px-2.5 py-1 text-xs font-medium transition-[background-color,border-color,color,transform] hover:border-accent-300 hover:bg-accent-50 hover:text-accent-800 active:scale-[0.97] disabled:opacity-50 dark:border-neutral-700 dark:bg-neutral-900 dark:hover:border-accent-800 dark:hover:bg-accent-950/50 dark:hover:text-accent-200';
 
 /** Shows a message with an Undo button for a few seconds. */
 function useUndo(ms = 8000) {
@@ -429,7 +429,7 @@ export function AddReminderForm({
             key={q.label}
             type="button"
             onClick={() => setDay(q.day)}
-            className={`${chip} ${day === q.day ? 'border-neutral-900 bg-neutral-900 text-white dark:border-neutral-100 dark:bg-neutral-100 dark:text-neutral-900' : ''}`}
+            className={`${chip} ${day === q.day ? '!border-accent-700 !bg-accent-700 !text-white' : ''}`}
           >
             {q.label}
           </button>

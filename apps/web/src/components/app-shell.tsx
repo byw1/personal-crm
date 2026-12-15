@@ -27,7 +27,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           className="sticky top-0 z-30 border-b border-neutral-200/80 bg-neutral-50/80 backdrop-blur-xl backdrop-saturate-150 dark:border-neutral-800/80 dark:bg-neutral-950/80"
           style={{ paddingTop: 'env(safe-area-inset-top)' }}
         >
-          <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-2.5">
+          <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-2.5 lg:gap-4">
             <Link href="/" className="shrink-0 rounded-md transition-opacity hover:opacity-80">
               <Logo />
             </Link>
@@ -36,9 +36,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
             <OpenPaletteButton
               label="Search or jump to… ⌘K"
-              className="ml-auto hidden w-64 items-center justify-between rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-sm text-neutral-500 shadow-card transition-colors hover:border-neutral-300 hover:text-neutral-600 md:flex dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-400 dark:hover:border-neutral-700"
+              className="ml-auto hidden shrink-0 items-center justify-between gap-3 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-sm text-neutral-500 shadow-card transition-colors hover:border-neutral-300 hover:text-neutral-600 md:flex xl:w-64 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-400 dark:hover:border-neutral-700"
             >
-              <span>Search or jump to…</span>
+              <NavIcon href="search" className="h-4 w-4 xl:hidden" />
+              <span className="hidden xl:inline">Search or jump to…</span>
               <kbd
                 aria-hidden="true"
                 className="rounded border border-neutral-200 bg-neutral-50 px-1.5 py-0.5 font-sans text-[11px] text-neutral-500 dark:border-neutral-700 dark:bg-neutral-800"
@@ -56,7 +57,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <NavIcon href="/settings" className="h-[18px] w-[18px]" />
             </Link>
             <form action={logout} className="hidden md:block">
-              <button className="text-sm text-neutral-500 transition-colors hover:text-neutral-900 dark:hover:text-neutral-100">
+              <button className="whitespace-nowrap text-sm text-neutral-500 transition-colors hover:text-neutral-900 dark:hover:text-neutral-100">
                 Sign out
               </button>
             </form>

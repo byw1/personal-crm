@@ -15,7 +15,7 @@ const isActive = (path: string, href: string) =>
 export function NavLinks() {
   const path = usePathname();
   return (
-    <nav aria-label="Main" className="flex gap-1 text-sm">
+    <nav aria-label="Main" className="flex gap-0.5 whitespace-nowrap text-sm lg:gap-1">
       {NAV_ITEMS.filter((l) => l.header).map((l) => {
         const active = isActive(path, l.href);
         return (
@@ -23,7 +23,7 @@ export function NavLinks() {
             key={l.href}
             href={l.href}
             aria-current={active ? 'page' : undefined}
-            className={`rounded-md px-2.5 py-1 transition-colors ${
+            className={`rounded-md px-2 py-1 transition-colors lg:px-2.5 ${
               active
                 ? 'bg-white font-medium text-neutral-900 shadow-card ring-1 ring-neutral-200 dark:bg-neutral-800 dark:text-white dark:ring-neutral-700'
                 : 'text-neutral-600 hover:bg-neutral-200/60 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-900 dark:hover:text-neutral-100'

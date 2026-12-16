@@ -4,3 +4,4 @@ apps/web/next-env.d.ts
 apps/ios/**/.build
 apps/ios/build
 apps/ios/*.xcodeproj
+apps/web/src/server/platform/extension-files.ts

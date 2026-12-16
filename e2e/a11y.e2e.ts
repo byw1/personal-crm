@@ -29,6 +29,8 @@ const PAGES = [
   '/settings/texts',
   '/settings/backups',
   '/settings/iphone',
+  '/settings/integrations',
+  '/rules',
   '/scan',
   '/events',
   '/follow-ups',

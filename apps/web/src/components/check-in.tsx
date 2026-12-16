@@ -12,17 +12,13 @@ import {
   type SnoozeKey,
 } from '@crm/core/shared';
 import {
-  addReminderAction,
-  completeReminderAction,
-  deleteReminderAction,
-  quickLogTouch,
   reopenReminderAction,
   setCircle,
-  snoozePersonPreset,
-  snoozeReminderPreset,
   undoTouch,
   unsnoozePerson,
 } from '@/server/checkin-actions';
+import type { SubmitResult } from '@/lib/outbox';
+import { outbox } from './shell/outbox';
 import type { DuePerson } from '@/server/model/today';
 import { CircleBadge, Empty, HealthDot, buttonClass, inputClass } from './ui';
 
@@ -30,7 +26,35 @@ import { CircleBadge, Empty, HealthDot, buttonClass, inputClass } from './ui';
  * The building blocks of the daily loop. Each is self-contained (calls its
  * own server action, shows its own Undo) so the Today screen, the person
  * page, the weekly review and any future palette or shortcut can reuse them.
+ *
+ * Taps are optimistic: the screen shows the result at once and the save
+ * follows. Without a connection the tap waits in the outbox
+ * (`shell/outbox.ts`) and syncs later; Undo still works, and a save the
+ * server refuses puts things back and says why.
  */
+
+const OFFLINE_UNDO = 'Can’t undo that while offline.';
+
+/**
+ * Undo something sent through the outbox: take it out of the queue if it's
+ * still waiting, otherwise undo it on the server with what the server
+ * answered (`undoWith`).
+ */
+async function undoSubmitted<T>(
+  outcome: Promise<SubmitResult<T>>,
+  undoWith: (value: T | undefined) => Promise<unknown>,
+): Promise<string | null> {
+  const res = await outcome;
+  if (!res.ok) return null;
+  if (res.queued && outbox().remove(res.opId)) return null;
+  const value = res.queued ? outbox().resultOf<T>(res.opId) : res.value;
+  try {
+    await undoWith(value);
+    return null;
+  } catch {
+    return OFFLINE_UNDO;
+  }
+}
 
 const chip =
   'inline-flex items-center gap-1 rounded-full border border-neutral-300 bg-white px-2.5 py-1 text-xs font-medium transition-[background-color,border-color,color,transform] hover:border-accent-300 hover:bg-accent-50 hover:text-accent-800 active:scale-[0.97] disabled:opacity-50 dark:border-neutral-700 dark:bg-neutral-900 dark:hover:border-accent-800 dark:hover:bg-accent-950/50 dark:hover:text-accent-200';
@@ -81,36 +105,62 @@ export const QUICK_TOUCHES: { kind: 'call' | 'text' | 'meet'; label: string; don
 export function LogTouchButtons({
   personId,
   onLogged,
+  onOptimistic,
   className = '',
 }: {
   personId: string;
   /** Called after a successful log (the review screen moves on). */
   onLogged?: (touchId: string) => void;
+  /** Called at once on a tap (true), and with false if it's undone or fails. */
+  onOptimistic?: (done: boolean) => void;
   className?: string;
 }) {
-  const [pending, start] = useTransition();
+  const [, start] = useTransition();
   const undo = useUndo();
   const [error, setError] = useState<string | null>(null);
+  const busy = useRef(false);
   return (
     <div className={`flex flex-wrap items-center gap-1.5 ${className}`}>
       {QUICK_TOUCHES.map((t) => (
         <button
           key={t.kind}
           type="button"
-          disabled={pending}
           className={chip}
           title={`Log that you ${t.label.toLowerCase()} them today`}
-          onClick={() =>
+          onClick={() => {
+            if (busy.current) return;
+            busy.current = true;
+            setError(null);
+            onOptimistic?.(true);
+            const outcome = outbox().submit<string>('logTouch', [personId, t.kind], t.done);
+            const takeBack = () =>
+              start(async () => {
+                onOptimistic?.(false);
+                const err = await undoSubmitted(outcome, (touchId) =>
+                  touchId ? undoTouch(personId, touchId) : Promise.resolve(),
+                );
+                if (err) {
+                  setError(err);
+                  onOptimistic?.(true);
+                }
+              });
+            undo.show(t.done, takeBack);
             start(async () => {
-              const res = await quickLogTouch(personId, t.kind);
-              if (!res.ok) return setError(res.error);
-              setError(null);
-              undo.show(t.done, () =>
-                start(async () => void (await undoTouch(personId, res.value))),
-              );
+              const res = await outcome;
+              busy.current = false;
+              if (!res.ok) {
+                undo.clear();
+                onOptimistic?.(false);
+                setError(res.error);
+                return;
+              }
+              if (res.queued) {
+                undo.show(`${t.done} · will sync`, takeBack);
+                return;
+              }
               onLogged?.(res.value);
-            })
-          }
+            });
+          }}
         >
           {t.label}
         </button>
@@ -173,14 +223,18 @@ export function PersonSnooze({
   personId,
   snoozedUntil,
   onSnoozed,
+  onOptimistic,
 }: {
   personId: string;
   /** `YYYY-MM-DD` if currently snoozed. */
   snoozedUntil?: string | null;
   onSnoozed?: (until: string) => void;
+  /** Called at once on a snooze (true), and with false if it's undone or fails. */
+  onOptimistic?: (done: boolean) => void;
 }) {
   const [pending, start] = useTransition();
   const undo = useUndo();
+  const [error, setError] = useState<string | null>(null);
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
       {snoozedUntil ? (
@@ -197,20 +251,41 @@ export function PersonSnooze({
         </span>
       ) : (
         <SnoozeMenu
-          disabled={pending}
-          onPick={(key) =>
+          onPick={(key, until) => {
+            setError(null);
+            onOptimistic?.(true);
+            const label = `Snoozed until ${shortDay(until)}`;
+            const outcome = outbox().submit<string>('snoozePerson', [personId, key], label);
+            const takeBack = () =>
+              start(async () => {
+                onOptimistic?.(false);
+                const err = await undoSubmitted(outcome, () => unsnoozePerson(personId));
+                if (err) {
+                  setError(err);
+                  onOptimistic?.(true);
+                }
+              });
+            undo.show(label, takeBack);
             start(async () => {
-              const res = await snoozePersonPreset(personId, key);
-              if (!res.ok) return;
-              undo.show(`Snoozed until ${shortDay(res.value)}`, () =>
-                start(async () => void (await unsnoozePerson(personId))),
-              );
+              const res = await outcome;
+              if (!res.ok) {
+                undo.clear();
+                onOptimistic?.(false);
+                setError(res.error);
+                return;
+              }
+              if (res.queued) {
+                undo.show(`${label} · will sync`, takeBack);
+                return;
+              }
+              if (res.value !== until) undo.show(`Snoozed until ${shortDay(res.value)}`, takeBack);
               onSnoozed?.(res.value);
-            })
-          }
+            });
+          }}
         />
       )}
       {undo.node}
+      {error ? <span className="text-xs text-red-600 dark:text-red-400">{error}</span> : null}
     </span>
   );
 }
@@ -273,10 +348,47 @@ export function ReminderItem({
 }) {
   const [pending, start] = useTransition();
   const [hidden, setHidden] = useState<{ text: string; undo?: () => void } | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [today, setToday] = useState<string | null>(null);
   useEffect(() => setToday(todayIn()), []);
   const personId = r.person?.id ?? null;
   const late = today && r.dueOn < today;
+
+  /** Hide the row now, save in the background, and put it back if the save is refused. */
+  const act = <T,>(
+    kind: 'completeReminder' | 'snoozeReminder' | 'deleteReminder',
+    args: unknown[],
+    text: string,
+    opts: {
+      undoWith?: (value: T | undefined) => Promise<unknown>;
+      doneText?: (value: T) => string;
+    } = {},
+  ) => {
+    setError(null);
+    const outcome = outbox().submit<T>(kind, args, `${text}: ${r.title}`);
+    const takeBack = opts.undoWith
+      ? () =>
+          start(async () => {
+            setHidden(null);
+            const err = await undoSubmitted(outcome, opts.undoWith!);
+            if (err) {
+              setError(err);
+              setHidden({ text });
+            }
+          })
+      : undefined;
+    setHidden({ text, undo: takeBack });
+    start(async () => {
+      const res = await outcome;
+      if (!res.ok) {
+        setHidden(null);
+        setError(res.error);
+        return;
+      }
+      if (res.queued) setHidden({ text: `${text} · will sync`, undo: takeBack });
+      else if (opts.doneText) setHidden({ text: opts.doneText(res.value), undo: takeBack });
+    });
+  };
 
   if (hidden) {
     return (
@@ -301,17 +413,9 @@ export function ReminderItem({
         disabled={pending}
         className="h-4 w-4 shrink-0 rounded border border-neutral-400 hover:bg-emerald-100 dark:hover:bg-emerald-900"
         onClick={() =>
-          start(async () => {
-            const res = await completeReminderAction(r.id, personId);
-            if (!res.ok) return;
-            setHidden({
-              text: res.value ? 'Done, next one scheduled' : 'Done',
-              undo: () =>
-                start(async () => {
-                  await reopenReminderAction(r.id, res.value, personId);
-                  setHidden(null);
-                }),
-            });
+          act<string | null>('completeReminder', [r.id, personId], 'Done', {
+            doneText: (spawned) => (spawned ? 'Done, next one scheduled' : 'Done'),
+            undoWith: (spawned) => reopenReminderAction(r.id, spawned ?? null, personId),
           })
         }
       />
@@ -331,16 +435,18 @@ export function ReminderItem({
         {r.repeat !== 'none' ? (
           <span className="text-neutral-500 dark:text-neutral-400"> · {r.repeat}</span>
         ) : null}
+        {error ? (
+          <span className="block text-xs text-red-600 dark:text-red-400">{error}</span>
+        ) : null}
       </span>
       <span className={`text-xs ${late ? 'text-rose-600 dark:text-rose-400' : 'text-neutral-500'}`}>
         {dueLabel(r.dueOn, today)}
       </span>
       <SnoozeMenu
         disabled={pending}
-        onPick={(key) =>
-          start(async () => {
-            const res = await snoozeReminderPreset(r.id, key, personId);
-            if (res.ok) setHidden({ text: `Snoozed until ${shortDay(res.value)}` });
+        onPick={(key, until) =>
+          act<string>('snoozeReminder', [r.id, key, personId], `Snoozed until ${shortDay(until)}`, {
+            doneText: (day) => `Snoozed until ${shortDay(day)}`,
           })
         }
       />
@@ -349,12 +455,7 @@ export function ReminderItem({
         aria-label="Delete reminder"
         title="Delete"
         className="px-1 text-neutral-500 dark:text-neutral-400 hover:text-red-600"
-        onClick={() =>
-          start(async () => {
-            const res = await deleteReminderAction(r.id, personId);
-            if (res.ok) setHidden({ text: 'Deleted' });
-          })
-        }
+        onClick={() => act('deleteReminder', [r.id, personId], 'Deleted')}
       >
         ×
       </button>
@@ -377,6 +478,7 @@ export function AddReminderForm({
   const [day, setDay] = useState('');
   const [repeat, setRepeat] = useState<'none' | 'weekly' | 'monthly' | 'yearly'>('none');
   const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState<string | null>(null);
   useEffect(() => {
     const t = todayIn();
     setToday(t);
@@ -406,12 +508,22 @@ export function AddReminderForm({
       className="space-y-2"
       onSubmit={(e) => {
         e.preventDefault();
+        const input = { personId, title, dueOn: day, repeat };
+        // Clear at once; put it back if the save is refused.
+        setError(null);
+        setSaved(null);
+        setTitle('');
+        setRepeat('none');
         start(async () => {
-          const res = await addReminderAction({ personId, title, dueOn: day, repeat });
-          if (!res.ok) return setError(res.error);
-          setError(null);
-          setTitle('');
-          setRepeat('none');
+          const res = await outbox().submit('addReminder', [input], `Reminder: ${input.title}`);
+          if (!res.ok) {
+            setTitle(input.title);
+            setRepeat(input.repeat);
+            return setError(res.error);
+          }
+          setSaved(
+            res.queued ? 'Saved on this device. It will sync when you’re back online.' : null,
+          );
         });
       }}
     >
@@ -455,7 +567,12 @@ export function AddReminderForm({
         </select>
       </div>
       {error ? <p className="text-sm text-red-600 dark:text-red-400">{error}</p> : null}
-      <button type="submit" disabled={pending || !title.trim()} className={buttonClass}>
+      {saved ? (
+        <p role="status" className="text-sm text-neutral-500">
+          {saved}
+        </p>
+      ) : null}
+      <button type="submit" disabled={!title.trim()} className={buttonClass}>
         {pending ? 'Saving…' : 'Add reminder'}
       </button>
     </form>
@@ -483,38 +600,50 @@ function useSticky<T extends { id: string }>(items: T[]): { item: T; stale: bool
 /** Who's due, each with one-tap Called / Texted / Met and Snooze. */
 export function DueList({ people, empty }: { people: DuePerson[]; empty?: React.ReactNode }) {
   const rows = useSticky(people);
+  // Rows dimmed the moment you tap, before the server has answered.
+  const [doneNow, setDoneNow] = useState<ReadonlySet<string>>(new Set());
+  const mark = (id: string) => (done: boolean) =>
+    setDoneNow((s) => {
+      const next = new Set(s);
+      if (done) next.add(id);
+      else next.delete(id);
+      return next;
+    });
   if (rows.length === 0) return <Empty>{empty}</Empty>;
   return (
     <ul className="divide-y divide-neutral-100 dark:divide-neutral-800">
-      {rows.map(({ item: p, stale }) => (
-        <li
-          key={p.id}
-          className={`flex flex-col gap-2 py-3 transition-opacity sm:flex-row sm:items-center ${stale ? 'opacity-60' : ''}`}
-        >
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <HealthDot health={stale ? 'ok' : p.health} />
-              <Link href={`/people/${p.id}`} className="font-medium hover:underline">
-                {p.name}
-              </Link>
-              <CircleBadge circle={p.circle} />
+      {rows.map(({ item: p, stale: gone }) => {
+        const stale = gone || doneNow.has(p.id);
+        return (
+          <li
+            key={p.id}
+            className={`flex flex-col gap-2 py-3 transition-opacity sm:flex-row sm:items-center ${stale ? 'opacity-60' : ''}`}
+          >
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <HealthDot health={stale ? 'ok' : p.health} />
+                <Link href={`/people/${p.id}`} className="font-medium hover:underline">
+                  {p.name}
+                </Link>
+                <CircleBadge circle={p.circle} />
+              </div>
+              <p className="mt-0.5 text-xs text-neutral-500">
+                {p.lastTouchAt
+                  ? `Last in touch ${timeAgo(new Date(p.lastTouchAt))}`
+                  : 'No touches logged yet'}
+                {p.dueInDays < 0 ? ` · ${-p.dueInDays} days overdue` : ''}
+                {p.openPoints > 0
+                  ? ` · ${p.openPoints} thing${p.openPoints === 1 ? '' : 's'} to bring up`
+                  : ''}
+              </p>
             </div>
-            <p className="mt-0.5 text-xs text-neutral-500">
-              {p.lastTouchAt
-                ? `Last in touch ${timeAgo(new Date(p.lastTouchAt))}`
-                : 'No touches logged yet'}
-              {p.dueInDays < 0 ? ` · ${-p.dueInDays} days overdue` : ''}
-              {p.openPoints > 0
-                ? ` · ${p.openPoints} thing${p.openPoints === 1 ? '' : 's'} to bring up`
-                : ''}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <LogTouchButtons personId={p.id} />
-            <PersonSnooze personId={p.id} />
-          </div>
-        </li>
-      ))}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <LogTouchButtons personId={p.id} onOptimistic={mark(p.id)} />
+              <PersonSnooze personId={p.id} onOptimistic={mark(p.id)} />
+            </div>
+          </li>
+        );
+      })}
     </ul>
   );
 }

@@ -36,6 +36,7 @@ are defined in `packages/db/src/schema/` and created by the migrations in
 | `app_settings`, `users`, `sessions`   | Settings, the owner account, sign-ins (`remember`: 90 days sliding)                                                                                                                                                                               |
 | `external_links`                      | Which Apple Contacts card is which person (`source`, `external_id`); a null `person_id` means "don't bring this card in"                                                                                                                          |
 | `sync_suggestions`                    | The review queue on /suggestions: people to add, details to fill in, meetings to log. See "Contacts and calendar sync" below                                                                                                                      |
+| `email_messages`, `email_people`      | Emails with people here (headers, subject, a 200-character snippet; never the body) and who each was from or to. See "Email and the job-change radar" below                                                                                       |
 | `passkeys`, `auth_challenges`         | Face ID / Touch ID passkeys, each bound to the host name it was made on (`rp_id`); one-time WebAuthn challenges. See docs/passkeys.md                                                                                                             |
 
 ## Rules the code keeps
@@ -145,3 +146,41 @@ until a suggestion is accepted.
   `<calendar id>@<start epoch>`, so each repeat of a repeating event counts.
 - Last-run summaries live in app_settings `sync.contacts.last` and
   `sync.calendar.last`. Merging people moves their links and suggestions.
+
+## Email and the job-change radar
+
+Settings → Email connects a mailbox over IMAP (Gmail, iCloud, Fastmail,
+Yahoo or any IMAP server, with an app password stored encrypted in
+`app_settings` under `email`). `server/email/imap.ts` reads it every 15
+minutes, read-only: Gmail through All Mail (with Gmail's thread ids), others
+through the inbox and Sent. The first run reads back 1 to 12 months; later
+runs only UIDs after the last one read (`email.state`). The Mac app (or
+anything with the local token) can post the same `IncomingEmail` shape to
+`/api/local/email/sync`.
+
+`server/model/email.ts` (`ingestEmails`) keeps only emails that involve
+someone here, skipping lists, newsletters and no-reply senders:
+
+- **Touches.** Each conversation logs at most one `email` touch per day;
+  later emails that day join it. Off with "Log emails as touches".
+- **Threads** are Gmail's thread id, else the first Message-ID in
+  `References`/`In-Reply-To`.
+- **Unanswered** (`unansweredEmails`): conversations whose latest email came
+  from someone here, in the last 30 days (60 on a person's page), not marked
+  "No reply needed" (`handled_at`).
+
+The radar (`server/model/job-radar.ts`) adds `job_change` rows to
+`sync_suggestions` (source `job-radar`, one per person and company):
+
+- **Email signatures** under the sender's name ("Head of Design | Figma"). At
+  a work address the company must match the domain; at gmail and the like
+  the signature must name a title too.
+- **A new work address**: someone here by full name (unique) writing from a
+  company domain they don't have yet. Accepting adds the address.
+- **LinkedIn re-imports**: a matched person whose LinkedIn company differs.
+- Never suggested: their current or a past company, or a finding older than
+  when you typed in their current job. Only the newest guess per person
+  waits; a dismissal sticks for that company.
+- Accepting ends current jobs (month of the finding), adds the new one, and
+  (unless unticked) adds "Congratulate them…" to talk about next time.
+  Undo puts it all back.

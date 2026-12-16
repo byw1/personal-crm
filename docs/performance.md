@@ -44,3 +44,39 @@ page.
 | Companies     | 477 KB            | 130 KB, 0.02 s |
 
 \* The People list used to stop at 500 rows without saying so.
+
+## Instant, live and offline
+
+Every screen should feel like it answers in under 100 ms, stay current on
+every device, and keep working without a connection.
+
+- **Taps are optimistic.** Called / Texted / Met, snoozes, and ticking off,
+  snoozing, deleting or adding a reminder show their result at once and save
+  in the background (`components/check-in.tsx`). A refused save puts the row
+  back and says why.
+- **The outbox.** Those taps go through `outbox().submit(...)`
+  (`lib/outbox.ts`, wired in `components/shell/outbox.ts`). When the server
+  can't be reached, or takes over 8 seconds, the tap is kept in
+  `localStorage` and sent when it's back. Each tap carries an `op_…` id and
+  the time it was made: touches are dated when tapped, and the server
+  answers a repeat of an id it has seen with the first answer
+  (`once()` in `server/checkin-actions.ts`), so nothing is logged twice. New
+  one-tap actions should take an `OpMeta` and go through the outbox too.
+- **Live sync.** `/api/live` is a Server-Sent Events stream. A read-only
+  connection polls `PRAGMA data_version` each second while a tab listens, and
+  only content-table changes count (`server/live-fingerprint.ts` skips
+  sessions, jobs, settings and the like). The shell refreshes the open screen
+  on each change, waits while you type, and hidden tabs close their stream
+  and catch up when shown.
+- **Pages load ahead.** Hovering a link for 65 ms, touching it or tabbing to it
+  prefetches the page (`components/shell/intent-prefetch.tsx`), and
+  `experimental.staleTimes` keeps visited pages for 30 s (prefetched ones
+  60 s). Live sync and every save clear that cache.
+- **Offline pages.** The service worker (`public/sw.js`) still gets every
+  page from the server first, and saves a copy. With no server, or no answer
+  in 5 s, it shows the saved copy, and the pill says "Offline · saved 2:14 PM"
+  until the server is back, when the page refreshes itself. The main screens
+  and up to 24 people linked from the open one are saved in the background.
+  Signing out deletes every saved page.
+- **Cost.** The change check runs only when SQLite's data version moves:
+  about 3 ms with 5,000 people. One stream per visible tab.

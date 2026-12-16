@@ -24,6 +24,7 @@ const PAGES = [
   '/settings/backups',
   '/debrief',
   '/debrief?mode=transcript',
+  '/settings/comms',
 ];
 
 for (const scheme of ['light', 'dark'] as const) {

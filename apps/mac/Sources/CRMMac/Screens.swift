@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The main window: a sidebar and one screen per job.
 enum Screen: String, CaseIterable, Identifiable {
-    case home, devices, backups, updates, status, sync, capture
+    case home, devices, backups, updates, status, sync, comms, capture
     var id: String { rawValue }
 
     var title: String {
@@ -11,6 +11,7 @@ enum Screen: String, CaseIterable, Identifiable {
         case .home: return "Home"
         case .devices: return "Phone & devices"
         case .sync: return "Contacts & Calendar"
+        case .comms: return "Messages & Calls"
         case .capture: return "Quick capture"
         case .backups: return "Backups"
         case .updates: return "Updates"
@@ -23,6 +24,7 @@ enum Screen: String, CaseIterable, Identifiable {
         case .home: return "house"
         case .devices: return "iphone"
         case .sync: return "person.2.circle"
+        case .comms: return "message"
         case .capture: return "bolt"
         case .backups: return "externaldrive.badge.timemachine"
         case .updates: return "arrow.down.circle"
@@ -69,6 +71,7 @@ struct MainWindow: View {
                     case .home: HomeScreen(go: { screen = $0 })
                     case .devices: DevicesScreen()
                     case .sync: SyncScreen(sync: model.sync)
+                    case .comms: CommsScreen(comms: model.comms)
                     case .capture: QuickCaptureScreen()
                     case .backups: BackupsScreen()
                     case .updates: UpdatesScreen()

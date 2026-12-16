@@ -6,7 +6,7 @@ export const OWNER = {
   password: 'correct horse battery',
 };
 
-/** What e2e/server.mjs hands the server as CRM_LOCAL_TOKEN, to stand in for the Mac app. */
+/** The Mac app's token for /api/local/* on the e2e servers (e2e/server.mjs). */
 export const LOCAL_TOKEN = 'e2e-local-token-0123456789abcdefghijklmnop';
 
 /** A name nobody else in this run uses, so spec files can share one database. */

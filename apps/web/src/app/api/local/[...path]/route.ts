@@ -26,6 +26,7 @@ import { ackMac, pendingForMac } from '@/server/notify/engine';
 import { photosStatus, saveThumb, syncPhotos } from '@/server/model/photos';
 import { localCapturePreview, localCaptureSave } from '@/server/model/local-capture';
 import { InputError } from '@/server/model/mutations';
+import { commsStatus, ingestComms, type CommsPayload } from '@/server/model/messages';
 import { ingestEmails, type IncomingEmail } from '@/server/model/email';
 import { getEmailSettings, myAddresses } from '@/server/email/settings';
 import { actionsFor, performForNotification, type NotifyAction } from '@/server/notify/act';
@@ -55,6 +56,9 @@ export const dynamic = 'force-dynamic';
  *
  * The two sync routes only add suggestions to /suggestions (see
  * server/model/sync.ts); nothing about a person changes until it's accepted.
+ *   GET  comms             Messages & calls: last sync, people waiting on you
+ *   POST comms/sync        { days, threads, calls, captures } from Messages and
+ *                          the call history (server/model/messages.ts)
  *   GET  notifications     notifications to show now (digest, reminders, birthdays)
  *   POST notifications/ack { ids } shown; don't send again
  *
@@ -123,6 +127,8 @@ export async function GET(req: Request, { params }: Ctx) {
       return Response.json(syncStatus(getDb()));
     case 'photos':
       return Response.json(photosStatus(getDb()));
+    case 'comms':
+      return Response.json(commsStatus(getDb()));
     case 'notifications':
       return Response.json({
         items: pendingForMac(getDb()).map((n) => ({
@@ -242,6 +248,17 @@ export async function POST(req: Request, { params }: Ctx) {
       } catch (err) {
         return fail((err as Error).message, 500);
       }
+    }
+    case 'comms/sync': {
+      const body = (await req.json().catch(() => null)) as CommsPayload | null;
+      const lists = ['days', 'threads', 'calls', 'captures'] as const;
+      if (
+        !body ||
+        typeof body !== 'object' ||
+        lists.some((k) => body[k] && !Array.isArray(body[k]))
+      )
+        return fail('Send { days, threads, calls, captures }.');
+      return Response.json(ingestComms(getDb(), body));
     }
     case 'contacts/sync': {
       const body = (await req.json().catch(() => null)) as {

@@ -17,34 +17,29 @@ export default {
         accent: ACCENT,
       },
       fontFamily: {
+        // Inter, bundled (no network at build or run time), with optical
+        // sizing so big headings tighten up on their own.
         sans: [
+          '"Inter Variable"',
+          'Inter',
           '-apple-system',
           'BlinkMacSystemFont',
-          '"SF Pro Text"',
-          '"Inter var"',
-          'Inter',
-          '"Segoe UI"',
-          'Roboto',
-          'ui-sans-serif',
-          'system-ui',
-          'sans-serif',
-        ],
-        display: [
-          '-apple-system',
-          'BlinkMacSystemFont',
-          '"SF Pro Display"',
-          '"Inter var"',
-          'Inter',
           '"Segoe UI"',
           'ui-sans-serif',
           'system-ui',
           'sans-serif',
         ],
+        display: ['"Inter Variable"', 'Inter', '-apple-system', 'ui-sans-serif', 'system-ui'],
       },
       boxShadow: {
-        card: '0 1px 2px 0 rgb(28 25 23 / 0.04), 0 1px 3px 0 rgb(28 25 23 / 0.04)',
-        lift: '0 4px 12px -2px rgb(28 25 23 / 0.08), 0 2px 4px -2px rgb(28 25 23 / 0.06)',
-        pop: '0 16px 40px -8px rgb(28 25 23 / 0.22), 0 4px 12px -4px rgb(28 25 23 / 0.1)',
+        card: '0 1px 2px 0 rgb(9 9 11 / 0.04)',
+        lift: '0 1px 2px 0 rgb(9 9 11 / 0.04), 0 12px 32px -16px rgb(9 9 11 / 0.16)',
+        pop: '0 24px 48px -12px rgb(9 9 11 / 0.25), 0 4px 12px -4px rgb(9 9 11 / 0.08)',
+        // Glossy buttons: a top highlight, a hairline edge and a soft glow.
+        gloss:
+          'inset 0 1px 0 0 rgb(255 255 255 / 0.22), 0 0 0 1px rgb(9 9 11 / 0.9), 0 1px 2px 0 rgb(9 9 11 / 0.2)',
+        'gloss-accent':
+          'inset 0 1px 0 0 rgb(255 255 255 / 0.28), 0 0 0 1px theme(colors.accent.600), 0 4px 14px -4px rgb(239 90 60 / 0.55)',
       },
       keyframes: {
         'fade-in': { from: { opacity: '0' }, to: { opacity: '1' } },

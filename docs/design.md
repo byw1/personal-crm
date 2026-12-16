@@ -1,6 +1,9 @@
 # Design system
 
-One look across the web app, the home screen icons and the Mac app.
+One look across the web app, the home screen icons and the Mac app. The
+layout language (Inter, cool greys, grey trays holding white cards, glossy
+buttons, a floating header) takes its cue from plaintiffstack.vercel.app,
+which William picked as the reference.
 
 ## Source of truth
 
@@ -22,11 +25,19 @@ PWA icons under `/icons/*` are drawn from the same function at request time.
 
 - **Accent, "Ember"**: `accent-500` `#ef5a3c`. Use it sparingly: the active tab,
   focus rings, links, the one call to action (`accentButtonClass`).
-- **Neutrals**: warm stone. They replace Tailwind's `neutral` scale, so existing
-  `neutral-*` classes already use them.
-- **Type**: the system font (SF Pro on Apple), `font-display` for headings.
-- **Shadows**: `shadow-card` (resting), `shadow-lift` (hover, cards on glow),
-  `shadow-pop` (menus, the palette).
+- **Neutrals**: cool zinc greys (ink `#09090b`, muted `#65656d`, hairline
+  `#ececef`). They replace Tailwind's `neutral` scale, so existing `neutral-*`
+  classes already use them.
+- **Type**: Inter (bundled via `@fontsource-variable/inter`, optical sizing on),
+  slightly tight tracking, tighter still on headings. Big titles can be
+  two-tone: the statement in ink, the second line in grey (see Today).
+- **Cards are trays**: `Section` is a soft grey tray with its label on top,
+  holding a white card. Keep labels short and in sentence case.
+- **Buttons**: glossy gradient with a top highlight (`shadow-gloss`,
+  `shadow-gloss-accent`), 9px corners.
+- **Header**: a floating white pill on computers, a plain bar on phones.
+- **Shadows**: `shadow-card` (resting), `shadow-lift` (the header, raised
+  cards), `shadow-pop` (menus, the palette).
 - **Motion**: `animate-fade-in`, `animate-rise-in`, `animate-pop-in`; all are
   switched off under `prefers-reduced-motion`.
 

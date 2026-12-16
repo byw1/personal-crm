@@ -15,6 +15,17 @@ Tailscale. These are the protections in place and where they live.
 - Wrong capture keys (iOS Shortcut) have their own limit: 10 per 15 minutes per
   address, 50 per hour overall.
 
+## API keys
+
+The public API, the MCP server and the browser extension use API keys from
+Settings → Integrations (docs/api.md): `crm_<prefix>_<secret>`, stored only
+as SHA-256, read-only or read-and-change, revocable. Wrong keys are limited
+like capture keys (10 per 15 minutes per address, 50 an hour overall). These
+routes take no cookies, so they aren't open to CSRF, and they send no CORS
+headers, so web pages can't call them from a browser (the extension can,
+because it holds host permission for the CRM's address). Webhook bodies are
+signed with a per-hook secret (`CRM-Signature`).
+
 ## Cross-site requests
 
 - Server actions: Next.js refuses a POST whose `Origin` doesn't match the host.

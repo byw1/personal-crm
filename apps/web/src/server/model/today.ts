@@ -47,8 +47,15 @@ export interface DuePerson {
   openPoints: number;
 }
 
-/** Everyone with a cadence who is due (or, with `soon`, nearly due), most overdue first. */
-export function duePeople(db: Database, now: Date, opts: { soon?: boolean } = {}): DuePerson[] {
+/**
+ * Everyone with a cadence who is due (or, with `soon`, nearly due; with
+ * `withinDays`, due in that many days, snoozed or not), most overdue first.
+ */
+export function duePeople(
+  db: Database,
+  now: Date,
+  opts: { soon?: boolean; withinDays?: number } = {},
+): DuePerson[] {
   const rows = db
     .select({ p: people, c: circles })
     .from(people)
@@ -60,7 +67,8 @@ export function duePeople(db: Database, now: Date, opts: { soon?: boolean } = {}
     const cadence = effectiveCadence(p.cadenceDays, c?.cadenceDays);
     if (!cadence) continue;
     const h = touchHealth(p.lastTouchAt ?? p.createdAt, cadence, now, p.snoozedUntil);
-    if (h.health === 'due' || (opts.soon && h.health === 'soon')) {
+    const within = opts.withinDays !== undefined && (h.dueInDays ?? 0) <= opts.withinDays;
+    if (h.health === 'due' || (opts.soon && h.health === 'soon') || within) {
       out.push({
         id: p.id,
         name: fullName(p),

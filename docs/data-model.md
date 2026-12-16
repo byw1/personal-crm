@@ -36,6 +36,7 @@ are defined in `packages/db/src/schema/` and created by the migrations in
 | `app_settings`, `users`, `sessions`   | Settings, the owner account, sign-ins (`remember`: 90 days sliding)                                                                                                                                                                               |
 | `external_links`                      | Which Apple Contacts card is which person (`source`, `external_id`); a null `person_id` means "don't bring this card in"                                                                                                                          |
 | `sync_suggestions`                    | The review queue on /suggestions: people to add, details to fill in, meetings to log. See "Contacts and calendar sync" below                                                                                                                      |
+| `open_loops`                          | Promises found in notes and touch logs ("I'll send her the deck"), open until turned into a reminder, done or dismissed. `key` (source id + task) keeps a rescan from adding one twice. See "The smarter daily loop" below                        |
 | `email_messages`, `email_people`      | Emails with people here (headers, subject, a 200-character snippet; never the body) and who each was from or to. See "Email and the job-change radar" below                                                                                       |
 | `passkeys`, `auth_challenges`         | Face ID / Touch ID passkeys, each bound to the host name it was made on (`rp_id`); one-time WebAuthn challenges. See docs/passkeys.md                                                                                                             |
 
@@ -98,6 +99,41 @@ the columns above:
   touch if the line says how you were in touch, or saves a note.
 - **Weekly review** stores when it was last finished in `app_settings`
   under `review.last_finished_at`.
+
+## The smarter daily loop
+
+Settings live in app_settings `loop.settings` (`server/model/loop-settings.ts`);
+Settings → Daily loop edits them. Pure logic is in `@crm/core` (`loops.ts`,
+`load.ts`, `cadence-fit.ts`, `act.ts`, `tidy.ts`, `meaning.ts`).
+
+- **Open loops** (`server/model/loops.ts`): `scanOpenLoops` reads notes and
+  touches changed since `loops.scanned_at` (first run: last 30 days) with
+  the text rules; Today and a person's page call it on load. Claude's pass
+  (AI feature `loops`) runs nightly and from Today's "Look for more".
+  "Remind me" adds a reminder; Undo deletes it and reopens the loop.
+- **Even out the load** (`server/model/load.ts`): plans who's due in the
+  next 14 days into about `perDay` a day, most overdue first, and snoozes
+  the rest to their new day. Only ever postpones. Undo restores snoozes.
+- **Cadences that fit** (`server/model/cadence-fit.ts`): 4+ touches in two
+  years; median of the latest 8 gaps, snapped to familiar steps; suggested
+  when it differs from the effective cadence by 30%+. Applying sets the
+  person's own cadence. Dismissed ones live in `cadence.dismissed`.
+- **⌘K commands** (`server/model/act.ts`): "snooze all Network till
+  January", "tag everyone at Stripe fintech", "move everyone in Austin to
+  Close", "set cadence for Inner circle to 2 weeks", star, archive, wake.
+  The palette previews with a count; running snapshots everyone for Undo.
+- **Nightly pass** (`server/model/nightly.ts`, run after 3 a.m. by
+  `server/ops/nightly-runner.ts`; `CRM_NIGHTLY=0` turns it off): clean-up,
+  open loops, and evening out if that's on. Last run in `nightly.last`.
+- **Clean-up** (`server/model/cleanup.ts`): formats North American phones as
+  `(415) 555-0123`, lowercases emails, trims names, drops a repeated email
+  or phone on one person. Every change is logged in `cleanup.last` so Undo
+  restores it (skipping values edited since). Certain duplicates (same name
+  and email or phone), people never in touch added 2+ years ago and
+  reminders 90+ days late are only listed, for one-tap action.
+- **Search by meaning** (`server/model/meaning.ts`, page `/people/meaning`):
+  widens the question into related words and searches notes (FTS) and touch
+  logs; with AI feature `meaning`, Claude widens it further and rereads.
 
 ## Insights
 

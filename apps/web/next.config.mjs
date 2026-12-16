@@ -63,6 +63,10 @@ const nextConfig = {
     return [{ source: '/:path*', headers: securityHeaders }];
   },
   experimental: {
+    // Pages you've just seen, or that were loaded ahead when you hovered or
+    // touched a link, open from memory instead of waiting on the server. Live
+    // sync and every save clear this, so it never shows stale data for long.
+    staleTimes: { dynamic: 30, static: 60 },
     // Contact imports post a whole address book (parsed in the browser, so
     // photos are already dropped) in one server action.
     serverActions: { bodySizeLimit: '25mb' },

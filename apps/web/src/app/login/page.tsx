@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { AuthCard } from '@/components/auth-card';
 import { LoginForm } from '@/components/auth-forms';
+import { ForgetOfflineCopies } from '@/components/shell/forget-offline';
 import { requestPasskeyContext } from '@/server/passkey-context';
 import { currentUser, hasOwner } from '@/server/session';
 
@@ -14,6 +15,7 @@ export default async function LoginPage() {
   return (
     <AuthCard title="Sign in">
       <LoginForm passkeys={ctx.supported} />
+      <ForgetOfflineCopies />
     </AuthCard>
   );
 }

@@ -25,6 +25,7 @@ const PAGES = [
   '/scan',
   '/events',
   '/follow-ups',
+  '/settings/comms',
 ];
 
 for (const scheme of ['light', 'dark'] as const) {

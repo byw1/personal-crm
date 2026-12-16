@@ -26,6 +26,9 @@ const PAGES = [
   '/settings/texts',
   '/settings/backups',
   '/settings/photos',
+  '/settings/email',
+  '/email',
+  '/suggestions',
   '/settings/comms',
 ];
 

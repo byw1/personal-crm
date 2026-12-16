@@ -10,6 +10,7 @@ import {
   circles,
   companies,
   contactMethods,
+  emailPeople,
   eq,
   externalLinks,
   importantDates,
@@ -953,6 +954,13 @@ export function mergePeople(
         .run();
     }
     t.delete(touchPeople).where(eq(touchPeople.personId, dropId)).run();
+    for (const ep of t.select().from(emailPeople).where(eq(emailPeople.personId, dropId)).all()) {
+      t.insert(emailPeople)
+        .values({ emailId: ep.emailId, personId: keepId, role: ep.role })
+        .onConflictDoNothing()
+        .run();
+    }
+    t.delete(emailPeople).where(eq(emailPeople.personId, dropId)).run();
     t.update(talkingPoints)
       .set({ personId: keepId })
       .where(eq(talkingPoints.personId, dropId))

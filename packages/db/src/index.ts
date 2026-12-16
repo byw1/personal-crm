@@ -1,4 +1,13 @@
-export { getDb, closeDb, openSqlite, createDb, schema, type Database } from './client.js';
+export {
+  getDb,
+  closeDb,
+  openSqlite,
+  createDb,
+  nativeBinding,
+  openSqliteReadonly,
+  schema,
+  type Database,
+} from './client.js';
 export { dataDir, databasePath, backupDir } from './paths.js';
 export { backupTo, backupFileName, pruneBackups } from './backup.js';
 export { ensureAppSecret } from './secret.js';

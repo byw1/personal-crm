@@ -50,6 +50,7 @@
         border: 0;
         background: #171717;
         color: #fff;
+        margin-inline: 0.25rem;
       }
     </style>
   </head>
@@ -57,9 +58,11 @@
     <main>
       <h1>Can’t reach your CRM</h1>
       <p>
-        Your phone can’t get to the server right now. Check you’re online (or on your home network
-        or VPN), then try again.
+        This page isn’t saved on this device yet, and the server can’t be reached right now. Pages
+        you’ve opened before still work offline. Check you’re online (or on your home network or
+        VPN), then try again.
       </p>
+      <button onclick="history.length > 1 ? history.back() : (location.href = '/')">Go back</button>
       <button onclick="location.reload()">Try again</button>
     </main>
   </body>

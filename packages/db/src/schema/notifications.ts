@@ -33,11 +33,19 @@ export const notifications = sqliteTable(
   'notifications',
   {
     id: text('id').primaryKey().$defaultFn(genId('ntf')),
-    kind: text('kind', { enum: ['digest', 'reminder', 'date', 'test'] }).notNull(),
+    kind: text('kind', { enum: ['digest', 'reminder', 'date', 'test', 'plan'] }).notNull(),
     title: text('title').notNull(),
     body: text('body').notNull(),
     /** Where tapping it goes, a path in the app ("/", "/people/per_…"). */
     url: text('url').notNull().default('/'),
+    /**
+     * What the buttons on it act on (Done, Snooze, Text): the person it's
+     * about and, for a reminder, the reminder. Plain ids, not foreign keys:
+     * a row outlives what it points at by a day at most, and acting on
+     * something deleted just says so.
+     */
+    personId: text('person_id'),
+    reminderId: text('reminder_id'),
     /** Makes each one exist once, e.g. `digest:2026-12-15`. */
     dedupeKey: text('dedupe_key').unique(),
     deliverAfter: instant('deliver_after')

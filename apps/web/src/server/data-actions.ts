@@ -9,6 +9,7 @@ import { requireUser } from './session';
 import * as m from './model/mutations';
 import { planImportContacts, type ImportRow } from './model/imports';
 import { createCaptureKey } from './capture';
+import { radarFromImport } from './model/job-radar';
 
 /**
  * Server actions for import, duplicates, bulk edit and capture setup. Each
@@ -26,7 +27,7 @@ export async function previewImportAction(contacts: ImportedContact[]): Promise<
 }
 
 export type ImportOutcome =
-  | { ok: true; created: number; updated: number; tagId: string | null }
+  | { ok: true; created: number; updated: number; tagId: string | null; jobChanges: number }
   | { ok: false; error: string };
 
 export async function runImportAction(input: {
@@ -52,13 +53,30 @@ export async function runImportAction(input: {
           .where(sql`${tags.name} = ${input.tag.trim()} collate nocase`)
           .get()
       : null;
+    // A LinkedIn export is current: anyone whose company there differs from
+    // their job here may have moved (the job-change radar).
+    const jobChanges =
+      input.format === 'linkedin'
+        ? radarFromImport(
+            db(),
+            input.items
+              .filter((it) => it.mergeIntoId)
+              .map((it) => ({
+                personId: it.mergeIntoId!,
+                company: it.contact.company,
+                title: it.contact.title,
+              })),
+          )
+        : 0;
     revalidatePath('/people');
     revalidatePath('/companies');
+    if (jobChanges) revalidatePath('/suggestions');
     return {
       ok: true,
       created: res.created.length,
       updated: res.updated.length,
       tagId: tag?.id ?? null,
+      jobChanges,
     };
   } catch (err) {
     if (err instanceof m.InputError) return { ok: false, error: err.message };

@@ -7,7 +7,7 @@ import {
   SyncSettingsForm,
   type SuggestionView,
 } from '@/components/suggestions';
-import { CaptureSuggestion } from '@/components/comms';
+import { CaptureSuggestion } from '@/components/messages';
 import { aiFeatures } from '@/server/ai/runtime';
 import { Empty, Section } from '@/components/ui';
 

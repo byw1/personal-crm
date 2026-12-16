@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { db } from '@/server/db';
 import { suggestCircles } from '@/server/model/circle-suggest';
-import { CircleMoves } from '@/components/comms';
+import { CircleMoves } from '@/components/messages';
 import { Section, Tip } from '@/components/ui';
 
 export const metadata = { title: 'Sort circles for me' };

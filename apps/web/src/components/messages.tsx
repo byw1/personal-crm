@@ -9,7 +9,7 @@ import {
   applyCirclesAction,
   dismissWaitingAction,
   finishCaptureAction,
-} from '@/server/comms-actions';
+} from '@/server/messages-actions';
 import { QuickCapture } from './quick-capture';
 import { UndoButton, useToast } from './shell/toast';
 import { buttonClass, quietButtonClass } from './ui';

@@ -25,6 +25,7 @@ const PAGES = [
   '/settings/sign-in',
   '/settings/notifications',
   '/settings/backups',
+  '/settings/comms',
 ];
 
 for (const scheme of ['light', 'dark'] as const) {

@@ -2,37 +2,38 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import {
-  autoTouches,
-  circles,
+  contactMethods,
   createDb,
   eq,
-  isNull,
   openSqlite,
   people,
-  syncSuggestions,
-  touchPeople,
+  personTags,
+  tags,
   touches,
+  touchPeople,
   upgradeOpen,
-  asc,
-  and,
   type Database,
 } from '@crm/db';
 import * as m from '../src/server/model/mutations';
 import {
-  commsStatus,
-  dismissWaiting,
-  finishCapture,
-  handleKey,
-  ingestComms,
-  restoreWaiting,
-  waitingOnYou,
-} from '../src/server/model/comms';
+  signCommsPayload,
+  verifyCommsSignature,
+  type CommsSubject,
+  type ConversationLog,
+} from '../src/server/comms/protocol';
 import {
-  applyCircleMoves,
-  restoreCircles,
-  suggestCircles,
-} from '../src/server/model/circle-suggest';
-import { acceptSuggestion, pendingCounts, pendingSuggestions } from '../src/server/model/sync';
+  commsContactFor,
+  commsCounts,
+  conversationBody,
+  findPersonForSubject,
+  logCommsConversation,
+  lookupForComms,
+  pullCommsContacts,
+  splitName,
+  upsertCommsContact,
+} from '../src/server/comms/sync';
+import { commsSecret, commsState, saveCommsSecret } from '../src/server/comms/settings';
+import { commsManifest, handleCommsRequest } from '../src/server/comms/handler';
 
 const migrationsFolder = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -51,388 +52,364 @@ beforeEach(async () => {
   db = createDb(sqlite);
 });
 
-// Local noon, so "today" is the same day in any time zone the tests run in.
-const NOW = new Date(2026, 11, 15, 12, 0, 0);
-const day = (offset: number) => {
-  const d = new Date(NOW);
-  d.setDate(d.getDate() + offset);
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-};
-const at = (offset: number, hour = 10) => {
-  const d = new Date(NOW);
-  d.setDate(d.getDate() + offset);
-  d.setHours(hour, 0, 0, 0);
-  return d.toISOString();
-};
+const BASE = 'http://crm.test';
+const APP_SECRET = 'x'.repeat(48);
+const SECRET = 'cps_test_secret_0123456789abcdef';
 
-function person(firstName: string, phone?: string, email?: string): string {
-  const id = m.createPerson(db, { firstName, lastName: 'Test' });
-  if (phone) m.addContact(db, id, { kind: 'phone', value: phone, label: null, isPrimary: true });
-  if (email) m.addContact(db, id, { kind: 'email', value: email, label: null, isPrimary: false });
-  return id;
-}
+const subject = (over: Partial<CommsSubject> = {}): CommsSubject => ({
+  contactId: 'con_1',
+  name: 'Sarah Lindqvist',
+  company: 'Figma',
+  emails: [],
+  phones: ['+15125550100'],
+  ...over,
+});
 
-function touchesOf(personId: string) {
-  return db
-    .select({
-      id: touches.id,
-      kind: touches.kind,
-      body: touches.body,
-      deletedAt: touches.deletedAt,
-    })
+const log = (over: Partial<ConversationLog> = {}): ConversationLog => ({
+  conversationId: 'cnv_1',
+  number: 42,
+  subject: 'Order question',
+  status: 'closed',
+  url: 'http://comms.test/c/cnv_1',
+  startedAt: '2026-12-10T10:00:00.000Z',
+  endedAt: '2026-12-10T10:05:00.000Z',
+  messages: [
+    { at: '2026-12-10T10:00:00.000Z', direction: 'inbound', author: 'Sarah', text: 'Hi there!' },
+    { at: '2026-12-10T10:01:00.000Z', direction: 'note', author: 'Alex', text: 'internal' },
+    { at: '2026-12-10T10:05:00.000Z', direction: 'outbound', author: 'Alex', text: 'Hello Sarah' },
+  ],
+  ...over,
+});
+
+const touchesOf = (personId: string) =>
+  db
+    .select({ id: touches.id, kind: touches.kind, body: touches.body, at: touches.occurredAt })
     .from(touches)
     .innerJoin(touchPeople, eq(touchPeople.touchId, touches.id))
-    .where(and(eq(touchPeople.personId, personId), isNull(touches.deletedAt)))
+    .where(eq(touchPeople.personId, personId))
     .all();
-}
 
-describe('handleKey', () => {
-  it('matches phones on the last 10 digits and emails lowercased', () => {
-    expect(handleKey('+1 (512) 555-0100')).toBe('phone:5125550100');
-    expect(handleKey('5125550100')).toBe('phone:5125550100');
-    expect(handleKey('Sam@Example.com')).toBe('email:sam@example.com');
-    expect(handleKey('12345')).toBeNull(); // short code
-    expect(handleKey('urn:biz:abc')).toBeNull();
-    expect(handleKey('')).toBeNull();
+describe('signatures', () => {
+  it('accepts a fresh signature and refuses tampering, other secrets and old ones', () => {
+    const body = '{"type":"test"}';
+    const now = 1_800_000_000;
+    const header = signCommsPayload(SECRET, body, now);
+    expect(verifyCommsSignature(SECRET, body, header, now)).toBe(true);
+    expect(verifyCommsSignature(SECRET, body + ' ', header, now)).toBe(false);
+    expect(verifyCommsSignature('cps_other', body, header, now)).toBe(false);
+    expect(verifyCommsSignature(SECRET, body, header, now + 301)).toBe(false);
+    expect(verifyCommsSignature(SECRET, body, null, now)).toBe(false);
+    expect(verifyCommsSignature(SECRET, body, 't=abc,v1=00', now)).toBe(false);
   });
 });
 
-describe('texts become touches', () => {
-  it('logs one "text" touch per day you wrote, and none for days only they wrote', () => {
-    const sam = person('Sam', '+1 512 555 0100');
-    const r = ingestComms(
-      db,
-      {
-        days: [
-          {
-            handle: '+15125550100',
-            day: day(-1),
-            channel: 'message',
-            inbound: 3,
-            outbound: 2,
-            firstOutAt: at(-1, 9),
-          },
-          { handle: '+15125550100', day: day(-2), channel: 'message', inbound: 4, outbound: 0 },
-        ],
-      },
-      { now: NOW },
-    );
-    expect(r.touches).toBe(1);
-    const t = touchesOf(sam);
-    expect(t).toHaveLength(1);
-    expect(t[0]!.kind).toBe('text');
-    expect(t[0]!.body).toBe('From Messages: 2 sent, 3 received.');
-    const p = db.select().from(people).where(eq(people.id, sam)).get()!;
-    expect(p.lastTouchAt?.toISOString()).toBe(at(-1, 9));
-  });
-
-  it('is safe to run twice and updates the counts', () => {
-    const sam = person('Sam', '5125550100');
-    const send = (outbound: number) =>
-      ingestComms(
-        db,
-        {
-          days: [{ handle: '+15125550100', day: day(0), channel: 'message', inbound: 1, outbound }],
-        },
-        { now: NOW },
-      );
-    send(1);
-    const second = send(5);
-    expect(second.touches).toBe(0);
-    const t = touchesOf(sam);
-    expect(t).toHaveLength(1);
-    expect(t[0]!.body).toBe('From Messages: 5 sent, 1 received.');
-  });
-
-  it('keeps a deleted auto touch deleted', () => {
-    const sam = person('Sam', '5125550100');
-    const payload = {
-      days: [
-        { handle: '5125550100', day: day(0), channel: 'message' as const, inbound: 0, outbound: 1 },
-      ],
-    };
-    ingestComms(db, payload, { now: NOW });
-    m.deleteTouch(db, touchesOf(sam)[0]!.id);
-    ingestComms(db, payload, { now: NOW });
-    expect(touchesOf(sam)).toHaveLength(0);
-  });
-
-  it('leaves a day alone when you logged the texting yourself', () => {
-    const sam = person('Sam', '5125550100');
-    m.logTouch(db, {
-      personIds: [sam],
-      kind: 'text',
-      occurredAt: new Date(at(0, 8)),
-      body: 'mine',
+describe('Comms → CRM', () => {
+  it('splits names sensibly', () => {
+    expect(splitName('Sarah Lindqvist', 'x')).toEqual({
+      firstName: 'Sarah',
+      lastName: 'Lindqvist',
     });
-    ingestComms(
-      db,
-      {
-        days: [{ handle: '5125550100', day: day(0), channel: 'message', inbound: 2, outbound: 2 }],
-      },
-      { now: NOW },
-    );
-    expect(touchesOf(sam).map((t) => t.body)).toEqual(['mine']);
+    expect(splitName('Mary Ann  Smith', 'x')).toEqual({ firstName: 'Mary Ann', lastName: 'Smith' });
+    expect(splitName('Cher', 'x')).toEqual({ firstName: 'Cher', lastName: null });
+    expect(splitName(null, '+15125550100')).toEqual({ firstName: '+15125550100', lastName: null });
   });
 
-  it('only logs touches from 30 days before the first sync', () => {
-    const sam = person('Sam', '5125550100');
-    const r = ingestComms(
-      db,
-      {
-        days: [
-          { handle: '5125550100', day: day(-200), channel: 'message', inbound: 2, outbound: 2 },
-          { handle: '5125550100', day: day(-10), channel: 'message', inbound: 2, outbound: 2 },
-        ],
-      },
-      { now: NOW },
-    );
-    expect(r.days).toBe(2); // both kept for circles
-    expect(r.touches).toBe(1);
-    expect(touchesOf(sam)).toHaveLength(1);
+  it('adds someone new, tags them Comms and links their contact', () => {
+    const res = upsertCommsContact(db, subject({ emails: ['sarah@figma.com'] }), {}, BASE);
+    expect(res.created).toBe(true);
+    expect(res.url).toBe(`${BASE}/people/${res.externalId}`);
+    const p = db.select().from(people).where(eq(people.id, res.externalId)).get()!;
+    expect(p.firstName).toBe('Sarah');
+    expect(p.lastName).toBe('Lindqvist');
+    expect(p.source).toBe('comms');
+    const tagNames = db
+      .select({ name: tags.name })
+      .from(personTags)
+      .innerJoin(tags, eq(tags.id, personTags.tagId))
+      .where(eq(personTags.personId, p.id))
+      .all()
+      .map((t) => t.name);
+    expect(tagNames).toEqual(['Comms']);
+    expect(commsContactFor(db, p.id)).toBe('con_1');
+    expect(commsCounts(db).linked).toBe(1);
+
+    // Again: same person, not a second one.
+    const again = upsertCommsContact(db, subject(), {}, BASE);
+    expect(again).toMatchObject({ externalId: p.id, created: false });
+    expect(db.select().from(people).all()).toHaveLength(1);
   });
 
-  it('adds up one phone written two ways in the same sync', () => {
-    const sam = person('Sam', '5125550100');
-    ingestComms(
-      db,
-      {
-        days: [
-          { handle: '+15125550100', day: day(0), channel: 'message', inbound: 1, outbound: 2 },
-          { handle: '5125550100', day: day(0), channel: 'message', inbound: 3, outbound: 1 },
-        ],
-      },
-      { now: NOW },
-    );
-    expect(touchesOf(sam)[0]!.body).toBe('From Messages: 3 sent, 4 received.');
-  });
-
-  it('ignores people not in the CRM and bad rows', () => {
-    const r = ingestComms(
-      db,
-      {
-        days: [
-          { handle: '+19995550000', day: day(0), channel: 'message', inbound: 1, outbound: 1 },
-          { handle: '', day: day(0), channel: 'message', inbound: 1, outbound: 1 },
-          { handle: '5125550100', day: 'yesterday', channel: 'message', inbound: 1, outbound: 1 },
-        ],
-      },
-      { now: NOW },
-    );
-    expect(r).toMatchObject({ days: 1, touches: 0 });
-  });
-});
-
-describe('calls become touches', () => {
-  it('logs calls that connected, once', () => {
-    const sam = person('Sam', '5125550100');
-    const calls = [
-      {
-        id: 'c1',
-        handle: '+15125550100',
-        at: at(-1),
-        seconds: 600,
-        outgoing: true,
-        answered: true,
-      },
-      {
-        id: 'c2',
-        handle: '+15125550100',
-        at: at(-2),
-        seconds: 0,
-        outgoing: false,
-        answered: false,
-      },
-      {
-        id: 'c3',
-        handle: '+15125550100',
-        at: at(-3),
-        seconds: 125,
-        outgoing: false,
-        answered: true,
-        video: true,
-      },
-    ];
-    expect(ingestComms(db, { calls }, { now: NOW }).touches).toBe(2);
-    expect(ingestComms(db, { calls }, { now: NOW }).touches).toBe(0);
-    const t = touchesOf(sam);
-    expect(t.map((x) => x.kind).sort()).toEqual(['call', 'video']);
-    expect(t.find((x) => x.kind === 'call')!.body).toBe('Call, outgoing, 10 min.');
-    expect(db.select().from(autoTouches).all()).toHaveLength(2);
-  });
-});
-
-describe('waiting on you', () => {
-  it('lists people whose last message came after yours, newest first', () => {
-    const sam = person('Sam', '5125550100');
-    const ana = person('Ana', undefined, 'ana@example.com');
-    person('Bo', '5125550111');
-    ingestComms(
-      db,
-      {
-        threads: [
-          {
-            handle: '+15125550100',
-            lastInAt: at(-1),
-            lastOutAt: at(-2),
-            lastInPreview: 'Dinner Friday?\nlet me know',
-          },
-          { handle: 'ANA@example.com', lastInAt: at(-3), lastInKind: 'missed_call' },
-          { handle: '5125550111', lastInAt: at(-3), lastOutAt: at(-1) }, // answered
-          { handle: '+19995550000', lastInAt: at(-1) }, // not in the CRM
-        ],
-      },
-      { now: NOW },
-    );
-    const w = waitingOnYou(db, NOW);
-    expect(w.map((x) => x.personId)).toEqual([sam, ana]);
-    expect(w[0]!.preview).toBe('Dinner Friday?');
-    expect(w[0]!.address).toBe('5125550100');
-    expect(w[1]!.kind).toBe('missed_call');
-    expect(commsStatus(db).waiting).toBe(2);
-  });
-
-  it('drops someone once you reply, log a touch, or say Done (and Undo brings them back)', () => {
-    const sam = person('Sam', '5125550100', 'sam@example.com');
-    const ana = person('Ana', '5125550122');
-    const bo = person('Bo', '5125550133');
-    ingestComms(
-      db,
-      {
-        threads: [
-          { handle: '5125550100', lastInAt: at(-2) },
-          { handle: '5125550122', lastInAt: at(-2) },
-          { handle: '5125550133', lastInAt: at(-2) },
-        ],
-      },
-      { now: NOW },
-    );
-    // Sam: you answered by email.
-    ingestComms(db, { threads: [{ handle: 'sam@example.com', lastOutAt: at(-1) }] }, { now: NOW });
-    // Ana: you logged a call.
-    m.logTouch(db, { personIds: [ana], kind: 'call', occurredAt: new Date(at(-1)) });
-    expect(waitingOnYou(db, NOW).map((x) => x.personId)).toEqual([bo]);
-    const before = dismissWaiting(db, bo, NOW);
-    expect(waitingOnYou(db, NOW)).toEqual([]);
-    restoreWaiting(db, before);
-    expect(waitingOnYou(db, NOW).map((x) => x.personId)).toEqual([bo]);
-    // A new message after Done brings them back too.
-    dismissWaiting(db, bo, new Date(at(-1)));
-    ingestComms(db, { threads: [{ handle: '5125550133', lastInAt: at(0, 11) }] }, { now: NOW });
-    expect(waitingOnYou(db, NOW).map((x) => x.personId)).toEqual([bo]);
-    void sam;
-  });
-
-  it('never moves a thread backwards', () => {
-    person('Sam', '5125550100');
-    ingestComms(
-      db,
-      { threads: [{ handle: '5125550100', lastInAt: at(-1), lastInPreview: 'new' }] },
-      { now: NOW },
-    );
-    ingestComms(
-      db,
-      { threads: [{ handle: '5125550100', lastInAt: at(-5), lastInPreview: 'old' }] },
-      { now: NOW },
-    );
-    expect(waitingOnYou(db, NOW)[0]!.preview).toBe('new');
-  });
-
-  it('forgets messages older than 30 days', () => {
-    person('Sam', '5125550100');
-    ingestComms(db, { threads: [{ handle: '5125550100', lastInAt: at(-45) }] }, { now: NOW });
-    expect(waitingOnYou(db, NOW)).toEqual([]);
-  });
-});
-
-describe('text your CRM', () => {
-  it('turns notes to yourself into capture suggestions, once', () => {
-    const r = ingestComms(
-      db,
-      {
-        captures: [
-          { id: 'g1', at: at(0, 9), text: 'Met Jess at Blue Bottle, moving to Austin' },
-          { id: 'g2', at: at(0, 9), text: 'met jess at blue bottle,  moving to Austin' }, // the received copy
-          { id: 'g3', at: at(-10), text: 'too old' },
-          { id: 'g4', at: at(0, 9), text: '   ' },
-        ],
-      },
-      { now: NOW },
-    );
-    expect(r.captures).toBe(1);
+  it('finds people by email or by phone in any format, and only adds what they lack', () => {
+    const a = m.createPerson(db, { firstName: 'Ana', email: 'Ana@Example.com' });
+    const b = m.createPerson(db, { firstName: 'Ben', phone: '(512) 555-0199' });
     expect(
-      ingestComms(db, { captures: [{ id: 'g1', at: at(0, 9), text: 'x' }] }, { now: NOW }).captures,
-    ).toBe(0);
-    const [s] = pendingSuggestions(db, 'capture');
-    expect(s!.payload.text).toBe('Met Jess at Blue Bottle, moving to Austin');
-    expect(pendingCounts(db).capture).toBe(1);
-    expect(() => acceptSuggestion(db, s!.id)).toThrow(m.InputError);
-    expect(finishCapture(db, s!.id, { now: NOW })).toBe(true);
-    expect(pendingCounts(db).capture).toBe(0);
+      findPersonForSubject(
+        db,
+        subject({ contactId: null, phones: [], emails: ['ana@example.com'] }),
+      ),
+    ).toBe(a);
     expect(
-      db.select().from(syncSuggestions).where(eq(syncSuggestions.id, s!.id)).get()!.status,
-    ).toBe('accepted');
+      findPersonForSubject(db, subject({ contactId: null, phones: ['+1 512-555-0199'] })),
+    ).toBe(b);
+    expect(
+      findPersonForSubject(db, subject({ contactId: null, phones: ['+15125550000'] })),
+    ).toBeNull();
+
+    const res = upsertCommsContact(
+      db,
+      subject({
+        contactId: 'con_b',
+        phones: ['+15125550199', '+15125550111'],
+        emails: ['ben@x.com'],
+      }),
+      {},
+      BASE,
+    );
+    expect(res).toMatchObject({ externalId: b, created: false });
+    const values = db
+      .select({ v: contactMethods.value })
+      .from(contactMethods)
+      .where(eq(contactMethods.personId, b))
+      .all()
+      .map((r) => r.v)
+      .sort();
+    expect(values).toEqual(['(512) 555-0199', '+15125550111', 'ben@x.com']);
+  });
+
+  it('ignores people in the trash and refuses to add when that is switched off', () => {
+    const p = m.createPerson(db, { firstName: 'Gone', phone: '+15125550100' });
+    m.updatePerson(db, p, { deletedAt: new Date() });
+    expect(findPersonForSubject(db, subject({ contactId: null }))).toBeNull();
+    expect(() => upsertCommsContact(db, subject(), { createPeople: false }, BASE)).toThrow(
+      /turned off/,
+    );
+  });
+
+  it('logs a closed conversation once as a text touch, skipping internal notes', () => {
+    const { externalId } = upsertCommsContact(db, subject(), {}, BASE);
+    const now = new Date('2026-12-16T00:00:00Z');
+    const first = logCommsConversation(db, externalId, log(), {}, now);
+    expect(first.touchId).toBeTruthy();
+    const list = touchesOf(externalId);
+    expect(list).toHaveLength(1);
+    expect(list[0]!.kind).toBe('text');
+    expect(list[0]!.at.toISOString()).toBe('2026-12-10T10:05:00.000Z');
+    expect(list[0]!.body).toContain('[Comms #42](http://comms.test/c/cnv_1)');
+    expect(list[0]!.body).toContain('**Them:** Hi there!');
+    expect(list[0]!.body).toContain('**Alex:** Hello Sarah');
+    expect(list[0]!.body).not.toContain('internal');
+    const p = db.select().from(people).where(eq(people.id, externalId)).get()!;
+    expect(p.lastTouchAt?.toISOString()).toBe('2026-12-10T10:05:00.000Z');
+
+    // A retry of the same stretch doesn't log twice.
+    expect(logCommsConversation(db, externalId, log(), {}, now).skipped).toBe('already');
+    expect(touchesOf(externalId)).toHaveLength(1);
+    expect(commsCounts(db).logged).toBe(1);
+
+    // Turned off, or nothing said: nothing logged.
+    expect(
+      logCommsConversation(
+        db,
+        externalId,
+        log({ conversationId: 'cnv_2' }),
+        { logConversations: 'off' },
+        now,
+      ).skipped,
+    ).toBe('off');
+    expect(
+      logCommsConversation(db, externalId, log({ conversationId: 'cnv_3', messages: [] }), {}, now)
+        .skipped,
+    ).toBe('empty');
+    expect(
+      logCommsConversation(db, 'per_missing', log({ conversationId: 'cnv_4' }), {}, now).skipped,
+    ).toBe('gone');
+  });
+
+  it('never logs a touch in the future', () => {
+    const { externalId } = upsertCommsContact(db, subject(), {}, BASE);
+    const now = new Date('2026-12-01T00:00:00Z');
+    logCommsConversation(db, externalId, log(), {}, now);
+    expect(touchesOf(externalId)[0]!.at.toISOString()).toBe(now.toISOString());
+  });
+
+  it('keeps long conversations short', () => {
+    const messages = Array.from({ length: 40 }, (_, i) => ({
+      at: `2026-12-10T10:${String(i).padStart(2, '0')}:00.000Z`,
+      direction: 'inbound' as const,
+      author: 'S',
+      text: 'y'.repeat(600),
+    }));
+    const body = conversationBody(log({ messages }));
+    expect(body).toContain('40 messages');
+    expect(body).toContain('… 10 earlier');
+    expect(body.split('\n').filter((l) => l.startsWith('- **'))).toHaveLength(30);
+    expect(body).toContain('…');
   });
 });
 
-describe('circle suggestions', () => {
-  it('ranks by real contact and suggests moves, which Undo reverses', () => {
-    const tiers = db.select().from(circles).orderBy(asc(circles.sort)).all();
-    expect(tiers.length).toBeGreaterThanOrEqual(3);
-    const best = person('Best', '5125550100');
-    const often = person('Often', '5125550122');
-    const once = person('Once', '5125550133');
-    const never = person('Never', '5125550144');
-    m.setPersonCircle(db, never, tiers[0]!.id);
-    m.setPersonCircle(db, best, tiers[2]!.id);
-    const days = [];
-    for (let i = 1; i <= 40; i++)
-      days.push({
-        handle: '5125550100',
-        day: day(-i),
-        channel: 'message' as const,
-        inbound: 5,
-        outbound: 5,
-      });
-    for (let i = 1; i <= 3; i++)
-      days.push({
-        handle: '5125550122',
-        day: day(-i * 7),
-        channel: 'message' as const,
-        inbound: 1,
-        outbound: 1,
-      });
-    ingestComms(db, { days }, { now: NOW });
-    m.logTouch(db, { personIds: [once], kind: 'meet', occurredAt: new Date(at(-200)) });
+describe('CRM → Comms', () => {
+  it('sends only linked people changed since the cursor, with their current company', () => {
+    const now = new Date();
+    const { externalId: linked } = upsertCommsContact(db, subject(), {}, BASE);
+    m.createPerson(db, { firstName: 'Unlinked', phone: '+15125550123' });
 
-    const s = suggestCircles(db, NOW, { inner: 1, close: 5 });
-    expect(s.usedMessages).toBe(true);
-    const to = new Map(s.moves.map((x) => [x.personId, x.toId]));
-    expect(to.get(best)).toBe(tiers[0]!.id);
-    expect(to.get(often)).toBe(tiers[1]!.id);
-    expect(to.get(once)).toBe(tiers[2]!.id);
-    expect(to.has(never)).toBe(false); // no contact: left alone
-    expect(s.moves.find((x) => x.personId === best)!.why).toMatch(
-      /In touch \d+ days of the last 90/,
-    );
+    const first = pullCommsContacts(db, null, {}, BASE, now);
+    expect(first.contacts.map((c) => c.externalId)).toEqual([linked]);
+    expect(first.contacts[0]).toMatchObject({
+      name: 'Sarah Lindqvist',
+      company: 'Figma',
+      phones: ['+15125550100'],
+      url: `${BASE}/people/${linked}`,
+    });
+    expect(first.hasMore).toBe(false);
 
-    const before = applyCircleMoves(
-      db,
-      s.moves.map((x) => ({ personId: x.personId, circleId: x.toId })),
-    );
-    expect(db.select().from(people).where(eq(people.id, best)).get()!.circleId).toBe(tiers[0]!.id);
-    expect(suggestCircles(db, NOW, { inner: 1, close: 5 }).moves).toEqual([]);
-    restoreCircles(db, before);
-    expect(db.select().from(people).where(eq(people.id, best)).get()!.circleId).toBe(tiers[2]!.id);
+    // Nothing changed: nothing sent.
+    const second = pullCommsContacts(db, first.cursor, {}, BASE, now);
+    expect(second.contacts).toEqual([]);
+
+    // A rename shows up next time.
+    const later = new Date(Date.now() + 5);
+    while (Date.now() < later.getTime()) {
+      /* let the clock move so updated_at is newer */
+    }
+    m.updatePerson(db, linked, { firstName: 'Sara' });
+    const third = pullCommsContacts(db, first.cursor, {}, BASE, now);
+    expect(third.contacts.map((c) => c.name)).toEqual(['Sara Lindqvist']);
+
+    expect(pullCommsContacts(db, null, { pullContacts: false }, BASE, now).contacts).toEqual([]);
   });
 
-  it('works from touches alone', () => {
-    const a = person('A');
-    for (let i = 1; i <= 6; i++)
-      m.logTouch(db, { personIds: [a], kind: 'call', occurredAt: new Date(at(-i * 3)) });
-    const s = suggestCircles(db, NOW);
-    expect(s.usedMessages).toBe(false);
-    expect(s.moves[0]?.personId).toBe(a);
+  it('pages through many people without repeats, even when they changed in the same instant', () => {
+    const at = new Date();
+    for (let i = 0; i < 230; i++) {
+      upsertCommsContact(
+        db,
+        subject({
+          contactId: `con_${i}`,
+          name: `P ${i}`,
+          phones: [`+1512555${String(i).padStart(4, '0')}`],
+        }),
+        {},
+        BASE,
+      );
+    }
+    // Same updated_at for everyone, like a bulk edit.
+    db.update(people).set({ updatedAt: at }).run();
+    const seen = new Set<string>();
+    let cursor: string | null = null;
+    let pages = 0;
+    for (;;) {
+      const res = pullCommsContacts(db, cursor, {}, BASE, new Date(at.getTime() + 1000));
+      res.contacts.forEach((c) => {
+        expect(seen.has(c.externalId)).toBe(false);
+        seen.add(c.externalId);
+      });
+      cursor = res.cursor;
+      pages++;
+      if (!res.hasMore) break;
+    }
+    expect(seen.size).toBe(230);
+    expect(pages).toBe(3);
+  });
+});
+
+describe('the card in Comms', () => {
+  it('shows circle, last touch, what to bring up, and nothing for strangers', () => {
+    const { externalId } = upsertCommsContact(db, subject(), {}, BASE);
+    m.addTalkingPoint(db, externalId, 'Ask about the Lisbon trip');
+    const none = lookupForComms(
+      db,
+      subject({ contactId: null, phones: ['+19999999999'] }),
+      {},
+      BASE,
+    );
+    expect(none.cards).toEqual([]);
+
+    const res = lookupForComms(db, subject(), {}, BASE);
+    expect(res.cards).toHaveLength(1);
+    const card = res.cards[0]!;
+    expect(card.title).toBe('Sarah Lindqvist');
+    expect(card.url).toBe(`${BASE}/people/${externalId}`);
+    expect(card.fields).toContainEqual({ label: 'Last in touch', value: 'Never' });
+    expect(card.fields).toContainEqual({ label: 'Company', value: 'Figma' });
+    expect(card.items).toEqual([{ title: 'Ask about the Lisbon trip' }]);
+    expect(res.summary).toContain('Ask about the Lisbon trip');
+
+    expect(lookupForComms(db, subject(), { showCard: false }, BASE).cards).toEqual([]);
+  });
+});
+
+describe('the endpoint', () => {
+  async function call(body: unknown, opts: { secret?: string; header?: string } = {}) {
+    const raw = JSON.stringify(body);
+    const req = new Request(`${BASE}/api/comms`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'comms-signature': opts.header ?? signCommsPayload(opts.secret ?? SECRET, raw),
+        'comms-app-url': 'http://comms.test/',
+      },
+      body: raw,
+    });
+    const res = await handleCommsRequest(req, { db, appSecret: APP_SECRET, baseUrl: BASE });
+    return { status: res.status, json: (await res.json()) as Record<string, unknown> };
+  }
+
+  it('serves a manifest Comms accepts', async () => {
+    const res = await handleCommsRequest(new Request(`${BASE}/api/comms`), {
+      db,
+      appSecret: APP_SECRET,
+      baseUrl: BASE,
+    });
+    const manifest = (await res.json()) as ReturnType<typeof commsManifest>;
+    expect(manifest.id).toMatch(/^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$/);
+    expect(manifest.category).toBe('crm');
+    expect(manifest.capabilities).toEqual(['lookup', 'crm']);
+    expect('remote' in manifest).toBe(false); // Comms uses the URL it fetched
+    for (const f of manifest.settings) {
+      expect(f.key).toMatch(/^[a-zA-Z][a-zA-Z0-9_]*$/);
+      if (f.type === 'select') expect(f.options?.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('refuses everything until connected, and bad signatures after', async () => {
+    expect((await call({ type: 'test' })).status).toBe(401);
+    saveCommsSecret(db, SECRET, APP_SECRET);
+    expect(commsSecret(db, APP_SECRET)).toBe(SECRET);
+    expect((await call({ type: 'test' }, { secret: 'cps_wrong_secret_000000' })).status).toBe(401);
+    expect((await call({ type: 'test' }, { header: 't=1,v1=00' })).status).toBe(401);
+    const ok = await call({ type: 'test' });
+    expect(ok.status).toBe(200);
+    expect(ok.json.ok).toBe(true);
+    expect(commsState(db).commsUrl).toBe('http://comms.test');
+    expect(commsState(db).lastType).toBe('test');
+  });
+
+  it('runs a whole close-a-conversation round trip', async () => {
+    saveCommsSecret(db, SECRET, APP_SECRET);
+    const up = await call({ type: 'crm.upsertContact', settings: {}, subject: subject() });
+    expect(up.status).toBe(200);
+    const personId = up.json.externalId as string;
+    const logged = await call({
+      type: 'crm.logConversation',
+      settings: {},
+      externalId: personId,
+      log: log(),
+    });
+    expect(logged).toEqual({ status: 200, json: { ok: true } });
+    expect(touchesOf(personId)).toHaveLength(1);
+    const card = await call({ type: 'lookup', settings: {}, subject: subject() });
+    expect((card.json.cards as unknown[]).length).toBe(1);
+    const pulled = await call({ type: 'crm.pullContacts', settings: {}, cursor: null });
+    expect((pulled.json.contacts as unknown[]).length).toBe(1);
+
+    const refused = await call({
+      type: 'crm.upsertContact',
+      settings: { createPeople: false },
+      subject: subject({ contactId: 'con_new', phones: ['+14155550000'], name: 'New' }),
+    });
+    expect(refused.status).toBe(422);
+    expect(commsState(db).lastError).toMatch(/turned off/);
+    expect((await call({ type: 'nope' })).status).toBe(400);
   });
 });

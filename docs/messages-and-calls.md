@@ -22,7 +22,7 @@ For people: open the Mac app, **Messages & Calls**, turn on Full Disk Access
 
 - **People are matched by phone or email** on their page: phones on the
   last 10 digits, emails lowercased (`handleKey` / `methodKey` in
-  `apps/web/src/server/model/comms.ts`). Strangers and short codes are
+  `apps/web/src/server/model/messages.ts`). Strangers and short codes are
   counted but never shown.
 - **Backfill:** the first sync counts the last year (for circle
   suggestions) but logs touches only from 30 days before it
@@ -46,16 +46,16 @@ For people: open the Mac app, **Messages & Calls**, turn on Full Disk Access
 
 ## How it fits together
 
-| Piece                                                             | File                                                       |
-| ----------------------------------------------------------------- | ---------------------------------------------------------- |
-| Reading `chat.db` and `CallHistory.storedata` (SQLite, read-only) | `apps/mac/Sources/CRMMac/CommsReader.swift`                |
-| Every-minute sync, cursors, switches (UserDefaults)               | `apps/mac/Sources/CRMMac/CommsSync.swift`                  |
-| The screen and Full Disk Access steps                             | `apps/mac/Sources/CRMMac/CommsScreen.swift`                |
-| `--self-test` against made-up databases                           | `apps/mac/Sources/CRMMac/CommsSelfTest.swift`              |
-| `POST /api/local/comms/sync`, `GET /api/local/comms`              | `apps/web/src/app/api/local/[...path]/route.ts`            |
-| Storing, touches, Waiting on you, captures                        | `apps/web/src/server/model/comms.ts`                       |
-| Circle ranking                                                    | `apps/web/src/server/model/circle-suggest.ts`              |
-| Tables                                                            | `packages/db/src/schema/comms.ts` (migration `0006_comms`) |
+| Piece                                                             | File                                                                   |
+| ----------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Reading `chat.db` and `CallHistory.storedata` (SQLite, read-only) | `apps/mac/Sources/CRMMac/CommsReader.swift`                            |
+| Every-minute sync, cursors, switches (UserDefaults)               | `apps/mac/Sources/CRMMac/CommsSync.swift`                              |
+| The screen and Full Disk Access steps                             | `apps/mac/Sources/CRMMac/CommsScreen.swift`                            |
+| `--self-test` against made-up databases                           | `apps/mac/Sources/CRMMac/CommsSelfTest.swift`                          |
+| `POST /api/local/comms/sync`, `GET /api/local/comms`              | `apps/web/src/app/api/local/[...path]/route.ts`                        |
+| Storing, touches, Waiting on you, captures                        | `apps/web/src/server/model/messages.ts`                                |
+| Circle ranking                                                    | `apps/web/src/server/model/circle-suggest.ts`                          |
+| Tables                                                            | `packages/db/src/schema/messages.ts` (migration `0006_messages_calls`) |
 
 Messages' database keeps newer messages' text only in `attributedBody`, an
 archived `NSAttributedString`; `CommsReader.attributedBodyText` pulls the

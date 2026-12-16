@@ -22,7 +22,7 @@ import {
   type CalendarEvent,
 } from '@/server/model/sync';
 import { ackMac, pendingForMac } from '@/server/notify/engine';
-import { commsStatus, ingestComms, type CommsPayload } from '@/server/model/comms';
+import { commsStatus, ingestComms, type CommsPayload } from '@/server/model/messages';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -48,7 +48,7 @@ export const dynamic = 'force-dynamic';
  * server/model/sync.ts); nothing about a person changes until it's accepted.
  *   GET  comms             Messages & calls: last sync, people waiting on you
  *   POST comms/sync        { days, threads, calls, captures } from Messages and
- *                          the call history (server/model/comms.ts)
+ *                          the call history (server/model/messages.ts)
  *   GET  notifications     notifications to show now (digest, reminders, birthdays)
  *   POST notifications/ack { ids } shown; don't send again
  */

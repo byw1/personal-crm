@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { db } from '@/server/db';
-import { commsStatus, waitingOnYou, WAITING_DAYS } from '@/server/model/comms';
-import { WaitingList } from '@/components/comms';
+import { commsStatus, waitingOnYou, WAITING_DAYS } from '@/server/model/messages';
+import { WaitingList } from '@/components/messages';
 import { Section, Tip } from '@/components/ui';
 
 export const metadata = { title: 'Waiting on you' };

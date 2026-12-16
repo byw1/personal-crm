@@ -11,8 +11,8 @@ import {
   upcomingDates,
 } from '@/server/model/today';
 import { pendingCounts } from '@/server/model/sync';
-import { waitingOnYou } from '@/server/model/comms';
-import { WaitingList } from '@/components/comms';
+import { waitingOnYou } from '@/server/model/messages';
+import { WaitingList } from '@/components/messages';
 import { AddReminderForm, DueList, ReminderList } from '@/components/check-in';
 import { QuickCapture } from '@/components/quick-capture';
 import { aiFeatures } from '@/server/ai/runtime';

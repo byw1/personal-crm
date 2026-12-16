@@ -20,7 +20,7 @@ import {
   type Database,
 } from '@crm/db';
 import { fullName } from '@crm/core';
-import { personByHandle } from './comms';
+import { personByHandle } from './messages';
 
 export interface CircleTierSizes {
   /** How many people the closest circle should hold at most. */

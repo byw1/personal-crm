@@ -3,49 +3,40 @@
 import { revalidatePath } from 'next/cache';
 import { db } from './db';
 import { requireUser } from './session';
-import { rememberUndo, type UndoResult } from './undo';
-import { dismissWaiting, finishCapture, restoreWaiting } from './model/comms';
-import { applyCircleMoves, restoreCircles } from './model/circle-suggest';
+import { appSecret } from './ai/runtime';
+import {
+  commsState,
+  disconnectComms,
+  saveCommsSecret,
+  SECRET_PREFIX,
+  type CommsState,
+} from './comms/settings';
 
-/** Waiting on you, circle suggestions, and texts to yourself. */
+export type CommsResult = { ok: true; value: CommsState } | { ok: false; error: string };
 
-const WAITING_PATHS = ['/', '/waiting'];
-
-export async function dismissWaitingAction(personId: string): Promise<UndoResult> {
+/** Save the signing secret Comms showed when the CRM was installed there. */
+export async function saveCommsSecretAction(secret: string): Promise<CommsResult> {
   await requireUser();
-  const before = dismissWaiting(db(), String(personId));
-  for (const p of WAITING_PATHS) revalidatePath(p);
-  return {
-    message: 'Marked done.',
-    undo: before.length ? rememberUndo(() => restoreWaiting(db(), before), WAITING_PATHS) : null,
-  };
+  const s = secret.trim();
+  if (!s.startsWith(SECRET_PREFIX) || s.length < 20 || /\s/.test(s)) {
+    return {
+      ok: false,
+      error: `That doesn’t look like a Comms signing secret. It starts with ${SECRET_PREFIX} and Comms shows it once, right after you install the app.`,
+    };
+  }
+  const value = saveCommsSecret(db(), s, appSecret());
+  revalidatePath('/settings/comms');
+  return { ok: true, value };
 }
 
-const CIRCLE_PATHS = ['/circles', '/circles/suggest', '/people', '/'];
-
-export async function applyCirclesAction(
-  moves: { personId: string; circleId: string }[],
-): Promise<UndoResult> {
+export async function disconnectCommsAction(): Promise<CommsResult> {
   await requireUser();
-  if (!Array.isArray(moves) || moves.length === 0)
-    return { message: 'Pick someone to move first.', undo: null };
-  const clean = moves
-    .filter((m) => m && typeof m.personId === 'string' && typeof m.circleId === 'string')
-    .slice(0, 5000);
-  const before = applyCircleMoves(db(), clean);
-  for (const p of CIRCLE_PATHS) revalidatePath(p);
-  const n = before.length;
-  return {
-    message: `Moved ${n} ${n === 1 ? 'person' : 'people'}.`,
-    undo: n ? rememberUndo(() => restoreCircles(db(), before), CIRCLE_PATHS) : null,
-  };
+  const value = disconnectComms(db());
+  revalidatePath('/settings/comms');
+  return { ok: true, value };
 }
 
-/** A note you texted yourself was saved from the capture box: take it off the list. */
-export async function finishCaptureAction(id: string, touchId: string | null): Promise<UndoResult> {
+export async function loadCommsState(): Promise<CommsState> {
   await requireUser();
-  finishCapture(db(), String(id), { touchId: typeof touchId === 'string' ? touchId : null });
-  revalidatePath('/suggestions');
-  revalidatePath('/');
-  return { message: 'Saved.', undo: null };
+  return commsState(db());
 }

@@ -24,6 +24,11 @@ import {
 } from '@/components/ui';
 import { onboardingState } from '@/server/model/onboarding';
 import { SampleBanner, Tour, WelcomeCard } from '@/components/onboarding';
+import { isOverloaded } from '@crm/core/shared';
+import { defaultLoopDay, listOpenLoops, scanOpenLoops } from '@/server/model/loops';
+import { loopSettings } from '@/server/model/loop-settings';
+import { planEvenOut } from '@/server/model/load';
+import { ClaudeLoopsButton, EvenOutCard, OpenLoops } from '@/components/smart-loop';
 
 export const metadata = { title: 'Today' };
 
@@ -77,6 +82,20 @@ export default async function TodayPage({
   const suggestions = pendingCounts(d);
   const onboarding = onboardingState(d);
   const showWelcome = !onboarding.welcomeDismissed && (total === 0 || onboarding.sample.loaded);
+  const loop = loopSettings(d);
+  if (loop.findLoops) {
+    // Reads only what's new since the last look; never let it break Today.
+    try {
+      scanOpenLoops(d, now, today);
+    } catch (err) {
+      console.error('[loops] scan failed:', err);
+    }
+  }
+  const loops = loop.findLoops ? listOpenLoops(d, { limit: 8 }) : [];
+  const evenOut = isOverloaded(due.length, loop.perDay)
+    ? planEvenOut(d, now, today, loop.perDay)
+    : null;
+  const ai = aiFeatures();
 
   return (
     <div className="space-y-6">
@@ -126,7 +145,7 @@ export default async function TodayPage({
       ) : null}
 
       <div data-tour="quick-capture">
-        <QuickCapture autoFocus={false} ai={aiFeatures().capture} />
+        <QuickCapture autoFocus={false} ai={ai.capture} />
       </div>
 
       {suggestions.total > 0 ? (
@@ -173,6 +192,9 @@ export default async function TodayPage({
 
       <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
         <div className="min-w-0 space-y-6">
+          {evenOut && evenOut.moves.length > 0 ? (
+            <EvenOutCard dueToday={due.length} perDay={loop.perDay} lastDay={evenOut.lastDay} />
+          ) : null}
           <div data-tour="due">
             <Section
               title={`Check in with${due.length ? ` · ${due.length}` : ''}`}
@@ -226,6 +248,30 @@ export default async function TodayPage({
               ) : null}
             </Section>
           </div>
+
+          {loop.findLoops && total > 0 ? (
+            <Section
+              title={`Open loops${loops.length ? ` · ${loops.length}` : ''}`}
+              action={ai.loops ? <ClaudeLoopsButton /> : null}
+            >
+              <OpenLoops
+                today={today}
+                loops={loops.map((l) => ({
+                  id: l.id,
+                  title: l.title,
+                  quote: l.quote,
+                  dueOn: l.dueOn,
+                  remindOn: defaultLoopDay(l, today),
+                  foundBy: l.foundBy,
+                  sourceKind: l.sourceKind,
+                  person: l.person ? { id: l.person.id, name: l.person.name } : null,
+                }))}
+                empty={
+                  <Tip tip="Promises you write in notes or touch logs, like “I’ll send her the deck Friday”, show up here so they don’t slip. One tap turns one into a reminder." />
+                }
+              />
+            </Section>
+          ) : null}
 
           <Section title={`Reminders${reminders.length ? ` · ${reminders.length}` : ''}`}>
             <ReminderList

@@ -4,6 +4,13 @@ import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { bestScore } from '@/lib/fuzzy';
 import { shortcutLabel } from '@/lib/shortcuts';
 import { paletteSearch, quickAddPerson, type PaletteHit } from '@/server/shell-actions';
+import {
+  aiPreviewActAction,
+  previewActAction,
+  runActAction,
+  type ActPreview,
+} from '@/server/loop-actions';
+import { ACT_EXAMPLES, looksLikeAct } from '@crm/core/shared';
 import { useCommands } from './provider';
 import { pushRecent, readRecents, type Recent } from './recents';
 import type { Command } from './types';
@@ -24,6 +31,7 @@ interface Row {
 }
 
 const GROUP_ORDER = [
+  'Do',
   'Recent',
   'People',
   'Companies',
@@ -42,6 +50,8 @@ export function Palette() {
   const { commands, ctx, paletteOpen, initialQuery } = useCommands();
   const [query, setQuery] = useState('');
   const [hits, setHits] = useState<PaletteHit[]>([]);
+  // A bulk command the query reads as ("snooze all Network till January").
+  const [act, setAct] = useState<ActPreview | null>(null);
   // The query `hits` answer. Until it catches up with what's typed, Enter
   // waits, so "jane⏎" opens Jane instead of adding a second Jane.
   const [hitsFor, setHitsFor] = useState('');
@@ -60,6 +70,7 @@ export function Palette() {
     if (!paletteOpen) return;
     setQuery(initialQuery);
     setHits([]);
+    setAct(null);
     setError(null);
     setActive(0);
     setRecents(readRecents());
@@ -72,14 +83,19 @@ export function Palette() {
     const q = query.trim();
     if (!q) {
       setHits([]);
+      setAct(null);
       setHitsFor('');
       return;
     }
     let stale = false;
     const t = setTimeout(async () => {
-      const res = await paletteSearch(q).catch(() => []);
+      const [res, preview] = await Promise.all([
+        paletteSearch(q).catch(() => []),
+        looksLikeAct(q) ? previewActAction(q).catch(() => null) : Promise.resolve(null),
+      ]);
       if (stale) return;
       setHits(res);
+      setAct(preview);
       setHitsFor(q);
     }, 90);
     return () => {
@@ -124,6 +140,60 @@ export function Palette() {
       return [...recentRows, ...cmdRows];
     }
 
+    const actRows: Row[] = [];
+    if (act?.kind === 'command') {
+      const token = act.token;
+      actRows.push({
+        key: `act:${token}`,
+        group: 'Do',
+        title: act.title,
+        subtitle: act.count
+          ? 'Press Enter to do it. You can undo it after.'
+          : 'Nobody matches that yet.',
+        perform: async () => {
+          if (!act.count) {
+            setError('Nobody matches that. Check the circle, tag or company name.');
+            return;
+          }
+          ctx.closePalette();
+          const r = await runActAction(token);
+          ctx.toast(r);
+        },
+      });
+    } else if (act?.kind === 'none' && looksLikeAct(q)) {
+      if (act.ai) {
+        actRows.push({
+          key: 'act:ai',
+          group: 'Do',
+          title: `Ask Claude to do “${q}”`,
+          subtitle: 'Shows what would change first. Nothing happens until you press Enter again.',
+          perform: async () => {
+            const res = await aiPreviewActAction(q);
+            if (res.kind === 'error') setError(res.error);
+            else setAct(res);
+          },
+        });
+      } else {
+        for (const ex of ACT_EXAMPLES.slice(0, 3)) {
+          actRows.push({
+            key: `act:example:${ex}`,
+            group: 'Do',
+            title: `Try: ${ex}`,
+            subtitle: 'Use your own circle, tag, company or city names.',
+            perform: () => setQuery(ex),
+          });
+        }
+      }
+    }
+    if (/\?$|^(who|which|anyone|anybody|what)\b/i.test(q) && q.split(/\s+/).length >= 3) {
+      actRows.push({
+        key: 'meaning',
+        group: 'Do',
+        title: `Search notes by meaning: “${q}”`,
+        perform: () => go(`/people/meaning?q=${encodeURIComponent(q)}`),
+      });
+    }
+
     const hitRows: Row[] = hits.map((h) => ({
       key: `${h.kind}:${h.id}`,
       group: h.kind === 'person' ? 'People' : h.kind === 'company' ? 'Companies' : 'Notes',
@@ -151,7 +221,7 @@ export function Palette() {
     const exactPerson = hits.some(
       (h) => h.kind === 'person' && h.title.toLowerCase() === q.toLowerCase(),
     );
-    if (looksLikeName && !exactPerson) {
+    if (looksLikeName && !exactPerson && act?.kind !== 'command') {
       extra.push({
         key: 'quick-add',
         group: 'Create',
@@ -174,11 +244,16 @@ export function Palette() {
       perform: () => go(`/people?q=${encodeURIComponent(q)}`),
     });
 
-    return topCmd ? [...cmdRows, ...hitRows, ...extra] : [...hitRows, ...cmdRows, ...extra];
+    // A command the words read as goes first: that's what was typed.
+    const doFirst = actRows.filter((r) => r.key !== 'meaning');
+    const meaning = actRows.filter((r) => r.key === 'meaning');
+    return topCmd
+      ? [...doFirst, ...cmdRows, ...hitRows, ...meaning, ...extra]
+      : [...doFirst, ...hitRows, ...cmdRows, ...meaning, ...extra];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, hits, commands, recents, ctx]);
+  }, [query, hits, act, commands, recents, ctx]);
 
-  useEffect(() => setActive(0), [query, hits]);
+  useEffect(() => setActive(0), [query, hits, act]);
   const searching = query.trim() !== '' && hitsFor !== query.trim();
   useEffect(() => {
     listRef.current
@@ -248,7 +323,7 @@ export function Palette() {
               setEnterQueued(false);
             }}
             onKeyDown={onKeyDown}
-            placeholder="Find someone, or type a command…"
+            placeholder="Find someone, or type a command like “snooze Network till January”…"
             aria-label="Search people, companies, notes and commands"
             aria-controls="palette-list"
             aria-activedescendant={rows[active] ? `palette-row-${active}` : undefined}

@@ -57,7 +57,8 @@ const NUMBER_WORDS: Record<string, number> = {
 
 const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 
-const WHEN =
+/** A "when" phrase: in 2 weeks, tomorrow, next month, Friday. Groups feed `whenToDay`. */
+export const WHEN =
   '(?:in\\s+(?<n>\\d+|an?|one|two|three|four|five|six|(?:a\\s+)?couple(?:\\s+of)?|(?:a\\s+)?few)\\s+(?<unit>days?|weeks?|months?)' +
   '|(?<tomorrow>tomorrow)|next\\s+(?<next>week|month|' +
   WEEKDAYS.join('|') +
@@ -75,7 +76,7 @@ const FOLLOW_UP = new RegExp(
   'i',
 );
 
-function whenToDay(g: Record<string, string | undefined>, today: string): string | null {
+export function whenToDay(g: Record<string, string | undefined>, today: string): string | null {
   if (g.tomorrow) return addDays(today, 1);
   if (g.n && g.unit) {
     const raw = g.n.toLowerCase().replace(/\s+/g, ' ');

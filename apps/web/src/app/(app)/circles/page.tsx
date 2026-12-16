@@ -4,6 +4,8 @@ import { allCircles } from '@/server/people';
 import { db } from '@/server/db';
 import { CircleEditor } from '@/components/circle-editor';
 import { Section } from '@/components/ui';
+import { cadenceSuggestions } from '@/server/model/cadence-fit';
+import { CadenceFitList } from '@/components/smart-loop';
 
 export const metadata = { title: 'Circles' };
 
@@ -49,6 +51,23 @@ export default function CirclesPage() {
           yet, so they won’t come up on Today.
         </p>
       ) : null}
+      <Section id="fit" title="Cadences that fit">
+        <p className="mb-2 text-sm text-neutral-500">
+          How often you really talk to people, from the touches you’ve logged, next to how often
+          their cadence asks. Using one sets that person’s own cadence; their circle stays the same.
+        </p>
+        <CadenceFitList
+          fits={cadenceSuggestions(db(), new Date()).map((f) => ({
+            personId: f.personId,
+            name: f.name,
+            days: f.days,
+            usualGap: f.usualGap,
+            touches: f.touches,
+            current: f.current,
+            direction: f.direction,
+          }))}
+        />
+      </Section>
     </div>
   );
 }

@@ -28,6 +28,21 @@ export const AI_FEATURES = [
     label: 'Ask',
     help: 'Search in plain words: “founders in Austin I haven’t seen in 3 months”.',
   },
+  {
+    id: 'meaning',
+    label: 'Search by meaning',
+    help: 'Finds notes by what they mean: “who was thinking about leaving their job?”',
+  },
+  {
+    id: 'loops',
+    label: 'Open loops',
+    help: 'Spots promises in new notes (“I’ll send her the deck”) that the built-in rules miss.',
+  },
+  {
+    id: 'act',
+    label: '⌘K commands',
+    help: 'Understands bulk commands in your own words when the built-in ones don’t.',
+  },
 ] as const;
 export type AiFeature = (typeof AI_FEATURES)[number]['id'];
 

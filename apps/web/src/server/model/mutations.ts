@@ -23,6 +23,7 @@ import {
   reminders,
   sql,
   syncSuggestions,
+  openLoops,
   tags,
   talkingPoints,
   touchPeople,
@@ -991,6 +992,7 @@ export function mergePeople(
       .set({ personId: keepId })
       .where(eq(externalLinks.personId, dropId))
       .run();
+    t.update(openLoops).set({ personId: keepId }).where(eq(openLoops.personId, dropId)).run();
     t.update(syncSuggestions)
       .set({ personId: keepId })
       .where(eq(syncSuggestions.personId, dropId))

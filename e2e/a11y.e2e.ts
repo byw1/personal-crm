@@ -22,6 +22,9 @@ const PAGES = [
   '/settings/sign-in',
   '/settings/notifications',
   '/settings/backups',
+  '/settings/loop',
+  '/people/meaning',
+  '/people/meaning?q=who%20is%20moving',
 ];
 
 for (const scheme of ['light', 'dark'] as const) {

@@ -1,5 +1,6 @@
 import { NAV_ITEMS } from '../nav-items';
 import { logout } from '@/server/auth-actions';
+import { evenOutAction } from '@/server/loop-actions';
 import type { Command } from './types';
 
 /**
@@ -51,6 +52,37 @@ export const GLOBAL_COMMANDS: Command[] = [
     group: 'Lists',
     href: '/people/ask',
     keywords: ['ai', 'claude', 'search', 'question', 'find'],
+  },
+  {
+    id: 'people:meaning',
+    title: 'Search notes by meaning',
+    group: 'Lists',
+    href: '/people/meaning',
+    keywords: ['semantic', 'question', 'who was', 'find', 'notes', 'search'],
+  },
+  {
+    id: 'loop:even-out',
+    title: 'Even out check-ins over the coming days',
+    group: 'Daily loop',
+    run: async (ctx) => {
+      ctx.toast(await evenOutAction());
+      ctx.navigate('/');
+    },
+    keywords: ['load', 'spread', 'balance', 'too many', 'overwhelmed'],
+  },
+  {
+    id: 'loop:cadences',
+    title: 'Cadences that fit how often you really talk',
+    group: 'Daily loop',
+    href: '/circles#fit',
+    keywords: ['adaptive', 'rhythm', 'suggest', 'cadence'],
+  },
+  {
+    id: 'loop:cleanup',
+    title: 'Clean-up: duplicates, phone formats, stale people',
+    group: 'Daily loop',
+    href: '/settings/loop',
+    keywords: ['tidy', 'clean', 'nightly', 'duplicates', 'stale'],
   },
   {
     id: 'help:tour',

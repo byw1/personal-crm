@@ -11,6 +11,9 @@ anywhere until then.
 | Talk about next time | Person page         | Same as above                                                                            |
 | Check-in text        | Person page         | Same as above, plus the tone and topic you pick                                          |
 | Ask                  | People → ✨ Ask, ⌘K | Your question, and the names of your circles, tags, top cities, companies and job titles |
+| Search by meaning    | People → meaning    | Your question; then the text of up to 40 matching notes and touch logs, with names       |
+| Open loops           | Today, nightly      | Notes and touch logs written in the last two weeks, with the first name they're about    |
+| ⌘K commands          | ⌘K, "Ask Claude"    | The command you typed, and the names of your circles, companies, cities, tags and lists  |
 
 Phone numbers, emails and addresses are never sent.
 
@@ -32,4 +35,8 @@ Phone numbers, emails and addresses are never sent.
   drafted texts are copied or opened in Messages by you.
 - Model is picked in Settings (Opus 5.5 default; Sonnet 5.5, Haiku 5.5). Opus
   and Sonnet requests opt into Anthropic's server-side refusal fallback.
+- **Open loops, ⌘K commands, search by meaning** live in `server/ai/smart.ts`.
+  Claude's loops are kept only for entries it was shown; its ⌘K reading must
+  name circles, tags, companies and cities the CRM has, and shows a preview
+  you confirm; reranked search results are always real notes.
 - Tests use a fake `Complete` (`apps/web/test/ai.test.ts`); CI never calls out.

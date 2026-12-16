@@ -10,6 +10,7 @@ import {
   RELATIONSHIP_LABELS,
   timeAgo,
   type ContactKind,
+  todayIn,
 } from '@crm/core';
 import {
   completeTalkingPoint,
@@ -48,6 +49,10 @@ import { db } from '@/server/db';
 import { getPersonStats, type PersonStats } from '@/server/model/insights';
 import { CatchMeUp, DraftCheckIn, SuggestTalkingPoints } from '@/components/ai-assist';
 import { aiFeatures } from '@/server/ai/runtime';
+import { cadenceSuggestions } from '@/server/model/cadence-fit';
+import { defaultLoopDay, listOpenLoops, scanOpenLoops } from '@/server/model/loops';
+import { loopSettings } from '@/server/model/loop-settings';
+import { CadenceFitNudge, OpenLoops, type CadenceFitView } from '@/components/smart-loop';
 import { NoteCard } from '@/components/note-card';
 import { PageCommands } from '@/components/commands/page-commands';
 import { UndoButton } from '@/components/shell/toast';
@@ -103,6 +108,18 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   const who = p.nickname || p.firstName;
   const stats = getPersonStats(db(), id, data.cadence, new Date());
   const ai = aiFeatures();
+  const now = new Date();
+  const today = todayIn();
+  const findLoops = loopSettings(db()).findLoops;
+  if (findLoops) {
+    try {
+      scanOpenLoops(db(), now, today);
+    } catch (err) {
+      console.error('[loops] scan failed:', err);
+    }
+  }
+  const loops = findLoops ? listOpenLoops(db(), { personId: id }) : [];
+  const fit = cadenceSuggestions(db(), now, id)[0] ?? null;
   const phone = data.contacts.find((c) => c.kind === 'phone')?.value ?? null;
   return (
     <div className="space-y-6">
@@ -263,6 +280,25 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
             {ai.talk ? <SuggestTalkingPoints personId={id} /> : null}
           </Section>
 
+          {loops.length > 0 ? (
+            <Section title={`Open loops · ${loops.length}`}>
+              <OpenLoops
+                today={today}
+                showPerson={false}
+                loops={loops.map((l) => ({
+                  id: l.id,
+                  title: l.title,
+                  quote: l.quote,
+                  dueOn: l.dueOn,
+                  remindOn: defaultLoopDay(l, today),
+                  foundBy: l.foundBy,
+                  sourceKind: l.sourceKind,
+                  person: null,
+                }))}
+              />
+            </Section>
+          ) : null}
+
           <Section id="log-touch" title={`Log a touch with ${who}`}>
             <LogTouchForm
               personId={id}
@@ -301,7 +337,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
               <DraftCheckIn personId={id} firstName={who} phone={phone} />
             </Section>
           ) : null}
-          <TouchStats stats={stats} who={who} />
+          <TouchStats stats={stats} who={who} fit={fit} />
 
           <Section title="Contact">
             {data.contacts.length === 0 ? null : (
@@ -622,7 +658,15 @@ const every = (days: number) => {
 };
 
 /** A year of touches at a glance, and how the usual gap compares to their cadence. */
-function TouchStats({ stats: s, who }: { stats: PersonStats; who: string }) {
+function TouchStats({
+  stats: s,
+  who,
+  fit,
+}: {
+  stats: PersonStats;
+  who: string;
+  fit: CadenceFitView | null;
+}) {
   if (s.total === 0) return null;
   const gap = s.medianGap;
   const verdict =
@@ -691,6 +735,7 @@ function TouchStats({ stats: s, who }: { stats: PersonStats; who: string }) {
           </div>
         ) : null}
       </dl>
+      {fit ? <CadenceFitNudge fit={fit} firstName={who} /> : null}
     </Section>
   );
 }

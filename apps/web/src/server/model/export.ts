@@ -9,6 +9,8 @@ import {
   companies,
   companyTags,
   contactMethods,
+  emailMessages,
+  emailPeople,
   eq,
   importantDates,
   inArray,
@@ -54,6 +56,8 @@ export function exportJson(db: Database): string {
       note_mentions: db.select().from(noteMentions).all(),
       talking_points: db.select().from(talkingPoints).all(),
       reminders: db.select().from(reminders).all(),
+      email_messages: db.select().from(emailMessages).all(),
+      email_people: db.select().from(emailPeople).all(),
     },
   };
   return JSON.stringify(data, null, 2);

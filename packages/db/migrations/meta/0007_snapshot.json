@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "5b7eb468-0a45-494e-a225-890d276128aa",
+  "id": "9324694d-f33d-48db-a4d7-19da58ab3d58",
   "prevId": "0c6b2705-1784-4fa9-9159-cd36153da9bd",
   "tables": {
     "app_settings": {
@@ -2637,33 +2637,82 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
-    "auto_touches": {
-      "name": "auto_touches",
+    "email_messages": {
+      "name": "email_messages",
       "columns": {
-        "source": {
-          "name": "source",
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "message_id": {
+          "name": "message_id",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
-        "key": {
-          "name": "key",
+        "thread_key": {
+          "name": "thread_key",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
-        "person_id": {
-          "name": "person_id",
+        "direction": {
+          "name": "direction",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "from_email": {
+          "name": "from_email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "from_name": {
+          "name": "from_name",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
+        "subject": {
+          "name": "subject",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "snippet": {
+          "name": "snippet",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "sent_at": {
+          "name": "sent_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
         "touch_id": {
           "name": "touch_id",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "handled_at": {
+          "name": "handled_at",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
@@ -2686,31 +2735,33 @@
         }
       },
       "indexes": {
-        "auto_touches_touch_idx": {
-          "name": "auto_touches_touch_idx",
+        "email_messages_message_id_idx": {
+          "name": "email_messages_message_id_idx",
           "columns": [
-            "touch_id"
+            "message_id"
+          ],
+          "isUnique": true
+        },
+        "email_messages_thread_idx": {
+          "name": "email_messages_thread_idx",
+          "columns": [
+            "thread_key",
+            "sent_at"
+          ],
+          "isUnique": false
+        },
+        "email_messages_sent_idx": {
+          "name": "email_messages_sent_idx",
+          "columns": [
+            "sent_at"
           ],
           "isUnique": false
         }
       },
       "foreignKeys": {
-        "auto_touches_person_id_people_id_fk": {
-          "name": "auto_touches_person_id_people_id_fk",
-          "tableFrom": "auto_touches",
-          "tableTo": "people",
-          "columnsFrom": [
-            "person_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "auto_touches_touch_id_touches_id_fk": {
-          "name": "auto_touches_touch_id_touches_id_fk",
-          "tableFrom": "auto_touches",
+        "email_messages_touch_id_touches_id_fk": {
+          "name": "email_messages_touch_id_touches_id_fk",
+          "tableFrom": "email_messages",
           "tableTo": "touches",
           "columnsFrom": [
             "touch_id"
@@ -2722,179 +2773,81 @@
           "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {
-        "auto_touches_source_key_pk": {
-          "columns": [
-            "source",
-            "key"
-          ],
-          "name": "auto_touches_source_key_pk"
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "comm_days": {
-      "name": "comm_days",
-      "columns": {
-        "handle": {
-          "name": "handle",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "day": {
-          "name": "day",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "channel": {
-          "name": "channel",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "inbound": {
-          "name": "inbound",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 0
-        },
-        "outbound": {
-          "name": "outbound",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 0
-        },
-        "seconds": {
-          "name": "seconds",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 0
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "(cast(unixepoch('subsec') * 1000 as integer))"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "(cast(unixepoch('subsec') * 1000 as integer))"
-        }
-      },
-      "indexes": {
-        "comm_days_day_idx": {
-          "name": "comm_days_day_idx",
-          "columns": [
-            "day"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {
-        "comm_days_handle_day_channel_pk": {
-          "columns": [
-            "handle",
-            "day",
-            "channel"
-          ],
-          "name": "comm_days_handle_day_channel_pk"
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "comm_threads": {
-      "name": "comm_threads",
-      "columns": {
-        "handle": {
-          "name": "handle",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "last_in_at": {
-          "name": "last_in_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "last_out_at": {
-          "name": "last_out_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "last_in_kind": {
-          "name": "last_in_kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "last_in_preview": {
-          "name": "last_in_preview",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "dismissed_at": {
-          "name": "dismissed_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "(cast(unixepoch('subsec') * 1000 as integer))"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "(cast(unixepoch('subsec') * 1000 as integer))"
-        }
-      },
-      "indexes": {
-        "comm_threads_in_idx": {
-          "name": "comm_threads_in_idx",
-          "columns": [
-            "last_in_at"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {},
       "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "email_people": {
+      "name": "email_people",
+      "columns": {
+        "email_id": {
+          "name": "email_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "person_id": {
+          "name": "person_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "email_people_person_idx": {
+          "name": "email_people_person_idx",
+          "columns": [
+            "person_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "email_people_email_id_email_messages_id_fk": {
+          "name": "email_people_email_id_email_messages_id_fk",
+          "tableFrom": "email_people",
+          "tableTo": "email_messages",
+          "columnsFrom": [
+            "email_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "email_people_person_id_people_id_fk": {
+          "name": "email_people_person_id_people_id_fk",
+          "tableFrom": "email_people",
+          "tableTo": "people",
+          "columnsFrom": [
+            "person_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "email_people_email_id_person_id_pk": {
+          "columns": [
+            "email_id",
+            "person_id"
+          ],
+          "name": "email_people_email_id_person_id_pk"
+        }
+      },
       "uniqueConstraints": {},
       "checkConstraints": {}
     },

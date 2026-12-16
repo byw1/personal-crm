@@ -6,6 +6,7 @@
 import { installErrorHook } from './server/ops/errors';
 import { startBackupSchedule } from './server/ops/backup-runner';
 import { startNotifySchedule } from './server/notify/runner';
+import { startEmailSchedule } from './server/email/runner';
 
 // Keep recent errors for Settings → Status.
 installErrorHook();
@@ -26,3 +27,6 @@ startBackupSchedule();
 
 // The morning digest, reminders and birthdays (Settings → Notifications).
 startNotifySchedule();
+
+// Email auto-log, when a mailbox is connected (Settings → Email).
+startEmailSchedule();

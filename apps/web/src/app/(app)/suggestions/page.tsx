@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { timeAgo } from '@crm/core';
 import { db } from '@/server/db';
 import { pendingSuggestions, syncStatus, type SyncRun } from '@/server/model/sync';
@@ -30,6 +31,11 @@ export default function SuggestionsPage() {
   const captures = pendingSuggestions(d, 'capture');
   const groups: { kind: SuggestionView['kind']; title: string; hint: string }[] = [
     {
+      kind: 'job_change',
+      title: 'Job changes',
+      hint: 'Spotted in email signatures, new work addresses and LinkedIn imports. Updating ends their current job and adds the new one.',
+    },
+    {
       kind: 'meeting',
       title: 'Meetings to log',
       hint: 'Past meetings on your calendar with people here. Tap someone to leave them out.',
@@ -45,7 +51,7 @@ export default function SuggestionsPage() {
       hint: 'People in Apple Contacts who aren’t here yet.',
     },
   ];
-  const neverSynced = !status.contacts && !status.calendar && !captures.length;
+  const neverSynced = !status.contacts && !status.calendar && all.length === 0 && !captures.length;
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -63,6 +69,13 @@ export default function SuggestionsPage() {
             Exchange: whatever you’ve added to Calendar) and suggest people to add, details to fill
             in, and meetings to log. Open the app, go to <strong>Contacts &amp; Calendar</strong>,
             and turn them on. Everything stays on your Mac.
+          </p>
+          <p className="mt-2 text-sm">
+            To spot job changes and log emails, connect your mailbox in{' '}
+            <Link href="/settings/email" className="underline">
+              Settings → Email
+            </Link>
+            .
           </p>
         </Section>
       ) : all.length + captures.length === 0 ? (

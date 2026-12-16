@@ -13,6 +13,7 @@ import {
 import { pendingCounts } from '@/server/model/sync';
 import { waitingOnYou } from '@/server/model/messages';
 import { WaitingList } from '@/components/messages';
+import { unansweredEmails } from '@/server/model/email';
 import { savedPlan } from '@/server/model/plan';
 import { AddReminderForm, DueList, ReminderList } from '@/components/check-in';
 import { QuickCapture } from '@/components/quick-capture';
@@ -84,6 +85,7 @@ export default async function TodayPage({
   const showAll = sp.due === 'all';
   const suggestions = pendingCounts(d);
   const waiting = waitingOnYou(d, now, { limit: SHOW_WAITING + 1 });
+  const unanswered = unansweredEmails(d, { now, days: 14, limit: 100 }).length;
   const onboarding = onboardingState(d);
   const plan = savedPlan(d, today);
   const showWelcome = !onboarding.welcomeDismissed && (total === 0 || onboarding.sample.loaded);
@@ -149,8 +151,11 @@ export default async function TodayPage({
           className="flex items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-white px-4 py-3 text-sm hover:bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:bg-neutral-800"
         >
           <span>
-            <span className="font-medium">From your Mac: </span>
+            <span className="font-medium">To review: </span>
             {[
+              suggestions.job_change
+                ? `${suggestions.job_change} job change${suggestions.job_change === 1 ? '' : 's'}`
+                : null,
               suggestions.meeting
                 ? `${suggestions.meeting} meeting${suggestions.meeting === 1 ? '' : 's'} to log`
                 : null,
@@ -166,6 +171,19 @@ export default async function TodayPage({
               .join(', ')}
           </span>
           <span className="text-neutral-500">Review →</span>
+        </Link>
+      ) : null}
+
+      {unanswered > 0 ? (
+        <Link
+          href="/email"
+          className="flex items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-white px-4 py-3 text-sm hover:bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:bg-neutral-800"
+        >
+          <span>
+            <span className="font-medium">Email: </span>
+            {unanswered} waiting on your reply
+          </span>
+          <span className="text-neutral-500">See them →</span>
         </Link>
       ) : null}
 

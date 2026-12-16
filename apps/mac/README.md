@@ -32,6 +32,32 @@ right-click → Open. For a Developer ID build, set these repository secrets:
 `MAC_CODESIGN_IDENTITY` (`Developer ID Application: …`), and for notarizing
 `MAC_NOTARY_APPLE_ID`, `MAC_NOTARY_TEAM_ID`, `MAC_NOTARY_PASSWORD`.
 
+## Quick capture (⌥Space)
+
+Press ⌥Space in any app to open a small panel, type "Coffee with Sarah,
+follow up in 2 weeks" and press Return. Before you save it shows who it
+matched; click a name to pick someone else or add a new person. Esc or a
+click elsewhere closes it. The shortcut (or Off) is on the **Quick capture**
+screen. It's a Carbon hot key, so it needs no Accessibility permission and
+sees only its own key. Code: `Sources/CRMMac/QuickCapture.swift`; server side
+`/api/local/capture/{preview,save}` (apps/web/src/server/model/local-capture.ts),
+which reads the line exactly like the web Capture box.
+
+## Apple Photos faces
+
+On **Contacts & Calendar**, the Apple Photos card links the names you've put
+on faces in Photos (People & Pets) to people. Photos has no public API for
+faces, so the app reads a copy of `Photos.sqlite` from the library, which
+needs **Full Disk Access** (the card links to the setting). It sends only
+names, photo counts and dates to `/api/local/photos/sync`; with Photos access
+it also sends a small copy of the newest photo of each linked person. Exact
+full-name matches link by themselves; the rest are confirmed on Settings →
+Photos in the CRM, where you can also say which face is you, for "photos
+together". Code: `Sources/CRMMac/PhotosSync.swift` (handles both the macOS 13
+and macOS 14+ column layouts; `--self-test` checks both on a made-up library)
+and apps/web/src/server/model/photos.ts. Links and counts live in
+`app_settings` (`photos.*`), pictures in `<data dir>/photos/`. No migration.
+
 ## How it fits together
 
 | File               | What it does                                                                                                                                                                                |

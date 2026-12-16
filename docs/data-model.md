@@ -181,3 +181,23 @@ until a suggestion is accepted.
   `<calendar id>@<start epoch>`, so each repeat of a repeating event counts.
 - Last-run summaries live in app_settings `sync.contacts.last` and
   `sync.calendar.last`. Merging people moves their links and suggestions.
+
+## Comms sync
+
+Comms installs the CRM as a remote app by URL (`/api/comms`, handler in
+`apps/web/src/server/comms/handler.ts`). GET is the manifest; POSTs carry a
+`Comms-Signature` HMAC made with the `cps_…` secret pasted in Settings →
+Comms (stored encrypted in app_settings `comms`). No migration: it uses
+`external_links`.
+
+- `source = 'comms'`, `external_id` = Comms contact id → the person. Found by
+  link, then email, then phone (last 10 digits). Merging moves links.
+- `source = 'comms.log'`, `external_id` = `<conversation id>@<last message
+time>`: one row per logged stretch, so a retried close never logs twice.
+- Comms → CRM (`upsertCommsContact`, `logCommsConversation` in
+  `server/comms/sync.ts`): adds missing people (`source = 'comms'`, tag
+  _Comms_) and missing emails/phones, never overwrites; logs a `text` touch.
+- CRM → Comms (`pullCommsContacts`): people linked to Comms whose row or jobs
+  changed after the cursor `<ms>:<person id>`, 100 a page, keyset paging so
+  bulk edits in one instant don't loop. Comms updates names and companies only.
+- The manifest id `personal-crm` must never change (Comms keys installs by it).

@@ -24,6 +24,8 @@ import {
 import { ackMac, pendingForMac } from '@/server/notify/engine';
 import { syncCalendarTrips } from '@/server/model/network-trips';
 import type { TripEvent } from '@crm/core/shared';
+import { ingestEmails, type IncomingEmail } from '@/server/model/email';
+import { getEmailSettings, myAddresses } from '@/server/email/settings';
 import { actionsFor, performForNotification, type NotifyAction } from '@/server/notify/act';
 import { claimForMac, outboxForMac, reportFromMac } from '@/server/model/outbox';
 
@@ -47,6 +49,8 @@ export const dynamic = 'force-dynamic';
  *   POST contacts/sync     { contacts: AppleContact[], complete } from Apple Contacts
  *   POST calendar/sync     { events: CalendarEvent[], from, to } from the Mac's calendars
  *   POST trips/sync        { events } the next 60 days, for travel mode's trips
+ *   POST email/sync        { emails: IncomingEmail[], me } (e.g. from Mail on the Mac): logs
+ *                          emails with people here and runs the job-change radar
  *
  * The two sync routes only add suggestions to /suggestions (see
  * server/model/sync.ts); nothing about a person changes until it's accepted.
@@ -202,6 +206,24 @@ export async function POST(req: Request, { params }: Ctx) {
       const body = (await req.json().catch(() => null)) as { events?: TripEvent[] } | null;
       if (!body || !Array.isArray(body.events)) return fail('Send { events: [...] }.');
       return Response.json(syncCalendarTrips(getDb(), body.events));
+    }
+    case 'email/sync': {
+      const body = (await req.json().catch(() => null)) as {
+        emails?: IncomingEmail[];
+        me?: string[];
+      } | null;
+      if (!body || !Array.isArray(body.emails)) return fail('Send { emails: [...] }.');
+      if (body.emails.length > 5000) return fail('Send at most 5,000 emails at a time.');
+      const db = getDb();
+      const s = getEmailSettings(db);
+      const me = [
+        ...myAddresses(db),
+        ...(Array.isArray(body.me) ? body.me.filter((m) => typeof m === 'string') : []),
+      ];
+      if (!me.length) return fail('Say which addresses are yours: { me: [...] }.');
+      return Response.json(
+        ingestEmails(db, body.emails, { me, logTouches: s.logTouches, radar: s.radar }),
+      );
     }
     default:
       return notFound();

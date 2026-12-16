@@ -30,6 +30,9 @@ const PAGES = [
   '/network/places',
   '/network/gather',
   '/network/occasions',
+  '/settings/email',
+  '/email',
+  '/suggestions',
   '/settings/comms',
 ];
 

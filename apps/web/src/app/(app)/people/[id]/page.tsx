@@ -50,6 +50,8 @@ import { CatchMeUp, DraftCheckIn, SuggestTalkingPoints } from '@/components/ai-a
 import { aiFeatures } from '@/server/ai/runtime';
 import { NoteCard } from '@/components/note-card';
 import { JobChangeBanner, PersonEmail } from '@/components/person-email';
+import { commsContactFor } from '@/server/comms/sync';
+import { commsState } from '@/server/comms/settings';
 import { PageCommands } from '@/components/commands/page-commands';
 import { UndoButton } from '@/components/shell/toast';
 import type { UndoResult } from '@/lib/undo';
@@ -105,6 +107,8 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   const stats = getPersonStats(db(), id, data.cadence, new Date());
   const ai = aiFeatures();
   const phone = data.contacts.find((c) => c.kind === 'phone')?.value ?? null;
+  const commsBase = commsState(db()).commsUrl;
+  const commsContact = commsBase ? commsContactFor(db(), id) : null;
   return (
     <div className="space-y-6">
       <PageCommands
@@ -335,6 +339,18 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
                 })}
               </ul>
             )}
+            {commsBase && commsContact ? (
+              <p className="mb-2 text-sm">
+                <a
+                  href={`${commsBase}/people/${encodeURIComponent(commsContact)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="hover:underline"
+                >
+                  Open in Comms ↗
+                </a>
+              </p>
+            ) : null}
             <AddContact personId={id} />
           </Section>
 

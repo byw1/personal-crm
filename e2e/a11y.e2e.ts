@@ -25,6 +25,7 @@ const PAGES = [
   '/settings/email',
   '/email',
   '/suggestions',
+  '/settings/comms',
 ];
 
 for (const scheme of ['light', 'dark'] as const) {

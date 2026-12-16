@@ -12,11 +12,13 @@ Developer notes live one folder up, in [docs/](../).
    adding it to the Home Screen, and Shortcuts for Siri and the share sheet.
 4. [Backups and restore](backups.md): nightly backups, restoring one, and
    moving to a new Mac.
-5. [Troubleshooting](troubleshooting.md): when something doesn't open, sync
+5. [Your network](network.md): warm intros, the graph, travel mode,
+   planning a get-together and gift ideas.
+6. [Troubleshooting](troubleshooting.md): when something doesn't open, sync
    or back up.
-6. [Comms](comms.md): connecting the shared iMessage inbox so conversations
+7. [Comms](comms.md): connecting the shared iMessage inbox so conversations
    are logged here and names stay in step.
-7. [Messages & Calls](messages-and-calls.md): texts and calls logged by
+8. [Messages & Calls](messages-and-calls.md): texts and calls logged by
    themselves, Waiting on you, sorting circles, and texting notes to the CRM.
 
 Inside the app, **Help** (in ⌘K, or `g` then `h`) has the keyboard

@@ -17,6 +17,7 @@ export * from './duplicates.js';
 export * from './notify.js';
 export * from './insights.js';
 export * from './transcript.js';
+export * from './network/index.js';
 export * from './intake.js';
 export * from './email.js';
 export * from './reply.js';

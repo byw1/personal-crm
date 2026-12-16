@@ -24,6 +24,8 @@ import {
 } from '@/server/model/sync';
 import { ackMac, makeMeetingPings, pendingForMac } from '@/server/notify/engine';
 import { loadNotifySettings } from '@/server/notify/settings';
+import { syncCalendarTrips } from '@/server/model/network-trips';
+import type { TripEvent } from '@crm/core/shared';
 import { photosStatus, saveThumb, syncPhotos } from '@/server/model/photos';
 import { localCapturePreview, localCaptureSave } from '@/server/model/local-capture';
 import { InputError } from '@/server/model/mutations';
@@ -52,6 +54,7 @@ export const dynamic = 'force-dynamic';
  *   GET  sync              suggestion counts, last syncs, calendar settings
  *   POST contacts/sync     { contacts: AppleContact[], complete } from Apple Contacts
  *   POST calendar/sync     { events: CalendarEvent[], from, to } from the Mac's calendars
+ *   POST trips/sync        { events } the next 60 days, for travel mode's trips
  *   POST email/sync        { emails: IncomingEmail[], me } (e.g. from Mail on the Mac): logs
  *                          emails with people here and runs the job-change radar
  *
@@ -290,6 +293,12 @@ export async function POST(req: Request, { params }: Ctx) {
         console.error('[notify] meeting pings failed:', err);
       }
       return Response.json(result);
+    }
+    case 'trips/sync': {
+      // Upcoming calendar events, for travel mode (see model/network-trips.ts).
+      const body = (await req.json().catch(() => null)) as { events?: TripEvent[] } | null;
+      if (!body || !Array.isArray(body.events)) return fail('Send { events: [...] }.');
+      return Response.json(syncCalendarTrips(getDb(), body.events));
     }
     case 'email/sync': {
       const body = (await req.json().catch(() => null)) as {

@@ -48,6 +48,8 @@ final class SyncController: ObservableObject {
 
     /// How far back to look for meetings.
     static let lookbackDays = 30
+    /// How far ahead travel mode looks for trips on the calendar.
+    static let tripLookaheadDays = 60
 
     private let contactStore = CNContactStore()
     private let eventStore = EKEventStore()
@@ -202,6 +204,11 @@ final class SyncController: ObservableObject {
                 let from = Calendar.current.date(byAdding: .day, value: -Self.lookbackDays, to: to)!
                 let events = self.readEvents(from: from, to: to)
                 let r = try await api.post("calendar/sync", body: CalendarPayload(events: events, from: Self.iso(from), to: Self.iso(to)), as: CalendarSyncResult.self)
+                // Travel mode: upcoming events, so a trip to a city where people you know live shows up.
+                // Best effort: an older server without this route just answers 404.
+                let ahead = Calendar.current.date(byAdding: .day, value: Self.tripLookaheadDays, to: to)!
+                let upcoming = self.readEvents(from: to, to: ahead).filter { $0.location != nil || $0.allDay }
+                _ = try? await api.post("trips/sync", body: TripsPayload(events: upcoming), as: TripsSyncResult.self)
                 var text = "Read \(r.seen) events from the last \(Self.lookbackDays) days."
                 if r.logged > 0 { text += " Logged \(r.logged)." }
                 text += " \(r.pending) waiting for you."
@@ -415,7 +422,16 @@ struct CalendarPayload: Encodable {
     var to: String
 }
 
+struct TripsPayload: Encodable {
+    var events: [CalendarEventPayload]
+}
+
 // MARK: - What the server answers
+
+struct TripsSyncResult: Codable, Equatable {
+    var seen: Int
+    var trips: Int
+}
 
 struct ContactsSyncResult: Codable, Equatable {
     var seen: Int

@@ -136,6 +136,12 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
           },
           { id: 'edit', title: `Edit ${data.name}`, shortcut: 'e', href: `/people/${id}/edit` },
           {
+            id: 'network',
+            title: `See ${who}’s network`,
+            keywords: ['graph', 'connections', 'intro', 'who knows'],
+            href: `/network?focus=${id}`,
+          },
+          {
             id: 'star',
             title: p.starred ? `Unstar ${who}` : `Star ${who}`,
             shortcut: 's',
@@ -244,9 +250,14 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
             <p className="mt-3 max-w-2xl text-[15px] leading-relaxed">{p.summary}</p>
           ) : null}
         </div>
-        <Link href={`/people/${id}/edit`} className={quietButtonClass}>
-          Edit
-        </Link>
+        <div className="flex gap-2">
+          <Link href={`/network?focus=${id}`} className={quietButtonClass}>
+            Network
+          </Link>
+          <Link href={`/people/${id}/edit`} className={quietButtonClass}>
+            Edit
+          </Link>
+        </div>
       </header>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">

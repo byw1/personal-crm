@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { Suspense } from 'react';
 import { count, isNull, people } from '@crm/db';
-import { formatDaysAway, formatMonthDay, ageOn, timeAgo, todayIn } from '@crm/core';
+import { formatDayRange, formatDaysAway, formatMonthDay, ageOn, timeAgo, todayIn } from '@crm/core';
 import { db } from '@/server/db';
 import {
   duePeople,
@@ -11,6 +11,7 @@ import {
   upcomingDates,
 } from '@/server/model/today';
 import { pendingCounts } from '@/server/model/sync';
+import { tripsSoon } from '@/server/model/network';
 import { waitingOnYou } from '@/server/model/messages';
 import { WaitingList } from '@/components/messages';
 import { unansweredEmails } from '@/server/model/email';
@@ -81,6 +82,7 @@ export default async function TodayPage({
   const soon = dueOrSoon.filter((p) => p.health === 'soon');
   const reminders = dueReminders(d, today);
   const dates = upcomingDates(d, today, 14);
+  const trips = tripsSoon(d, today);
   const recent = recentActivity(d, now, 7, 8);
   const review = reviewStatus(d, now);
   const showAll = sp.due === 'all';
@@ -312,7 +314,44 @@ export default async function TodayPage({
         </div>
 
         <aside className="space-y-4">
-          <Section title="Birthdays and dates">
+          {trips.length ? (
+            <Section title="Trips coming up">
+              <ul className="space-y-2 text-sm">
+                {trips.map((t) => (
+                  <li key={t.id}>
+                    <Link
+                      href={`/network/places?city=${encodeURIComponent(t.city)}&from=${t.startOn}${t.endOn ? `&to=${t.endOn}` : ''}#travel`}
+                      className="font-medium hover:underline"
+                    >
+                      {t.city}
+                    </Link>
+                    <span className="text-neutral-500">
+                      {' '}
+                      · {formatDayRange(t.startOn, t.endOn)}
+                    </span>
+                    <div className="text-xs text-neutral-500">
+                      {t.people
+                        ? `${t.people} ${t.people === 1 ? 'person' : 'people'} you know there`
+                        : 'Nobody you know there yet'}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          ) : null}
+          <Section
+            title="Birthdays and dates"
+            action={
+              dates.length ? (
+                <Link
+                  href="/network/occasions"
+                  className="text-neutral-600 hover:underline dark:text-neutral-400"
+                >
+                  Gift ideas
+                </Link>
+              ) : null
+            }
+          >
             {dates.length === 0 ? (
               <Tip tip="Nothing in the next two weeks. Add birthdays and anniversaries under Dates on someone’s page." />
             ) : (

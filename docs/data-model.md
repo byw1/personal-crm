@@ -147,6 +147,39 @@ until a suggestion is accepted.
 - Last-run summaries live in app_settings `sync.contacts.last` and
   `sync.calendar.last`. Merging people moves their links and suggestions.
 
+## Network
+
+No new tables. `/network` (graph, warm intros, places and travel, gatherings,
+gifts and dates) reads everything through `apps/web/src/server/model/network.ts`:
+`loadNetwork` makes a few narrow reads (people, who was at which touch,
+relationships, jobs, tags) and builds a symmetric link map in memory, about
+150 ms for 5,000 people. The pure logic lives in `@crm/core`
+(`packages/core/src/network/`).
+
+- **Links** between two people: a relationship, being at the same touch
+  (touches with more than 12 people are ignored), one introducing you to the
+  other, or working at the same company (companies with more than 40 people
+  here don't link everyone). Each has a strength and a label ("friends",
+  "together 3 times", "both at Figma").
+- **Tie strength** (0..1, `tieStrength`): how close a cadence you keep, how
+  recently and how often (last year) you've been in touch, and starred.
+  "You already know" in warm intros is a tie of 0.5 or more.
+- **Warm intros** match a query against company names (now and before), tags
+  and current job titles; a bridge is anyone linked to someone in that group,
+  ranked by your tie with them times the link's strength.
+- **Places** group people by normalized city (`placeKey`). Coordinates come
+  from the people there, else a built-in list of major cities
+  (`packages/core/src/network/cities.ts`). The map's land outline is
+  generated once into `components/network/world-land.ts`; no tiles are loaded.
+- **Trips** live in `app_settings`: `network.trips` (added by you),
+  `network.trips.calendar` (found by the Mac app, which posts the next 60
+  days of events to `/api/local/trips/sync`), `network.trips.calendar.dismissed`
+  and `network.home` (calendar trips skip it; defaults to your most common city).
+- **Gift ideas** (`giftIdeas`) read the person's summary, notes (theirs and
+  ones mentioning them), talking points and touch notes, and quote the line
+  each idea came from. Nothing is sent anywhere.
+- Drafted texts are templates you edit and send yourself; nothing is sent.
+
 ## Email and the job-change radar
 
 Settings → Email connects a mailbox over IMAP (Gmail, iCloud, Fastmail,

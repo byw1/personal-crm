@@ -33,6 +33,15 @@ const PATHS: Record<string, React.ReactNode> = {
       <path d="M15 3.5l.7 1.55 1.55.7-1.55.7L15 8l-.7-1.55-1.55-.7 1.55-.7z" />
     </>
   ),
+  // Network: three people, linked.
+  '/network': (
+    <>
+      <circle cx="10" cy="4.75" r="2" />
+      <circle cx="4.5" cy="14.5" r="2" />
+      <circle cx="15.5" cy="14.5" r="2" />
+      <path d="M9 6.5l-3.5 6.25M11 6.5l3.5 6.25M6.5 14.5h7" />
+    </>
+  ),
   '/data': <path d="M6.5 3.5v12M3.5 12.5l3 3 3-3M13.5 16.5v-12M10.5 7.5l3-3 3 3" />,
   '/settings': (
     <>

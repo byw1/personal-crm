@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "afeecb99-e54a-4ad3-a997-ae72a4571c9d",
+  "id": "0c6b2705-1784-4fa9-9159-cd36153da9bd",
   "prevId": "0cf585e0-955d-4a94-8c46-ab770adbccb0",
   "tables": {
     "app_settings": {
@@ -2235,6 +2235,20 @@
           "autoincrement": false,
           "default": "'/'"
         },
+        "person_id": {
+          "name": "person_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "reminder_id": {
+          "name": "reminder_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "dedupe_key": {
           "name": "dedupe_key",
           "type": "text",
@@ -2623,8 +2637,8 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
-    "open_loops": {
-      "name": "open_loops",
+    "outbox": {
+      "name": "outbox",
       "columns": {
         "id": {
           "name": "id",
@@ -2637,58 +2651,22 @@
           "name": "person_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": false,
+          "notNull": true,
           "autoincrement": false
         },
-        "source_kind": {
-          "name": "source_kind",
+        "to": {
+          "name": "to",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
-        "source_id": {
-          "name": "source_id",
+        "body": {
+          "name": "body",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
-        },
-        "key": {
-          "name": "key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "quote": {
-          "name": "quote",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "due_on": {
-          "name": "due_on",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "found_by": {
-          "name": "found_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'rules'"
         },
         "status": {
           "name": "status",
@@ -2696,18 +2674,61 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "'open'"
+          "default": "'draft'"
         },
-        "reminder_id": {
-          "name": "reminder_id",
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'send'"
+        },
+        "plan_day": {
+          "name": "plan_day",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
-        "resolved_at": {
-          "name": "resolved_at",
+        "via": {
+          "name": "via",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "send_after": {
+          "name": "send_after",
           "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "claimed_at": {
+          "name": "claimed_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "sent_at": {
+          "name": "sent_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "error": {
+          "name": "error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "touch_id": {
+          "name": "touch_id",
+          "type": "text",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
@@ -2730,22 +2751,16 @@
         }
       },
       "indexes": {
-        "open_loops_key_idx": {
-          "name": "open_loops_key_idx",
+        "outbox_status_idx": {
+          "name": "outbox_status_idx",
           "columns": [
-            "key"
-          ],
-          "isUnique": true
-        },
-        "open_loops_status_idx": {
-          "name": "open_loops_status_idx",
-          "columns": [
-            "status"
+            "status",
+            "send_after"
           ],
           "isUnique": false
         },
-        "open_loops_person_idx": {
-          "name": "open_loops_person_idx",
+        "outbox_person_idx": {
+          "name": "outbox_person_idx",
           "columns": [
             "person_id"
           ],
@@ -2753,9 +2768,9 @@
         }
       },
       "foreignKeys": {
-        "open_loops_person_id_people_id_fk": {
-          "name": "open_loops_person_id_people_id_fk",
-          "tableFrom": "open_loops",
+        "outbox_person_id_people_id_fk": {
+          "name": "outbox_person_id_people_id_fk",
+          "tableFrom": "outbox",
           "tableTo": "people",
           "columnsFrom": [
             "person_id"
@@ -2766,12 +2781,12 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "open_loops_reminder_id_reminders_id_fk": {
-          "name": "open_loops_reminder_id_reminders_id_fk",
-          "tableFrom": "open_loops",
-          "tableTo": "reminders",
+        "outbox_touch_id_touches_id_fk": {
+          "name": "outbox_touch_id_touches_id_fk",
+          "tableFrom": "outbox",
+          "tableTo": "touches",
           "columnsFrom": [
-            "reminder_id"
+            "touch_id"
           ],
           "columnsTo": [
             "id"

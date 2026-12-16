@@ -22,6 +22,8 @@ import {
   type CalendarEvent,
 } from '@/server/model/sync';
 import { ackMac, pendingForMac } from '@/server/notify/engine';
+import { actionsFor, performForNotification, type NotifyAction } from '@/server/notify/act';
+import { claimForMac, outboxForMac, reportFromMac } from '@/server/model/outbox';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -47,6 +49,12 @@ export const dynamic = 'force-dynamic';
  * server/model/sync.ts); nothing about a person changes until it's accepted.
  *   GET  notifications     notifications to show now (digest, reminders, birthdays)
  *   POST notifications/ack { ids } shown; don't send again
+ *   POST notifications/act { id, action } a button on one was pressed (done, snooze, text)
+ *
+ * Texts you tapped Send on, when sending from the Mac is on (model/outbox.ts):
+ *   GET  outbox            queued texts past their Undo window
+ *   POST outbox/claim      { id } about to send it; false if it was cancelled
+ *   POST outbox/result     { id, ok, error? } what Messages said
  */
 function authorized(req: Request): boolean {
   const token = process.env.CRM_LOCAL_TOKEN ?? '';
@@ -96,8 +104,11 @@ export async function GET(req: Request, { params }: Ctx) {
           title: n.title,
           body: n.body,
           url: n.url,
+          actions: actionsFor(n).map((a) => ({ id: a.action, title: a.title })),
         })),
       });
+    case 'outbox':
+      return Response.json({ items: outboxForMac(getDb()) });
     default:
       return notFound();
   }
@@ -121,6 +132,31 @@ export async function POST(req: Request, { params }: Ctx) {
         return fail('Send { ids: [...] }.');
       }
       ackMac(getDb(), ids as string[]);
+      return Response.json({ ok: true });
+    }
+    case 'notifications/act': {
+      const { id, action } = (await req.json().catch(() => ({}))) as {
+        id?: unknown;
+        action?: unknown;
+      };
+      if (typeof id !== 'string' || !['done', 'snooze', 'text'].includes(String(action))) {
+        return fail('Send { id, action }.');
+      }
+      return Response.json(performForNotification(getDb(), id, action as NotifyAction));
+    }
+    case 'outbox/claim': {
+      const { id } = (await req.json().catch(() => ({}))) as { id?: unknown };
+      if (typeof id !== 'string') return fail('Send { id }.');
+      return Response.json({ ok: claimForMac(getDb(), id) });
+    }
+    case 'outbox/result': {
+      const { id, ok, error } = (await req.json().catch(() => ({}))) as {
+        id?: unknown;
+        ok?: unknown;
+        error?: unknown;
+      };
+      if (typeof id !== 'string' || typeof ok !== 'boolean') return fail('Send { id, ok }.');
+      reportFromMac(getDb(), id, { ok, error: typeof error === 'string' ? error : null });
       return Response.json({ ok: true });
     }
     case 'backups/restore': {

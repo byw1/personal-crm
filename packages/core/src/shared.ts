@@ -22,3 +22,6 @@ export * from './cadence-fit.js';
 export * from './act.js';
 export * from './tidy.js';
 export * from './meaning.js';
+export * from './reply.js';
+export * from './texts.js';
+export * from './plan.js';

@@ -8,6 +8,7 @@ const TABS = [
   { href: '/settings/sign-in', label: 'Sign-in' },
   { href: '/settings/loop', label: 'Daily loop' },
   { href: '/settings/notifications', label: 'Notifications' },
+  { href: '/settings/texts', label: 'Texts & plan' },
   { href: '/settings/backups', label: 'Backups' },
   { href: '/settings/updates', label: 'Updates' },
   { href: '/settings/ai', label: 'AI' },

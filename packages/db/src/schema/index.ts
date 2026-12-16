@@ -4,3 +4,4 @@ export * from './relations.js';
 export * from './notifications.js';
 export * from './sync.js';
 export * from './loops.js';
+export * from './outbox.js';

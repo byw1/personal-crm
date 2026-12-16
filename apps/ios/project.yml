@@ -1,0 +1,157 @@
+# The iPhone app. Generate the Xcode project with XcodeGen
+# (`brew install xcodegen && xcodegen` in this folder); CI does the same.
+# The .xcodeproj is not checked in.
+name: PersonalCRM
+options:
+  bundleIdPrefix: com.personal-crm
+  deploymentTarget:
+    iOS: '17.0'
+  createIntermediateGroups: true
+  generateEmptyDirectories: true
+
+packages:
+  CRMKit:
+    path: Packages/CRMKit
+
+settings:
+  base:
+    MARKETING_VERSION: '0.1.0'
+    CURRENT_PROJECT_VERSION: '1'
+    SWIFT_VERSION: '5.0'
+    TARGETED_DEVICE_FAMILY: '1,2'
+    # Set by CI from the APPLE_TEAM_ID secret for TestFlight builds; empty otherwise.
+    DEVELOPMENT_TEAM: ''
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    DEAD_CODE_STRIPPING: YES
+
+targets:
+  PersonalCRM:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - path: Shared
+    dependencies:
+      - package: CRMKit
+      - target: PersonalCRMWidgets
+      - target: PersonalCRMShare
+    entitlements:
+      path: App/PersonalCRM.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.personal-crm.ios
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.personal-crm.ios
+        PRODUCT_NAME: PersonalCRM
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Personal CRM
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSRequiresIPhoneOS: true
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen:
+          UIColorName: ''
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        CFBundleURLTypes:
+          - CFBundleURLName: com.personal-crm.ios
+            CFBundleURLSchemes: [personalcrm]
+        NSCameraUsageDescription: Scan the pairing code shown in your CRM’s Settings → iPhone.
+        NSLocalNetworkUsageDescription: Connect to your CRM on your home network.
+        # The CRM runs on your own Mac. Over Tailscale it has https; on a home
+        # network it may be plain http on a private address, so allow that.
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+          NSAllowsLocalNetworking: true
+        UIBackgroundModes: [fetch]
+        BGTaskSchedulerPermittedIdentifiers: [com.personal-crm.ios.refresh]
+
+  PersonalCRMWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Widgets
+      - path: Shared
+    dependencies:
+      - package: CRMKit
+      - sdk: SwiftUI.framework
+      - sdk: WidgetKit.framework
+    entitlements:
+      path: Widgets/PersonalCRMWidgets.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.personal-crm.ios
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.personal-crm.ios.widgets
+        PRODUCT_NAME: PersonalCRMWidgets
+    info:
+      path: Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: Personal CRM
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+          NSAllowsLocalNetworking: true
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+
+  PersonalCRMShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Share
+      - path: Shared/Theme.swift
+    dependencies:
+      - package: CRMKit
+    entitlements:
+      path: Share/PersonalCRMShare.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.personal-crm.ios
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.personal-crm.ios.share
+        PRODUCT_NAME: PersonalCRMShare
+    info:
+      path: Share/Info.plist
+      properties:
+        CFBundleDisplayName: Personal CRM
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+          NSAllowsLocalNetworking: true
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule: >-
+              SUBQUERY(extensionItems, $item, SUBQUERY($item.attachments, $a,
+              ANY $a.registeredTypeIdentifiers UTI-CONFORMS-TO "public.vcard" OR
+              ANY $a.registeredTypeIdentifiers UTI-CONFORMS-TO "public.url" OR
+              ANY $a.registeredTypeIdentifiers UTI-CONFORMS-TO "public.plain-text").@count >= 1).@count >= 1
+
+schemes:
+  PersonalCRM:
+    build:
+      targets:
+        PersonalCRM: all
+    run:
+      config: Debug
+    archive:
+      config: Release

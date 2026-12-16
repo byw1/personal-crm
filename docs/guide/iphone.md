@@ -1,7 +1,38 @@
 # Your iPhone
 
-The CRM runs on your Mac; your phone opens it in Safari. There are two ways to
-reach it, and a couple of things that make it feel like an app.
+The CRM runs on your Mac. On your phone you can use the **iPhone app** (fast,
+works offline, with widgets and Siri) or open the CRM in Safari. Either way,
+set up Tailscale first (below) so it works away from home.
+
+## The iPhone app
+
+1. Install **Personal CRM** on the iPhone (from TestFlight while it's in
+   testing).
+2. On the Mac, open the CRM and go to **Settings → iPhone**. Click **Pair an
+   iPhone**.
+3. In the app, tap **Scan code** and point the camera at the QR code. Done.
+
+The app keeps a copy of your people on the phone, so it opens instantly and
+works on a plane. Anything you do offline (logging a call, ticking a
+reminder, adding someone) is saved on the phone and sent when the CRM is
+reachable again, never twice.
+
+- **Today**: who's due, today's reminders, birthdays. Swipe right on someone
+  for Called or Texted, left to snooze. Touch and hold for more.
+- **Widgets**: touch and hold the Home Screen, tap **Edit → Add Widget →
+  Personal CRM**. The medium and large widgets have a tick next to each
+  person: tap it when you've been in touch. The Lock Screen widget shows how
+  many people are due.
+- **Share sheet**: share a contact card, a LinkedIn profile or a web page to
+  **Personal CRM** to add the person.
+- **Siri**: ask "When did I last talk to Sarah in Personal CRM?", "Ask
+  Personal CRM" (then "What's Tom's kid's name?"), "Who's due in Personal
+  CRM?" or "Tell me about Ana in Personal CRM". Answers come from the phone's
+  copy, so they're instant and work offline. The same actions are in the
+  Shortcuts app.
+
+Signing out (in the app's Settings, or **Sign out** next to the phone on
+**Settings → iPhone**) removes the copy from the phone.
 
 ## At home: the Wi-Fi address
 
@@ -41,9 +72,9 @@ To get reminders and the morning digest as notifications, open
 **Settings → Notifications** from the Home Screen app and turn them on (iOS
 only allows notifications for Home Screen web apps).
 
-## Shortcuts: Siri and the share sheet
+## Shortcuts: Siri and the share sheet (without the app)
 
-Two shortcuts let you add people and log touches without opening the CRM.
+If you use Safari instead of the iPhone app, two shortcuts let you add people and log touches without opening the CRM.
 Each is a single **Get Contents of URL** action that sends what you said to
 the CRM with a key.
 

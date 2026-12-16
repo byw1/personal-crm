@@ -33,6 +33,11 @@ export const AI_FEATURES = [
     label: 'Ask',
     help: 'Search in plain words: “founders in Austin I haven’t seen in 3 months”.',
   },
+  {
+    id: 'scan',
+    label: 'Scan cards and badges',
+    help: 'Reads a photo of a business card, badge or LinkedIn screenshot into a new person. The photo is sent to Claude.',
+  },
 ] as const;
 export type AiFeature = (typeof AI_FEATURES)[number]['id'];
 

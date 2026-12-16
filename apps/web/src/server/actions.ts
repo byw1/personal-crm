@@ -16,11 +16,13 @@ import {
   RELATIONSHIP_KINDS,
   type ContactKind,
   type RelationshipKind,
+  todayIn,
 } from '@crm/core';
 import { db } from './db';
 import { requireUser } from './session';
 import * as m from './model/mutations';
 import { moveToTrash, restoreFromTrash } from './model/trash';
+import { startFollowUps } from './model/intake';
 import { removeDetail, restoreDetail, type DetailKind } from './model/detail-rows';
 import { rememberUndo, type UndoResult } from './undo';
 
@@ -96,21 +98,28 @@ async function removeDetailAction(
 export async function createPersonAction(_prev: ActionState, form: FormData): Promise<ActionState> {
   let id = '';
   const res = await attempt(form, () => {
-    id = m.createPerson(db(), {
-      firstName: str(form, 'firstName'),
-      lastName: opt(form, 'lastName'),
-      company: opt(form, 'company'),
-      title: opt(form, 'title'),
-      email: opt(form, 'email'),
-      phone: opt(form, 'phone'),
-      city: opt(form, 'city'),
-      circleId: opt(form, 'circleId'),
-      howWeMet: opt(form, 'howWeMet'),
-      introducedById: opt(form, 'introducedById'),
-      link: opt(form, 'link'),
-      note: opt(form, 'note'),
-      source: str(form, 'source') === 'capture' ? 'capture' : 'manual',
+    // One transaction, so a failed follow-up plan never leaves a half-added person.
+    id = db().transaction((tx) => {
+      const t = tx as unknown as Database;
+      const newId = m.createPerson(t, {
+        firstName: str(form, 'firstName'),
+        lastName: opt(form, 'lastName'),
+        company: opt(form, 'company'),
+        title: opt(form, 'title'),
+        email: opt(form, 'email'),
+        phone: opt(form, 'phone'),
+        city: opt(form, 'city'),
+        circleId: opt(form, 'circleId'),
+        howWeMet: opt(form, 'howWeMet'),
+        introducedById: opt(form, 'introducedById'),
+        link: opt(form, 'link'),
+        note: opt(form, 'note'),
+        source: (['capture', 'scan'] as const).find((s) => s === str(form, 'source')) ?? 'manual',
+      });
+      if (str(form, 'followUps') === 'on') startFollowUps(t, newId, todayIn());
+      return newId;
     });
+    revalidatePath('/follow-ups');
   });
   if (res?.error) return res;
   revalidatePath('/people');

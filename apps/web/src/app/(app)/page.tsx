@@ -29,6 +29,7 @@ import {
 } from '@/components/ui';
 import { onboardingState } from '@/server/model/onboarding';
 import { SampleBanner, Tour, WelcomeCard } from '@/components/onboarding';
+import { IntakeTodayCards } from '@/components/intake-today';
 
 export const metadata = { title: 'Today' };
 
@@ -176,6 +177,7 @@ export default async function TodayPage({
         </Link>
       ) : null}
 
+      <IntakeTodayCards db={d} today={today} />
       {unanswered > 0 ? (
         <Link
           href="/email"

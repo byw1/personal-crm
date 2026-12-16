@@ -16,6 +16,9 @@ const PAGES = [
   '/settings/backups',
   '/help',
   '/people/new',
+  '/scan',
+  '/events',
+  '/follow-ups',
 ];
 
 test('every main page fits the screen and loads without errors', async ({ page }) => {

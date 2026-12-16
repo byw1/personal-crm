@@ -25,6 +25,13 @@ export const GLOBAL_COMMANDS: Command[] = [
     keywords: ['add', 'contact', 'create'],
   },
   {
+    id: 'create:scan',
+    title: 'Scan a card, badge or screenshot',
+    group: 'Create',
+    href: '/scan',
+    keywords: ['camera', 'photo', 'business card', 'badge', 'linkedin', 'qr', 'ocr', 'add'],
+  },
+  {
     id: 'create:company',
     title: 'New company',
     group: 'Create',

@@ -8,6 +8,8 @@ import {
   SyncSettingsForm,
   type SuggestionView,
 } from '@/components/suggestions';
+import { CaptureSuggestion } from '@/components/messages';
+import { aiFeatures } from '@/server/ai/runtime';
 import { Empty, Section } from '@/components/ui';
 
 export const metadata = { title: 'Suggestions' };
@@ -25,7 +27,8 @@ function last(run: SyncRun | null, what: string) {
 export default function SuggestionsPage() {
   const d = db();
   const status = syncStatus(d);
-  const all: SuggestionView[] = pendingSuggestions(d);
+  const all: SuggestionView[] = pendingSuggestions(d).filter((s) => s.kind !== 'capture');
+  const captures = pendingSuggestions(d, 'capture');
   const groups: { kind: SuggestionView['kind']; title: string; hint: string }[] = [
     {
       kind: 'job_change',
@@ -53,7 +56,7 @@ export default function SuggestionsPage() {
       hint: 'People in Apple Contacts who aren’t here yet.',
     },
   ];
-  const neverSynced = !status.contacts && !status.calendar && all.length === 0;
+  const neverSynced = !status.contacts && !status.calendar && all.length === 0 && !captures.length;
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -80,8 +83,27 @@ export default function SuggestionsPage() {
             .
           </p>
         </Section>
-      ) : all.length === 0 ? (
+      ) : all.length + captures.length === 0 ? (
         <Empty>You’re all caught up. New suggestions show up here after each sync.</Empty>
+      ) : null}
+
+      {captures.length ? (
+        <Section id="capture" title={`Texts to your CRM · ${captures.length}`}>
+          <p className="text-xs text-neutral-500">
+            Notes you sent yourself in Messages. Saving one logs it like the capture box on Today.
+          </p>
+          <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
+            {captures.map((c) => (
+              <CaptureSuggestion
+                key={c.id}
+                id={c.id}
+                text={c.payload.text ?? ''}
+                at={c.occurredAt ? c.occurredAt.toISOString() : null}
+                ai={aiFeatures().capture}
+              />
+            ))}
+          </ul>
+        </Section>
       ) : null}
 
       {groups.map((g) => {

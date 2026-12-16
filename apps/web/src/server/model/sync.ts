@@ -37,7 +37,7 @@ export const CONTACTS_SOURCE = 'apple-contacts';
 export const CALENDAR_SOURCE = 'calendar';
 
 export type SuggestionKind =
-  'contact_new' | 'contact_update' | 'meeting' | 'transcript' | 'job_change';
+  'contact_new' | 'contact_update' | 'meeting' | 'transcript' | 'job_change' | 'capture';
 
 /** One card from Apple Contacts: the import shape plus the contact's identifier. */
 export type AppleContact = ImportedContact & { id: string };
@@ -645,7 +645,7 @@ export interface Suggestion {
   personId: string | null;
   personName: string | null;
   payload: ImportedContact & { sameNameOnly?: boolean } & Partial<MeetingPayload> &
-    Partial<JobChangePayload>;
+    Partial<JobChangePayload> & { text?: string };
   occurredAt: Date | null;
   createdAt: Date;
 }
@@ -689,6 +689,7 @@ export function pendingCounts(db: Database): Record<SuggestionKind, number> & { 
     meeting: 0,
     transcript: 0,
     job_change: 0,
+    capture: 0,
     total: 0,
   };
   for (const r of rows) {
@@ -731,6 +732,7 @@ export function acceptSuggestion(
     const t = tx as unknown as Database;
     const s = t.select().from(syncSuggestions).where(eq(syncSuggestions.id, id)).get();
     if (!s || s.status !== 'pending') return null;
+    if (s.kind === 'capture') throw new InputError('Save it from the capture box.');
     const done = (patch: { personId?: string | null; touchId?: string | null }) =>
       t
         .update(syncSuggestions)

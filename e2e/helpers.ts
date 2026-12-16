@@ -6,6 +6,9 @@ export const OWNER = {
   password: 'correct horse battery',
 };
 
+/** The Mac app's token for /api/local/* on the e2e servers (e2e/server.mjs). */
+export const LOCAL_TOKEN = 'e2e-local-token-0123456789abcdefghijklmnop';
+
 /** A name nobody else in this run uses, so spec files can share one database. */
 export function uniqueName(first: string) {
   const tag = Math.random().toString(36).slice(2, 7);

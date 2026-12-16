@@ -13,6 +13,8 @@ import {
 import { pendingCounts } from '@/server/model/sync';
 import { meetingsToDebrief } from '@/server/model/debrief';
 import { MeetingsToDebrief } from '@/components/debrief-today';
+import { waitingOnYou } from '@/server/model/messages';
+import { WaitingList } from '@/components/messages';
 import { unansweredEmails } from '@/server/model/email';
 import { savedPlan } from '@/server/model/plan';
 import { AddReminderForm, DueList, ReminderList } from '@/components/check-in';
@@ -32,6 +34,8 @@ import { SampleBanner, Tour, WelcomeCard } from '@/components/onboarding';
 export const metadata = { title: 'Today' };
 
 const SHOW_DUE = 8;
+/** People who texted or called and haven't heard back, before "See all". */
+const SHOW_WAITING = 5;
 
 const quietLink =
   'text-sm text-neutral-500 underline-offset-2 hover:text-neutral-900 hover:underline dark:hover:text-neutral-100';
@@ -83,6 +87,7 @@ export default async function TodayPage({
   const showAll = sp.due === 'all';
   const suggestions = pendingCounts(d);
   const toDebrief = meetingsToDebrief(d, now).slice(0, 4);
+  const waiting = waitingOnYou(d, now, { limit: SHOW_WAITING + 1 });
   const unanswered = unansweredEmails(d, { now, days: 14, limit: 100 }).length;
   const onboarding = onboardingState(d);
   const plan = savedPlan(d, today);
@@ -184,6 +189,9 @@ export default async function TodayPage({
               suggestions.transcript
                 ? `${suggestions.transcript} meeting note${suggestions.transcript === 1 ? '' : 's'} to sort`
                 : null,
+              suggestions.capture
+                ? `${suggestions.capture} note${suggestions.capture === 1 ? '' : 's'} you texted yourself`
+                : null,
             ]
               .filter(Boolean)
               .join(', ')}
@@ -226,6 +234,22 @@ export default async function TodayPage({
 
       <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
         <div className="min-w-0 space-y-6">
+          {waiting.length ? (
+            <Section
+              title="Waiting on you"
+              action={
+                <Link href="/waiting" className="text-xs text-neutral-500 hover:underline">
+                  See all
+                </Link>
+              }
+            >
+              <WaitingList
+                items={waiting
+                  .slice(0, SHOW_WAITING)
+                  .map((w) => ({ ...w, at: w.at.toISOString() }))}
+              />
+            </Section>
+          ) : null}
           <div data-tour="due">
             <Section
               title={`Check in with${due.length ? ` · ${due.length}` : ''}`}

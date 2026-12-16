@@ -13,6 +13,8 @@ export interface CompleteRequest {
   schema?: Record<string, unknown>;
   maxTokens?: number;
   effort?: 'low' | 'medium' | 'high';
+  /** A picture to read along with the prompt (base64, no data: prefix). */
+  image?: { mediaType: 'image/jpeg' | 'image/png' | 'image/webp' | 'image/gif'; data: string };
 }
 
 /** Returns Claude's text answer (JSON text when a schema was given). */
@@ -34,7 +36,24 @@ export function anthropicComplete(apiKey: string, model: AiModel): Complete {
         model,
         max_tokens: req.maxTokens ?? 4000,
         system: req.system,
-        messages: [{ role: 'user', content: req.prompt }],
+        messages: [
+          {
+            role: 'user',
+            content: req.image
+              ? [
+                  {
+                    type: 'image' as const,
+                    source: {
+                      type: 'base64' as const,
+                      media_type: req.image.mediaType,
+                      data: req.image.data,
+                    },
+                  },
+                  { type: 'text' as const, text: req.prompt },
+                ]
+              : req.prompt,
+          },
+        ],
         output_config: {
           effort: req.effort ?? 'low',
           ...(req.schema ? { format: { type: 'json_schema', schema: req.schema } } : {}),

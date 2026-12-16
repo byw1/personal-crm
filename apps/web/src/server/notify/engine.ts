@@ -37,15 +37,20 @@ import {
   type NotificationSettings,
 } from '@crm/core/shared';
 import { duePeople, dueReminders, upcomingDates } from '../model/today';
-import { digestEmail, type EmailMessage } from './email';
-import { appUrl, loadNotifySettings, MAC_SEEN_KEY } from './settings';
+import { buildPlan, planNudgeDue } from '../model/plan';
+import { signAction } from './act';
+import { digestEmail, type EmailMessage, type LineLink } from './email';
+import { checkReplies, newDigestMessageId, replySettings, type MailReader } from './reply';
+import { appUrl, loadNotifySettings, MAC_SEEN_KEY, openSecret } from './settings';
 
 export interface Senders {
   push(db: Database, n: NotificationRow): Promise<unknown>;
   email(s: NotificationSettings['email'], msg: EmailMessage): Promise<void>;
+  /** Reads replies to the digest (IMAP). Left out in tests that don't need it. */
+  readReplies?: MailReader;
 }
 
-export const JOB_KINDS = ['notify:digest', 'notify:alerts', 'notify:email'] as const;
+export const JOB_KINDS = ['notify:digest', 'notify:alerts', 'notify:email', 'notify:plan'] as const;
 
 /** Rows older than this are never delivered (the Mac or phone was away too long). */
 const STALE_MS = 24 * 3600_000;
@@ -58,6 +63,25 @@ export async function notifyTick(db: Database, senders: Senders, now = new Date(
   scheduleToday(db, settings, now);
   await runJobs(db, settings, senders, now);
   await deliverPush(db, settings, senders, now);
+  if (senders.readReplies && settings.channels.email) {
+    try {
+      await checkReplies(
+        db,
+        settings,
+        {
+          read: senders.readReplies,
+          send: senders.email,
+          pass: openSecret(settings.email.passwordEnc),
+        },
+        now,
+      );
+    } catch (err) {
+      console.error(
+        '[notify] reading digest replies failed:',
+        err instanceof Error ? err.message : err,
+      );
+    }
+  }
 }
 
 /** Queue the digest and the alerts once their time of day has come. */
@@ -70,6 +94,24 @@ export function scheduleToday(db: Database, s: NotificationSettings, now: Date):
   if (s.alerts.enabled && minutes >= parseTime(s.alerts.time)!) {
     enqueueJob(db, 'notify:alerts', { day }, { dedupeKey: `notify:alerts:${day}`, runAt: now });
   }
+  if (planNudgeDue(db, { day, minutes })) {
+    enqueueJob(db, 'notify:plan', { day }, { dedupeKey: `notify:plan:${day}`, runAt: now });
+  }
+}
+
+/** "Plan your week": the Sunday nudge, with how big the week looks. */
+export function makePlanNudge(db: Database, s: NotificationSettings, day: string, now: Date) {
+  const plan = buildPlan(db, now, day);
+  if (!plan.items.length) return null;
+  const n = plan.items.length;
+  return createNotification(db, s, {
+    kind: 'plan',
+    title: 'Plan your week',
+    body: `${n} ${n === 1 ? 'person' : 'people'}${plan.dinner ? ' and a dinner' : ''}, texts drafted. Look it over and approve.`,
+    url: '/plan',
+    dedupeKey: `plan:${day}`,
+    now,
+  });
 }
 
 async function runJobs(db: Database, s: NotificationSettings, senders: Senders, now: Date) {
@@ -80,6 +122,7 @@ async function runJobs(db: Database, s: NotificationSettings, senders: Senders, 
       const p = (job.payload ?? {}) as Record<string, any>;
       if (job.kind === 'notify:digest') makeDigest(db, s, p.day, now);
       else if (job.kind === 'notify:alerts') makeAlerts(db, s, p.day, now);
+      else if (job.kind === 'notify:plan') makePlanNudge(db, s, p.day, now);
       else if (job.kind === 'notify:email') {
         const fresh = loadNotifySettings(db);
         if (fresh.channels.email) await senders.email(fresh.email, p.message as EmailMessage);
@@ -139,14 +182,41 @@ export function makeDigest(
   });
   if (n && s.channels.email && !text.empty) {
     const base = appUrl(db);
+    const replies = replySettings(db, s.email).enabled;
+    const message = digestEmail(text, dayLabel(day), base, {
+      links: base ? (ref) => digestLinks(base, ref, now) : undefined,
+      replies,
+    });
+    if (replies) message.messageId = newDigestMessageId(db, day);
     enqueueJob(
       db,
       'notify:email',
-      { notificationId: n.id, message: digestEmail(text, dayLabel(day), base) },
+      { notificationId: n.id, message },
       { dedupeKey: opts.force ? undefined : `notify:email:digest:${day}`, runAt: now },
     );
   }
   return { text, notification: n };
+}
+
+/** Buttons under a digest line: signed one-tap links, and Text to the send screen. */
+export function digestLinks(
+  base: string,
+  ref: { personId?: string; reminderId?: string },
+  now: Date,
+): LineLink[] {
+  const act = (a: 'done' | 'snooze') => `${base}/act/${signAction(a, ref, now)}`;
+  if (ref.reminderId) {
+    return [
+      { label: 'Done', href: act('done') },
+      { label: 'Tomorrow', href: act('snooze') },
+    ];
+  }
+  if (!ref.personId) return [];
+  return [
+    { label: 'Done', href: act('done') },
+    { label: 'Snooze a week', href: act('snooze') },
+    { label: 'Text', href: `${base}/send?person=${encodeURIComponent(ref.personId)}` },
+  ];
 }
 
 /** One row per reminder that comes due today and per date today (or at its reminder lead). */
@@ -159,6 +229,8 @@ export function makeAlerts(db: Database, s: NotificationSettings, day: string, n
       createNotification(db, s, {
         kind: 'reminder',
         ...a,
+        personId: r.person?.id ?? null,
+        reminderId: r.id,
         dedupeKey: `reminder:${r.id}:${day}`,
         now,
       })
@@ -169,7 +241,10 @@ export function makeAlerts(db: Database, s: NotificationSettings, day: string, n
     if (d.daysAway !== 0 && d.daysAway !== d.remindDaysBefore) continue;
     const a = dateAlert(d);
     const key = `date:${d.id}:${d.nextYear}:${d.daysAway}`;
-    if (createNotification(db, s, { kind: 'date', ...a, dedupeKey: key, now })) made++;
+    if (
+      createNotification(db, s, { kind: 'date', ...a, personId: d.person.id, dedupeKey: key, now })
+    )
+      made++;
   }
   return made;
 }
@@ -182,6 +257,8 @@ export function createNotification(
     title: string;
     body: string;
     url: string;
+    personId?: string | null;
+    reminderId?: string | null;
     dedupeKey: string | null;
     now: Date;
     ignoreQuiet?: boolean;
@@ -195,6 +272,8 @@ export function createNotification(
         title: n.title,
         body: n.body,
         url: n.url,
+        personId: n.personId ?? null,
+        reminderId: n.reminderId ?? null,
         dedupeKey: n.dedupeKey,
         deliverAfter: n.ignoreQuiet ? n.now : deliveryTime(n.now, s),
         createdAt: n.now,

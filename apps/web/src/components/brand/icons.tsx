@@ -52,6 +52,20 @@ const PATHS: Record<string, React.ReactNode> = {
   '/trash': (
     <path d="M3.5 5.5h13M8 5.5V4c0-.55.45-1 1-1h2c.55 0 1 .45 1 1v1.5M5 5.5l.75 10.25c.05.7.6 1.25 1.3 1.25h5.9c.7 0 1.25-.55 1.3-1.25L15 5.5" />
   ),
+  // Send texts: a speech bubble with a tail.
+  '/send': (
+    <>
+      <path d="M4.5 4h11c.83 0 1.5.67 1.5 1.5v6.5c0 .83-.67 1.5-1.5 1.5H9l-3.5 3v-3h-1c-.83 0-1.5-.67-1.5-1.5V5.5C3 4.67 3.67 4 4.5 4z" />
+      <path d="M7 8.75h6" />
+    </>
+  ),
+  // Plan the week: a calendar page.
+  '/plan': (
+    <>
+      <rect x="3" y="4.25" width="14" height="12.5" rx="2" />
+      <path d="M3 8h14M7 2.75v3M13 2.75v3M6.5 11h2M11.5 11h2M6.5 14h2" />
+    </>
+  ),
   // Help: a question mark in a circle.
   '/help': (
     <>

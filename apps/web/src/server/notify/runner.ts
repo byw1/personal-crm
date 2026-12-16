@@ -2,12 +2,21 @@ import { getDb, type Database, type NotificationRow } from '@crm/db';
 import { notifyTick, type Senders } from './engine';
 import { sendEmail } from './email';
 import { sendPushToAll } from './push';
+import { signedActionsFor } from './act';
+import { imapReader } from './imap';
 
-/** The real senders: web push and SMTP. */
+/** The real senders: web push (with its buttons), SMTP, and IMAP for digest replies. */
 export const liveSenders: Senders = {
   push: (db: Database, n: NotificationRow) =>
-    sendPushToAll(db, { id: n.id, title: n.title, body: n.body, url: n.url }),
+    sendPushToAll(db, {
+      id: n.id,
+      title: n.title,
+      body: n.body,
+      url: n.url,
+      actions: signedActionsFor(n),
+    }),
   email: sendEmail,
+  readReplies: imapReader,
 };
 
 const g = globalThis as typeof globalThis & {

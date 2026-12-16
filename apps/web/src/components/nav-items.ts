@@ -66,6 +66,20 @@ export const NAV_ITEMS: NavItem[] = [
     keywords: ['stats', 'trends', 'streak', 'recap', 'year', 'drifting', 'circle health'],
   },
   {
+    href: '/send',
+    label: 'Send texts',
+    shortcut: 'g m',
+    icon: '✉',
+    keywords: ['text', 'message', 'imessage', 'sms', 'batch', 'check in', 'swipe'],
+  },
+  {
+    href: '/plan',
+    label: 'Plan the week',
+    shortcut: 'g k',
+    icon: '▤',
+    keywords: ['week', 'sunday', 'chief of staff', 'schedule', 'dinner', 'plan'],
+  },
+  {
     href: '/suggestions',
     label: 'Suggestions',
     shortcut: 'g i',

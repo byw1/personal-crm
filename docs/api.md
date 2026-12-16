@@ -48,7 +48,7 @@ exact Claude Code command and Claude Desktop config (via `mcp-remote`).
 
 ## Events and webhooks
 
-Database triggers (migration `0006_platform`) write to `events` for:
+Database triggers (migration `0007_platform`) write to `events` for:
 `person.created`, `person.deleted`, `person.restored`, `touch.logged` (one
 per person), `note.created`, `tag.added`, `reminder.created`,
 `reminder.completed`. So every path is caught: pages, API, imports, the Mac

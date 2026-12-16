@@ -50,7 +50,14 @@ const nextConfig = {
   eslint: { ignoreDuringBuilds: true },
   // The database package and its native SQLite driver load from node_modules
   // at runtime instead of being bundled (bundling breaks the native binding).
-  serverExternalPackages: ['better-sqlite3', '@crm/db', 'web-push', 'nodemailer'],
+  serverExternalPackages: [
+    'better-sqlite3',
+    '@crm/db',
+    'web-push',
+    'nodemailer',
+    'imapflow',
+    'mailparser',
+  ],
   poweredByHeader: false,
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];

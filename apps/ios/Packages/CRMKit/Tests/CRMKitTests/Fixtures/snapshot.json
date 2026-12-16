@@ -1,0 +1,460 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-16T17:00:00.000Z",
+  "today": "2026-12-16",
+  "due": [
+    {
+      "id": "per_2kygwn8wsllwypee6n8c",
+      "dueInDays": -34
+    },
+    {
+      "id": "per_ojv7sb06v0b7279dz7ws",
+      "dueInDays": -11
+    },
+    {
+      "id": "per_p8jvsulu7stb3zlffrm4",
+      "dueInDays": -5
+    },
+    {
+      "id": "per_nhxuhl14rckz2uddixey",
+      "dueInDays": -30
+    },
+    {
+      "id": "per_kvyqh5futdsjz7of6k9j",
+      "dueInDays": -13
+    }
+  ],
+  "soon": [],
+  "reminders": [
+    {
+      "id": "rem_xuf50xpp9uks5x5xlnj5",
+      "title": "Ask Lena about visiting in the spring",
+      "dueOn": "2026-12-15",
+      "lateBy": 1,
+      "personId": "per_2kygwn8wsllwypee6n8c",
+      "personName": "Lena Fischer"
+    },
+    {
+      "id": "rem_pr6h1a6mhmhoct3ao6ay",
+      "title": "Send the baby book",
+      "dueOn": "2026-12-16",
+      "lateBy": 0,
+      "personId": "per_ahgtjhhgnv45afs2v673",
+      "personName": "Jonah Reyes"
+    },
+    {
+      "id": "rem_hjm9089gzvgpzbpffq2m",
+      "title": "Send Priya the Q1 update",
+      "dueOn": "2026-12-22",
+      "lateBy": -6,
+      "personId": "per_ojv7sb06v0b7279dz7ws",
+      "personName": "Priya Shah"
+    }
+  ],
+  "dates": [
+    {
+      "personId": "per_p8jvsulu7stb3zlffrm4",
+      "name": "Maya Okafor",
+      "kind": "birthday",
+      "label": null,
+      "daysAway": 4
+    },
+    {
+      "personId": "per_2kygwn8wsllwypee6n8c",
+      "name": "Lena Fischer",
+      "kind": "birthday",
+      "label": null,
+      "daysAway": 11
+    }
+  ],
+  "people": [
+    {
+      "id": "per_tlvt6gqjf6ssmc7r5wfo",
+      "name": "Aiko Tanaka",
+      "firstName": "Aiko",
+      "lastName": "Tanaka",
+      "nickname": null,
+      "summary": null,
+      "company": "Brightline Studio",
+      "title": "Design Lead",
+      "city": "Austin",
+      "circle": {
+        "name": "Close",
+        "color": "amber"
+      },
+      "starred": false,
+      "cadenceDays": 30,
+      "lastTouchAt": "2026-11-24T17:00:00.000Z",
+      "lastTouchKind": "call",
+      "lastTouchNote": "Thinking about going freelance.",
+      "health": "ok",
+      "dueInDays": 8,
+      "snoozedUntil": null,
+      "phone": null,
+      "email": "aiko@example.com",
+      "howWeMet": "Worked together at my first job",
+      "relations": [],
+      "dates": [],
+      "talkingPoints": [
+        {
+          "id": "tp_7lw0u5wfctlshlgzsj57",
+          "body": "Did she decide about freelancing?"
+        }
+      ],
+      "pinnedNote": null
+    },
+    {
+      "id": "per_phgkdgtdjz7ercyo95jm",
+      "name": "Diego Morales",
+      "firstName": "Diego",
+      "lastName": "Morales",
+      "nickname": null,
+      "summary": "Next door. Waters the plants when I travel.",
+      "company": null,
+      "title": null,
+      "city": "Oakland",
+      "circle": {
+        "name": "Inner circle",
+        "color": "rose"
+      },
+      "starred": false,
+      "cadenceDays": 14,
+      "lastTouchAt": "2026-12-13T17:00:00.000Z",
+      "lastTouchKind": "meet",
+      "lastTouchNote": "BBQ in his yard.",
+      "health": "ok",
+      "dueInDays": 11,
+      "snoozedUntil": null,
+      "phone": null,
+      "email": null,
+      "howWeMet": "Neighbours",
+      "relations": [],
+      "dates": [],
+      "talkingPoints": [],
+      "pinnedNote": null
+    },
+    {
+      "id": "per_nhxuhl14rckz2uddixey",
+      "name": "Grace Kim",
+      "firstName": "Grace",
+      "lastName": "Kim",
+      "nickname": null,
+      "summary": null,
+      "company": "Northwind Ventures",
+      "title": "Associate",
+      "city": "San Francisco",
+      "circle": {
+        "name": "Network",
+        "color": "sky"
+      },
+      "starred": false,
+      "cadenceDays": 90,
+      "lastTouchAt": null,
+      "lastTouchKind": null,
+      "lastTouchNote": null,
+      "health": "due",
+      "dueInDays": -30,
+      "snoozedUntil": null,
+      "phone": null,
+      "email": "grace@example.com",
+      "howWeMet": null,
+      "relations": [],
+      "dates": [],
+      "talkingPoints": [],
+      "pinnedNote": null
+    },
+    {
+      "id": "per_ahgtjhhgnv45afs2v673",
+      "name": "Jonah Reyes",
+      "firstName": "Jonah",
+      "lastName": "Reyes",
+      "nickname": null,
+      "summary": "My sister’s husband. Just had a baby (Ava).",
+      "company": null,
+      "title": null,
+      "city": "Brooklyn",
+      "circle": {
+        "name": "Inner circle",
+        "color": "rose"
+      },
+      "starred": true,
+      "cadenceDays": 14,
+      "lastTouchAt": "2026-12-10T17:00:00.000Z",
+      "lastTouchKind": "video",
+      "lastTouchNote": "Met Ava over FaceTime!",
+      "health": "ok",
+      "dueInDays": 8,
+      "snoozedUntil": null,
+      "phone": null,
+      "email": "jonah@example.com",
+      "howWeMet": "Brother-in-law",
+      "relations": [],
+      "dates": [],
+      "talkingPoints": [
+        {
+          "id": "tp_8w0yhfsvdp498w3e5qtp",
+          "body": "Send the baby book we talked about"
+        }
+      ],
+      "pinnedNote": null
+    },
+    {
+      "id": "per_2kygwn8wsllwypee6n8c",
+      "name": "Lena Fischer",
+      "firstName": "Lena",
+      "lastName": "Fischer",
+      "nickname": null,
+      "summary": "Climbing partner before she moved back to Berlin.",
+      "company": null,
+      "title": null,
+      "city": "Berlin",
+      "circle": {
+        "name": "Close",
+        "color": "amber"
+      },
+      "starred": false,
+      "cadenceDays": 30,
+      "lastTouchAt": "2026-10-13T17:00:00.000Z",
+      "lastTouchKind": "text",
+      "lastTouchNote": "Sent photos from the Yosemite trip.",
+      "health": "due",
+      "dueInDays": -34,
+      "snoozedUntil": null,
+      "phone": null,
+      "email": null,
+      "howWeMet": "Climbing gym, 2022",
+      "relations": [],
+      "dates": [
+        {
+          "kind": "birthday",
+          "label": null,
+          "month": 12,
+          "day": 27,
+          "year": null,
+          "daysAway": 11
+        }
+      ],
+      "talkingPoints": [],
+      "pinnedNote": null
+    },
+    {
+      "id": "per_kvyqh5futdsjz7of6k9j",
+      "name": "Marcus Bell",
+      "firstName": "Marcus",
+      "lastName": "Bell",
+      "nickname": null,
+      "summary": null,
+      "company": "Brightline Studio",
+      "title": "Founder",
+      "city": "Austin",
+      "circle": {
+        "name": "Network",
+        "color": "sky"
+      },
+      "starred": false,
+      "cadenceDays": 90,
+      "lastTouchAt": "2026-09-04T17:00:00.000Z",
+      "lastTouchKind": "meet",
+      "lastTouchNote": "Panel at the design conference.",
+      "health": "due",
+      "dueInDays": -13,
+      "snoozedUntil": null,
+      "phone": null,
+      "email": "marcus@example.com",
+      "howWeMet": "Spoke on the same panel at a conference",
+      "relations": [],
+      "dates": [],
+      "talkingPoints": [],
+      "pinnedNote": null
+    },
+    {
+      "id": "per_p8jvsulu7stb3zlffrm4",
+      "name": "Maya Okafor",
+      "firstName": "Maya",
+      "lastName": "Okafor",
+      "nickname": null,
+      "summary": "Oldest friend. Training for her first marathon.",
+      "company": "Lumen Health",
+      "title": "Head of Product",
+      "city": "Oakland",
+      "circle": {
+        "name": "Inner circle",
+        "color": "rose"
+      },
+      "starred": true,
+      "cadenceDays": 14,
+      "lastTouchAt": "2026-11-27T17:00:00.000Z",
+      "lastTouchKind": "call",
+      "lastTouchNote": "Caught up on the new job. Marathon is in March.",
+      "health": "due",
+      "dueInDays": -5,
+      "snoozedUntil": null,
+      "phone": null,
+      "email": "maya@example.com",
+      "howWeMet": "Roommates in college",
+      "relations": [],
+      "dates": [
+        {
+          "kind": "birthday",
+          "label": null,
+          "month": 12,
+          "day": 20,
+          "year": 1991,
+          "daysAway": 4
+        }
+      ],
+      "talkingPoints": [
+        {
+          "id": "tp_kc2rtmbqb58gcp8vv08h",
+          "body": "Ask how the long runs are going"
+        }
+      ],
+      "pinnedNote": null
+    },
+    {
+      "id": "per_ojv7sb06v0b7279dz7ws",
+      "name": "Priya Shah",
+      "firstName": "Priya",
+      "lastName": "Shah",
+      "nickname": null,
+      "summary": "Investor. Generous with intros; likes hearing what I’m building.",
+      "company": "Northwind Ventures",
+      "title": "Partner",
+      "city": "San Francisco",
+      "circle": {
+        "name": "Close",
+        "color": "amber"
+      },
+      "starred": false,
+      "cadenceDays": 30,
+      "lastTouchAt": "2026-11-05T17:00:00.000Z",
+      "lastTouchKind": "meet",
+      "lastTouchNote": "Coffee. She offered to intro me to Sam.",
+      "health": "due",
+      "dueInDays": -11,
+      "snoozedUntil": null,
+      "phone": null,
+      "email": "priya@example.com",
+      "howWeMet": "Intro from Maya at a dinner",
+      "relations": [],
+      "dates": [],
+      "talkingPoints": [
+        {
+          "id": "tp_z52jkkmkhepxks13qahm",
+          "body": "Thank her for the intro to Sam"
+        },
+        {
+          "id": "tp_26rx354mwhblnpnxgs7p",
+          "body": "Share the Q1 update"
+        }
+      ],
+      "pinnedNote": "Always ask about her kids (Leo and June). Introduced me to @[Sam Lindqvist](per_610mnms8k82icq660rdp); worth looping @[Grace Kim](per_nhxuhl14rckz2uddixey) in on the next update."
+    },
+    {
+      "id": "per_610mnms8k82icq660rdp",
+      "name": "Sam Lindqvist",
+      "firstName": "Sam",
+      "lastName": "Lindqvist",
+      "nickname": null,
+      "summary": null,
+      "company": "Lumen Health",
+      "title": "Staff Engineer",
+      "city": "Stockholm",
+      "circle": {
+        "name": "Network",
+        "color": "sky"
+      },
+      "starred": false,
+      "cadenceDays": 90,
+      "lastTouchAt": "2026-12-04T17:00:00.000Z",
+      "lastTouchKind": "email",
+      "lastTouchNote": "Sent over the deck; he’ll reply after his trip.",
+      "health": "ok",
+      "dueInDays": 78,
+      "snoozedUntil": null,
+      "phone": null,
+      "email": "sam@example.com",
+      "howWeMet": "Priya introduced us",
+      "relations": [],
+      "dates": [],
+      "talkingPoints": [],
+      "pinnedNote": null
+    },
+    {
+      "id": "per_02aj5ueo33z4ikglm84k",
+      "name": "Tom Achterberg",
+      "firstName": "Tom",
+      "lastName": "Achterberg",
+      "nickname": null,
+      "summary": null,
+      "company": "Harbor Coffee",
+      "title": "Owner",
+      "city": "Oakland",
+      "circle": {
+        "name": "Acquaintances",
+        "color": "neutral"
+      },
+      "starred": false,
+      "cadenceDays": null,
+      "lastTouchAt": null,
+      "lastTouchKind": null,
+      "lastTouchNote": null,
+      "health": "none",
+      "dueInDays": null,
+      "snoozedUntil": null,
+      "phone": null,
+      "email": null,
+      "howWeMet": "My regular coffee spot",
+      "relations": [],
+      "dates": [],
+      "talkingPoints": [],
+      "pinnedNote": null
+    },
+    {
+      "id": "per_rlnq5yv6sr5likivsg5b",
+      "name": "Tom Okafor",
+      "firstName": "Tom",
+      "lastName": "Okafor",
+      "nickname": null,
+      "summary": null,
+      "company": "Figma",
+      "title": "Engineer",
+      "city": null,
+      "circle": null,
+      "starred": false,
+      "cadenceDays": null,
+      "lastTouchAt": null,
+      "lastTouchKind": null,
+      "lastTouchNote": null,
+      "health": "none",
+      "dueInDays": null,
+      "snoozedUntil": null,
+      "phone": null,
+      "email": null,
+      "howWeMet": null,
+      "relations": [
+        {
+          "kind": "child",
+          "label": "Daughter",
+          "name": "Mia",
+          "personId": null
+        },
+        {
+          "kind": "child",
+          "label": "Son",
+          "name": "Leo",
+          "personId": null
+        },
+        {
+          "kind": "spouse",
+          "label": null,
+          "name": "Priya",
+          "personId": null
+        }
+      ],
+      "dates": [],
+      "talkingPoints": [],
+      "pinnedNote": null
+    }
+  ]
+}

@@ -74,6 +74,46 @@ export default function HelpPage() {
         </div>
       </Section>
 
+      <Section title="It does some of the work for you">
+        <div className="space-y-3">
+          <P>
+            <b>Open loops.</b> Write “I’ll send her the deck Friday” in a note and it shows on Today
+            under Open loops. One tap makes it a reminder.
+          </P>
+          <P>
+            <b>Even out.</b> When far more people are due than you can manage, Today offers to
+            spread them over the coming days, about 3 a day (change it in{' '}
+            <Link href="/settings/loop" className={linkClass}>
+              Settings → Daily loop
+            </Link>
+            ).
+          </P>
+          <P>
+            <b>Cadences that fit.</b> Once you’ve logged a few touches with someone, their page and{' '}
+            <Link href="/circles#fit" className={linkClass}>
+              Circles
+            </Link>{' '}
+            suggest a cadence that matches how often you really talk.
+          </P>
+          <P>
+            <b>⌘K does things.</b> Type “snooze all Network till January”, “tag everyone at Stripe
+            fintech” or “move everyone in Austin to Close”. It shows how many people first, and you
+            can undo it.
+          </P>
+          <P>
+            <b>Search by meaning.</b>{' '}
+            <Link href="/people/meaning" className={linkClass}>
+              Ask
+            </Link>{' '}
+            “who was thinking about leaving their job?” and notes that say “might quit” turn up too.
+          </P>
+          <P>
+            <b>Nightly tidy-up.</b> Phone formats, email case and repeated details get fixed every
+            night, with Undo. Sure duplicates and stale records are listed for you to decide.
+          </P>
+        </div>
+      </Section>
+
       <Section title="Quick capture">
         <div className="space-y-3">
           <P>

@@ -1,0 +1,187 @@
+name: iPhone app
+
+# Builds the iPhone app (apps/ios) on a Mac, runs its unit tests, then runs it
+# in the iOS Simulator against a real CRM server with sample people and saves
+# screenshots. With App Store Connect secrets set, the "Upload to TestFlight"
+# job (run it by hand, or push an ios-v* tag) sends a signed build to TestFlight.
+
+on:
+  push:
+    branches: [main]
+    tags: ['ios-v*']
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      testflight:
+        description: Upload a build to TestFlight (needs the App Store Connect secrets)
+        type: boolean
+        default: false
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build, test and run in the Simulator
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      SERVER: http://127.0.0.1:3100
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use the newest Xcode 16
+        run: |
+          xcode="$(ls -d /Applications/Xcode_16*.app | sort -V | tail -1)"
+          sudo xcode-select -s "$xcode"
+          xcodebuild -version
+
+      - name: Unit tests (CRMKit, the offline copy, queue and Siri answers)
+        run: swift test --package-path apps/ios/Packages/CRMKit
+
+      - name: Generate the Xcode project
+        run: |
+          brew install xcodegen
+          cd apps/ios && xcodegen generate
+
+      - name: Build for the Simulator
+        run: |
+          set -o pipefail
+          xcodebuild -project apps/ios/PersonalCRM.xcodeproj -scheme PersonalCRM \
+            -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath apps/ios/build CODE_SIGNING_ALLOWED=NO -quiet build
+
+      - name: Build for a real iPhone (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild -project apps/ios/PersonalCRM.xcodeproj -scheme PersonalCRM \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath apps/ios/build CODE_SIGNING_ALLOWED=NO -quiet build
+
+      - name: Check the widgets and share extension are inside the app
+        run: |
+          app=apps/ios/build/Build/Products/Debug-iphonesimulator/PersonalCRM.app
+          ls "$app/PlugIns"
+          test -d "$app/PlugIns/PersonalCRMWidgets.appex"
+          test -d "$app/PlugIns/PersonalCRMShare.appex"
+          # Siri phrases are compiled into this file; no file means no Siri.
+          test -f "$app/Metadata.appintents/extract.actionsdata"
+          plutil -p "$app/Info.plist" | grep -E 'CFBundleDisplayName|personalcrm'
+
+      # A real server for the app to talk to, on this Mac.
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Build the server
+        run: pnpm install --frozen-lockfile && pnpm build
+      - name: Start the server with sample people and a paired phone
+        run: |
+          export CRM_DATA_DIR="$RUNNER_TEMP/crm-data"
+          echo "CRM_DATA_DIR=$CRM_DATA_DIR" >> "$GITHUB_ENV"
+          node packages/db/dist/migrate.js
+          CRM_TOKEN_FILE="$RUNNER_TEMP/token" npx vitest run --config apps/web/scripts/vitest.ios-ci.config.ts
+          echo "CRM_TOKEN=$(cat "$RUNNER_TEMP/token")" >> "$GITHUB_ENV"
+          PORT=3100 BIND_HOST=127.0.0.1 NODE_ENV=production nohup pnpm --filter @crm/web start > "$RUNNER_TEMP/server.log" 2>&1 &
+          for i in $(seq 1 60); do curl -sf "$SERVER/api/health" >/dev/null && break; sleep 1; done
+          curl -sf "$SERVER/api/mobile/hello" -H "Authorization: Bearer $(cat "$RUNNER_TEMP/token")"
+
+      - name: Run the app in the Simulator
+        run: |
+          set -x
+          udid="$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          d = json.load(sys.stdin)["devices"]
+          phones = [x for k, v in d.items() if "iOS" in k for x in v if x["name"].startswith("iPhone")]
+          pick = [x for x in phones if x["name"] in ("iPhone 16 Pro", "iPhone 16")] or phones
+          print(pick[0]["udid"])')"
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+          xcrun simctl boot "$udid" || true
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 || true
+          xcrun simctl install "$udid" apps/ios/build/Build/Products/Debug-iphonesimulator/PersonalCRM.app
+          mkdir -p apps/ios/build/screenshots
+          shot() {
+            xcrun simctl terminate "$udid" com.personal-crm.ios 2>/dev/null || true
+            xcrun simctl launch "$udid" com.personal-crm.ios \
+              -CRMServer "$SERVER" -CRMToken "$CRM_TOKEN" -CRMScreen "$1"
+            sleep "${2:-6}"
+            xcrun simctl io "$udid" screenshot "apps/ios/build/screenshots/$3.png"
+          }
+          shot today 12 1-today
+          shot person 6 2-person
+          shot people 5 3-people
+          shot ask 5 4-ask
+          shot settings 5 5-settings
+          xcrun simctl ui "$udid" appearance dark
+          shot today 6 6-today-dark
+
+      - name: Check the app paired and synced with the server
+        run: |
+          devices="$(sqlite3 "$CRM_DATA_DIR/crm.sqlite" "select value from app_settings where key = 'mobile.devices'")"
+          echo "$devices"
+          echo "$devices" | grep -q '"lastSeenAt":"20' || { echo "::error::The app never reached the server"; exit 1; }
+          echo "$devices" | grep -q '"name":"iPhone"' || { echo "::error::The app didn't name itself"; exit 1; }
+
+      - name: Server log
+        if: always()
+        run: tail -100 "$RUNNER_TEMP/server.log" || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone-screenshots
+          path: apps/ios/build/screenshots
+          retention-days: 30
+
+  testflight:
+    name: Upload to TestFlight
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/ios-v') || (github.event_name == 'workflow_dispatch' && inputs.testflight)
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+      ASC_KEY: ${{ secrets.APP_STORE_CONNECT_KEY }}
+      TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the secrets are set
+        run: |
+          for v in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY TEAM_ID; do
+            [ -n "${!v}" ] || { echo "::error::Missing secret for $v. See apps/ios/README.md (TestFlight)."; exit 1; }
+          done
+      - name: Use the newest Xcode 16
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_16*.app | sort -V | tail -1)"
+      - name: Generate the Xcode project
+        run: brew install xcodegen && cd apps/ios && xcodegen generate
+      - name: Archive and upload
+        run: |
+          set -o pipefail
+          key="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"
+          printf '%s' "$ASC_KEY" > "$key"
+          auth=(-allowProvisioningUpdates -authenticationKeyPath "$key"
+                -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+          xcodebuild -project apps/ios/PersonalCRM.xcodeproj -scheme PersonalCRM -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/PersonalCRM.xcarchive" \
+            DEVELOPMENT_TEAM="$TEAM_ID" CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
+            "${auth[@]}" archive
+          cat > "$RUNNER_TEMP/export.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$TEAM_ID</string>
+            <key>signingStyle</key><string>automatic</string>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/PersonalCRM.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$RUNNER_TEMP/export" "${auth[@]}"
+          rm -f "$key"

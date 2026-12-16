@@ -13,6 +13,7 @@ import {
 import { pendingCounts } from '@/server/model/sync';
 import { meetingsToDebrief } from '@/server/model/debrief';
 import { MeetingsToDebrief } from '@/components/debrief-today';
+import { savedPlan } from '@/server/model/plan';
 import { AddReminderForm, DueList, ReminderList } from '@/components/check-in';
 import { QuickCapture } from '@/components/quick-capture';
 import { aiFeatures } from '@/server/ai/runtime';
@@ -30,6 +31,9 @@ import { SampleBanner, Tour, WelcomeCard } from '@/components/onboarding';
 export const metadata = { title: 'Today' };
 
 const SHOW_DUE = 8;
+
+const quietLink =
+  'text-sm text-neutral-500 underline-offset-2 hover:text-neutral-900 hover:underline dark:hover:text-neutral-100';
 /** Reminders shown before "Show all": a long overdue backlog shouldn't make Today slow. */
 const SHOW_REMINDERS = 20;
 
@@ -79,6 +83,7 @@ export default async function TodayPage({
   const suggestions = pendingCounts(d);
   const toDebrief = meetingsToDebrief(d, now).slice(0, 4);
   const onboarding = onboardingState(d);
+  const plan = savedPlan(d, today);
   const showWelcome = !onboarding.welcomeDismissed && (total === 0 || onboarding.sample.loaded);
 
   return (
@@ -108,19 +113,23 @@ export default async function TodayPage({
             </p>
           ) : null}
         </div>
-        {due.length + soon.length > 0 ? (
-          <Link
-            href="/review"
-            className={
-              review.due
-                ? buttonClass
-                : 'text-sm text-neutral-500 underline-offset-2 hover:text-neutral-900 hover:underline dark:hover:text-neutral-100'
-            }
-          >
-            {review.due ? 'Start weekly review' : 'Weekly review'}
-            {review.due ? ` (${due.length + soon.length})` : ''}
-          </Link>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-3">
+          {due.length + soon.length > 0 ? (
+            <Link
+              href="/plan"
+              className={plan?.approvedAt ? quietLink : quietButtonClass}
+              title="Spread this week’s check-ins over the days, with a text drafted for each"
+            >
+              {plan?.approvedAt ? 'This week’s plan' : 'Plan the week'}
+            </Link>
+          ) : null}
+          {due.length + soon.length > 0 ? (
+            <Link href="/review" className={review.due ? buttonClass : quietLink}>
+              {review.due ? 'Start weekly review' : 'Weekly review'}
+              {review.due ? ` (${due.length + soon.length})` : ''}
+            </Link>
+          ) : null}
+        </div>
       </header>
 
       {onboarding.sample.people > 0 ? <SampleBanner count={onboarding.sample.people} /> : null}
@@ -203,9 +212,19 @@ export default async function TodayPage({
             <Section
               title={`Check in with${due.length ? ` · ${due.length}` : ''}`}
               action={
-                <Link href="/circles" className="text-xs text-neutral-500 hover:underline">
-                  Circles and cadences
-                </Link>
+                <span className="flex items-center gap-3">
+                  {due.length ? (
+                    <Link
+                      href="/send"
+                      className="font-medium text-accent-700 hover:underline dark:text-accent-400"
+                    >
+                      Send texts →
+                    </Link>
+                  ) : null}
+                  <Link href="/circles" className="text-xs text-neutral-500 hover:underline">
+                    Circles and cadences
+                  </Link>
+                </span>
               }
             >
               <DueList

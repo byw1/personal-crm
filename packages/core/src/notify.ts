@@ -157,7 +157,12 @@ export function deliveryTime(now: Date, settings: NotificationSettings): Date {
 
 export interface DigestInput {
   due: { id: string; name: string; dueInDays: number }[];
-  reminders: { id: string; title: string; lateBy: number; person: { name: string } | null }[];
+  reminders: {
+    id: string;
+    title: string;
+    lateBy: number;
+    person: { id?: string; name: string } | null;
+  }[];
   dates: {
     kind: 'birthday' | 'anniversary' | 'other';
     label: string | null;
@@ -174,8 +179,15 @@ export interface DigestText {
   title: string;
   /** One or two short lines for a push or Mac notification. */
   body: string;
-  /** Sections for the email. */
-  sections: { heading: string; lines: string[] }[];
+  /**
+   * Sections for the email. `refs` runs alongside `lines`: who or what each
+   * line is about, for the buttons under it.
+   */
+  sections: {
+    heading: string;
+    lines: string[];
+    refs?: { personId?: string; reminderId?: string }[];
+  }[];
 }
 
 function list(names: string[], max = 3): string {
@@ -226,13 +238,21 @@ export function digestText(input: DigestInput): DigestText {
   const sections: DigestText['sections'] = [];
   const bits: string[] = [];
   if (input.dates.length) {
-    sections.push({ heading: 'Coming up', lines: input.dates.map(dateText) });
+    sections.push({
+      heading: 'Coming up',
+      lines: input.dates.map(dateText),
+      refs: input.dates.map((d) => ({ personId: d.person.id })),
+    });
     bits.push(
       dateText(input.dates[0]!) + (input.dates.length > 1 ? ` +${input.dates.length - 1}` : ''),
     );
   }
   if (input.reminders.length) {
-    sections.push({ heading: 'Reminders', lines: input.reminders.map(reminderLine) });
+    sections.push({
+      heading: 'Reminders',
+      lines: input.reminders.map(reminderLine),
+      refs: input.reminders.map((r) => ({ reminderId: r.id, personId: r.person?.id })),
+    });
     bits.push(
       input.reminders.length === 1
         ? `Reminder: ${input.reminders[0]!.title}`
@@ -240,7 +260,11 @@ export function digestText(input: DigestInput): DigestText {
     );
   }
   if (input.due.length) {
-    sections.unshift({ heading: 'Catch up with', lines: input.due.map(dueLine) });
+    sections.unshift({
+      heading: 'Catch up with',
+      lines: input.due.map(dueLine),
+      refs: input.due.map((p) => ({ personId: p.id })),
+    });
     bits.unshift(`Catch up with ${list(input.due.map((p) => p.name))}`);
   }
   const empty = !sections.length;

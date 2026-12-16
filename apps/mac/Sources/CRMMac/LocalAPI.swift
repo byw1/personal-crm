@@ -177,6 +177,36 @@ struct CRMNotification: Codable, Identifiable, Equatable {
     var title: String
     var body: String
     var url: String
+    /// Buttons on it: Done, Snooze, Text. Missing from older servers.
+    var actions: [CRMNotificationAction]?
+}
+
+struct CRMNotificationAction: Codable, Equatable {
+    var id: String
+    var title: String
+}
+
+/// What the server answers when a notification button is pressed.
+struct ActResult: Codable {
+    var ok: Bool
+    var message: String
+    var url: String?
+}
+
+/// A text you tapped Send on, waiting for this Mac to send it.
+struct OutboxItem: Codable, Identifiable, Equatable {
+    var id: String
+    var to: String
+    var body: String
+    var name: String
+}
+
+struct OutboxInfo: Codable {
+    var items: [OutboxItem]
+}
+
+struct Claimed: Codable {
+    var ok: Bool
 }
 
 struct NotificationsInfo: Codable, Equatable {

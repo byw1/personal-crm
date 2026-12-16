@@ -29,6 +29,11 @@ export const AI_FEATURES = [
     help: 'Sorts what you say after a meetup, or a meeting transcript, into notes, reminders and talking points for each person.',
   },
   {
+    id: 'plan',
+    label: 'Sunday plan',
+    help: 'Writes the week plan’s texts from your notes, plus a line on what matters this week.',
+  },
+  {
     id: 'search',
     label: 'Ask',
     help: 'Search in plain words: “founders in Austin I haven’t seen in 3 months”.',

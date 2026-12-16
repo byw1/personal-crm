@@ -69,6 +69,29 @@ due, so putting people in circles is what makes Today useful.
 Once a week Today offers the **weekly review**: everyone due or nearly due,
 one at a time, each with done, snooze or skip.
 
+## Send texts in one go
+
+**Send texts →** on Today (or `g m`) shows everyone due as a stack of cards,
+each with a text drafted for them. Edit it if you like, then **Send** (or swipe
+right on a phone) and the next card comes up; **Skip** (or swipe left) moves
+on. Send opens Messages with the text filled in. If the Mac app runs your CRM,
+turn on **Send texts from Messages on my Mac** in Settings → Texts & plan and
+Send sends it from the Mac, after a few seconds in which you can undo.
+
+## Plan the week
+
+On Sunday evening you get a nudge: **Plan the week** (`g k`) spreads the week's
+check-ins over the days, about three a day, with a text drafted for each and a
+dinner for a few overdue friends in the same city. Untick or move anyone, then
+**Approve week**: each text waits on Send texts on its day.
+
+## Act from notifications and the digest
+
+Reminder notifications have **Done**, **Tomorrow** and **Text** buttons, and
+each line of the digest email has **Done**, **Snooze a week** and **Text**. You
+can also just reply to the digest email: `called Sarah, snooze Tom 2 weeks`
+(turn this on in Settings → Texts & plan).
+
 ## Quick capture
 
 The box at the top of Today takes one line:

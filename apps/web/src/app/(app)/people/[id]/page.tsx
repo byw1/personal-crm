@@ -228,12 +228,20 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
             <LogTouchButtons personId={id} />
             <Link
               href={`/debrief?person=${id}`}
+              prefetch={false}
               aria-label={`Debrief with ${who}`}
               className="rounded-full border border-neutral-300 px-3 py-1 text-sm text-neutral-600 transition-colors hover:border-neutral-400 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800"
             >
               <span aria-hidden>🎙 </span>Debrief
             </Link>
             {data.cadence ? <PersonSnooze personId={id} snoozedUntil={snoozedUntil} /> : null}
+            <Link
+              href={`/send?person=${id}`}
+              className="inline-flex items-center gap-1 rounded-full border border-neutral-300 bg-white px-2.5 py-1 text-xs font-medium hover:border-accent-300 hover:bg-accent-50 hover:text-accent-800 dark:border-neutral-700 dark:bg-neutral-900 dark:hover:border-accent-800 dark:hover:bg-accent-950/50 dark:hover:text-accent-200"
+              title="Write a text to them and send it"
+            >
+              ✉ Send a text
+            </Link>
           </div>
           {p.summary ? (
             <p className="mt-3 max-w-2xl text-[15px] leading-relaxed">{p.summary}</p>

@@ -28,6 +28,9 @@ const PAGES = [
   '/scan',
   '/events',
   '/follow-ups',
+  '/settings/email',
+  '/email',
+  '/suggestions',
   '/settings/comms',
 ];
 

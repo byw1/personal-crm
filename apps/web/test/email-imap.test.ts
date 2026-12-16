@@ -79,7 +79,7 @@ describe('IMAP smoke', () => {
                 To: 'me@example.com',
                 Subject: 'Dinner',
                 'Message-ID': '<t1@x>',
-                Date: d(10),
+                Date: d(50),
               },
               'Dinner Friday?',
             ),
@@ -154,6 +154,7 @@ describe('IMAP smoke', () => {
       );
       const r1 = await syncMailbox(db, secret);
       expect(r1).toMatchObject({ ok: true, stored: 3, jobChanges: 1 });
+      // Tom's email and your reply are two days apart, so each is its own touch.
       expect(db.select().from(touches).all().length).toBe(3);
       expect(unansweredEmails(db).map((u) => u.subject)).toEqual(['Coffee?']);
       expect(pendingSuggestions(db, 'job_change')[0]!.payload.company).toBe('Figma');

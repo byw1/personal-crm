@@ -26,6 +26,8 @@ import { ackMac, pendingForMac } from '@/server/notify/engine';
 import { photosStatus, saveThumb, syncPhotos } from '@/server/model/photos';
 import { localCapturePreview, localCaptureSave } from '@/server/model/local-capture';
 import { InputError } from '@/server/model/mutations';
+import { actionsFor, performForNotification, type NotifyAction } from '@/server/notify/act';
+import { claimForMac, outboxForMac, reportFromMac } from '@/server/model/outbox';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -57,6 +59,13 @@ export const dynamic = 'force-dynamic';
  *   POST photos/thumb      { id, asset, jpeg } a small copy of someone's newest photo
  *   POST capture/preview   { text } what the ⌥Space capture would save
  *   POST capture/save      { text, people? } save it (a touch or a note, plus a reminder)
+ *
+ *   POST notifications/act { id, action } a button on one was pressed (done, snooze, text)
+ *
+ * Texts you tapped Send on, when sending from the Mac is on (model/outbox.ts):
+ *   GET  outbox            queued texts past their Undo window
+ *   POST outbox/claim      { id } about to send it; false if it was cancelled
+ *   POST outbox/result     { id, ok, error? } what Messages said
  */
 function authorized(req: Request): boolean {
   const token = process.env.CRM_LOCAL_TOKEN ?? '';
@@ -118,8 +127,11 @@ export async function GET(req: Request, { params }: Ctx) {
           title: n.title,
           body: n.body,
           url: n.url,
+          actions: actionsFor(n).map((a) => ({ id: a.action, title: a.title })),
         })),
       });
+    case 'outbox':
+      return Response.json({ items: outboxForMac(getDb()) });
     default:
       return notFound();
   }
@@ -190,6 +202,31 @@ export async function POST(req: Request, { params }: Ctx) {
         for (const id of saved.personIds) revalidatePath(`/people/${id}`);
         return saved;
       });
+    }
+    case 'notifications/act': {
+      const { id, action } = (await req.json().catch(() => ({}))) as {
+        id?: unknown;
+        action?: unknown;
+      };
+      if (typeof id !== 'string' || !['done', 'snooze', 'text'].includes(String(action))) {
+        return fail('Send { id, action }.');
+      }
+      return Response.json(performForNotification(getDb(), id, action as NotifyAction));
+    }
+    case 'outbox/claim': {
+      const { id } = (await req.json().catch(() => ({}))) as { id?: unknown };
+      if (typeof id !== 'string') return fail('Send { id }.');
+      return Response.json({ ok: claimForMac(getDb(), id) });
+    }
+    case 'outbox/result': {
+      const { id, ok, error } = (await req.json().catch(() => ({}))) as {
+        id?: unknown;
+        ok?: unknown;
+        error?: unknown;
+      };
+      if (typeof id !== 'string' || typeof ok !== 'boolean') return fail('Send { id, ok }.');
+      reportFromMac(getDb(), id, { ok, error: typeof error === 'string' ? error : null });
+      return Response.json({ ok: true });
     }
     case 'backups/restore': {
       const { name } = (await req.json().catch(() => ({}))) as { name?: string };

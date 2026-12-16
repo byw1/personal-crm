@@ -229,6 +229,13 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <LogTouchButtons personId={id} />
             {data.cadence ? <PersonSnooze personId={id} snoozedUntil={snoozedUntil} /> : null}
+            <Link
+              href={`/send?person=${id}`}
+              className="inline-flex items-center gap-1 rounded-full border border-neutral-300 bg-white px-2.5 py-1 text-xs font-medium hover:border-accent-300 hover:bg-accent-50 hover:text-accent-800 dark:border-neutral-700 dark:bg-neutral-900 dark:hover:border-accent-800 dark:hover:bg-accent-950/50 dark:hover:text-accent-200"
+              title="Write a text to them and send it"
+            >
+              ✉ Send a text
+            </Link>
           </div>
           {p.summary ? (
             <p className="mt-3 max-w-2xl text-[15px] leading-relaxed">{p.summary}</p>

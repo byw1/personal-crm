@@ -19,7 +19,6 @@ import {
   linkButtonClass,
   quietButtonClass,
 } from './ui';
-import { CopyButton } from './settings-forms';
 import { ago } from './settings-ui';
 
 export interface KeyView {
@@ -47,6 +46,29 @@ export interface HookView {
     error: string | null;
     createdAt: string;
   }[];
+}
+
+/**
+ * Copy to the clipboard. Its own copy rather than settings-forms' CopyButton:
+ * a client module that both server pages and this client component import
+ * sometimes went missing from the React client manifest in CI builds.
+ */
+function CopyButton({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      className={linkButtonClass}
+      onClick={() => {
+        void navigator.clipboard?.writeText(text).then(() => {
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1500);
+        });
+      }}
+    >
+      {copied ? 'Copied' : 'Copy'}
+    </button>
+  );
 }
 
 type Msg = { tone: 'good' | 'bad'; text: string } | null;

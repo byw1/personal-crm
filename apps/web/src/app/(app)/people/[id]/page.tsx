@@ -54,6 +54,7 @@ import { defaultLoopDay, listOpenLoops, scanOpenLoops } from '@/server/model/loo
 import { loopSettings } from '@/server/model/loop-settings';
 import { CadenceFitNudge, OpenLoops, type CadenceFitView } from '@/components/smart-loop';
 import { NoteCard } from '@/components/note-card';
+import { JobChangeBanner, PersonEmail } from '@/components/person-email';
 import { commsContactFor } from '@/server/comms/sync';
 import { commsState } from '@/server/comms/settings';
 import { PageCommands } from '@/components/commands/page-commands';
@@ -176,6 +177,8 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
           </form>
         </div>
       ) : null}
+
+      <JobChangeBanner personId={id} who={who} />
 
       {/* Summary at the top (item 21) */}
       <header className="flex flex-col gap-4 sm:flex-row sm:items-start">
@@ -349,6 +352,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
             </Section>
           ) : null}
           <TouchStats stats={stats} who={who} fit={fit} />
+          <PersonEmail personId={id} who={who} />
 
           <Section title="Contact">
             {data.contacts.length === 0 ? null : (

@@ -28,6 +28,9 @@ const PAGES = [
   '/settings/loop',
   '/people/meaning',
   '/people/meaning?q=who%20is%20moving',
+  '/settings/email',
+  '/email',
+  '/suggestions',
   '/settings/comms',
 ];
 

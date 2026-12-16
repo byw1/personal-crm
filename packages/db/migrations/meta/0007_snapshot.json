@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "7226f771-26f8-4ac5-8ce8-bd3db88214d8",
+  "id": "9324694d-f33d-48db-a4d7-19da58ab3d58",
   "prevId": "0c6b2705-1784-4fa9-9159-cd36153da9bd",
   "tables": {
     "app_settings": {
@@ -2637,8 +2637,8 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
-    "open_loops": {
-      "name": "open_loops",
+    "email_messages": {
+      "name": "email_messages",
       "columns": {
         "id": {
           "name": "id",
@@ -2647,80 +2647,71 @@
           "notNull": true,
           "autoincrement": false
         },
-        "person_id": {
-          "name": "person_id",
+        "message_id": {
+          "name": "message_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "thread_key": {
+          "name": "thread_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "direction": {
+          "name": "direction",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "from_email": {
+          "name": "from_email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "from_name": {
+          "name": "from_name",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
-        "source_kind": {
-          "name": "source_kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "source_id": {
-          "name": "source_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "key": {
-          "name": "key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "quote": {
-          "name": "quote",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "due_on": {
-          "name": "due_on",
+        "subject": {
+          "name": "subject",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
-        "found_by": {
-          "name": "found_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'rules'"
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'open'"
-        },
-        "reminder_id": {
-          "name": "reminder_id",
+        "snippet": {
+          "name": "snippet",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
-        "resolved_at": {
-          "name": "resolved_at",
+        "sent_at": {
+          "name": "sent_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "touch_id": {
+          "name": "touch_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "handled_at": {
+          "name": "handled_at",
           "type": "integer",
           "primaryKey": false,
           "notNull": false,
@@ -2744,48 +2735,36 @@
         }
       },
       "indexes": {
-        "open_loops_key_idx": {
-          "name": "open_loops_key_idx",
+        "email_messages_message_id_idx": {
+          "name": "email_messages_message_id_idx",
           "columns": [
-            "key"
+            "message_id"
           ],
           "isUnique": true
         },
-        "open_loops_status_idx": {
-          "name": "open_loops_status_idx",
+        "email_messages_thread_idx": {
+          "name": "email_messages_thread_idx",
           "columns": [
-            "status"
+            "thread_key",
+            "sent_at"
           ],
           "isUnique": false
         },
-        "open_loops_person_idx": {
-          "name": "open_loops_person_idx",
+        "email_messages_sent_idx": {
+          "name": "email_messages_sent_idx",
           "columns": [
-            "person_id"
+            "sent_at"
           ],
           "isUnique": false
         }
       },
       "foreignKeys": {
-        "open_loops_person_id_people_id_fk": {
-          "name": "open_loops_person_id_people_id_fk",
-          "tableFrom": "open_loops",
-          "tableTo": "people",
+        "email_messages_touch_id_touches_id_fk": {
+          "name": "email_messages_touch_id_touches_id_fk",
+          "tableFrom": "email_messages",
+          "tableTo": "touches",
           "columnsFrom": [
-            "person_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "open_loops_reminder_id_reminders_id_fk": {
-          "name": "open_loops_reminder_id_reminders_id_fk",
-          "tableFrom": "open_loops",
-          "tableTo": "reminders",
-          "columnsFrom": [
-            "reminder_id"
+            "touch_id"
           ],
           "columnsTo": [
             "id"
@@ -2795,6 +2774,80 @@
         }
       },
       "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "email_people": {
+      "name": "email_people",
+      "columns": {
+        "email_id": {
+          "name": "email_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "person_id": {
+          "name": "person_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "email_people_person_idx": {
+          "name": "email_people_person_idx",
+          "columns": [
+            "person_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "email_people_email_id_email_messages_id_fk": {
+          "name": "email_people_email_id_email_messages_id_fk",
+          "tableFrom": "email_people",
+          "tableTo": "email_messages",
+          "columnsFrom": [
+            "email_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "email_people_person_id_people_id_fk": {
+          "name": "email_people_person_id_people_id_fk",
+          "tableFrom": "email_people",
+          "tableTo": "people",
+          "columnsFrom": [
+            "person_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "email_people_email_id_person_id_pk": {
+          "columns": [
+            "email_id",
+            "person_id"
+          ],
+          "name": "email_people_email_id_person_id_pk"
+        }
+      },
       "uniqueConstraints": {},
       "checkConstraints": {}
     },

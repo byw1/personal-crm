@@ -7,6 +7,7 @@ import { installErrorHook } from './server/ops/errors';
 import { startBackupSchedule } from './server/ops/backup-runner';
 import { startNotifySchedule } from './server/notify/runner';
 import { startNightlySchedule } from './server/ops/nightly-runner';
+import { startEmailSchedule } from './server/email/runner';
 
 // Keep recent errors for Settings → Status.
 installErrorHook();
@@ -30,3 +31,6 @@ startNotifySchedule();
 
 // The daily loop's nightly pass: tidy-up, open loops, evening out (Settings → Daily loop).
 startNightlySchedule();
+
+// Email auto-log, when a mailbox is connected (Settings → Email).
+startEmailSchedule();

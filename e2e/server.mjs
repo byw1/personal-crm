@@ -17,6 +17,9 @@ const env = {
   CRM_BACKUP_BEFORE_UPGRADE: 'off',
   PORT: port,
   BIND_HOST: '127.0.0.1',
+  // Lets email.e2e.ts post emails the way the Mac app does (/api/local/email/sync).
+  CRM_LOCAL_TOKEN: 'e2e-local-token-0123456789abcdefghijklmnop',
+  CRM_EMAIL_SYNC: '0',
   NODE_ENV: process.env.E2E_DEV ? 'development' : 'production',
 };
 

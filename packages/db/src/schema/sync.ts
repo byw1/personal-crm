@@ -47,7 +47,7 @@ export const syncSuggestions = sqliteTable(
   {
     id: text('id').primaryKey().$defaultFn(genId('sug')),
     kind: text('kind', {
-      enum: ['contact_new', 'contact_update', 'meeting', 'job_change'],
+      enum: ['contact_new', 'contact_update', 'meeting', 'job_change', 'capture'],
     }).notNull(),
     source: text('source').notNull(),
     externalId: text('external_id').notNull(),

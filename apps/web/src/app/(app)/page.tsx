@@ -11,6 +11,8 @@ import {
   upcomingDates,
 } from '@/server/model/today';
 import { pendingCounts } from '@/server/model/sync';
+import { waitingOnYou } from '@/server/model/messages';
+import { WaitingList } from '@/components/messages';
 import { unansweredEmails } from '@/server/model/email';
 import { savedPlan } from '@/server/model/plan';
 import { AddReminderForm, DueList, ReminderList } from '@/components/check-in';
@@ -35,6 +37,8 @@ import { ClaudeLoopsButton, EvenOutCard, OpenLoops } from '@/components/smart-lo
 export const metadata = { title: 'Today' };
 
 const SHOW_DUE = 8;
+/** People who texted or called and haven't heard back, before "See all". */
+const SHOW_WAITING = 5;
 
 const quietLink =
   'text-sm text-neutral-500 underline-offset-2 hover:text-neutral-900 hover:underline dark:hover:text-neutral-100';
@@ -85,6 +89,7 @@ export default async function TodayPage({
   const review = reviewStatus(d, now);
   const showAll = sp.due === 'all';
   const suggestions = pendingCounts(d);
+  const waiting = waitingOnYou(d, now, { limit: SHOW_WAITING + 1 });
   const unanswered = unansweredEmails(d, { now, days: 14, limit: 100 }).length;
   const onboarding = onboardingState(d);
   const plan = savedPlan(d, today);
@@ -177,6 +182,9 @@ export default async function TodayPage({
                 ? `${suggestions.contact_update} ${suggestions.contact_update === 1 ? 'person' : 'people'} to fill in`
                 : null,
               suggestions.contact_new ? `${suggestions.contact_new} new from Contacts` : null,
+              suggestions.capture
+                ? `${suggestions.capture} note${suggestions.capture === 1 ? '' : 's'} you texted yourself`
+                : null,
             ]
               .filter(Boolean)
               .join(', ')}
@@ -221,6 +229,22 @@ export default async function TodayPage({
         <div className="min-w-0 space-y-6">
           {evenOut && evenOut.moves.length > 0 ? (
             <EvenOutCard dueToday={due.length} perDay={loop.perDay} lastDay={evenOut.lastDay} />
+          ) : null}
+          {waiting.length ? (
+            <Section
+              title="Waiting on you"
+              action={
+                <Link href="/waiting" className="text-xs text-neutral-500 hover:underline">
+                  See all
+                </Link>
+              }
+            >
+              <WaitingList
+                items={waiting
+                  .slice(0, SHOW_WAITING)
+                  .map((w) => ({ ...w, at: w.at.toISOString() }))}
+              />
+            </Section>
           ) : null}
           <div data-tour="due">
             <Section

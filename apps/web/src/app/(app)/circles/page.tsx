@@ -3,7 +3,7 @@ import { and, count, isNull, people } from '@crm/db';
 import { allCircles } from '@/server/people';
 import { db } from '@/server/db';
 import { CircleEditor } from '@/components/circle-editor';
-import { Section } from '@/components/ui';
+import { Section, quietButtonClass } from '@/components/ui';
 import { cadenceSuggestions } from '@/server/model/cadence-fit';
 import { CadenceFitList } from '@/components/smart-loop';
 
@@ -30,6 +30,9 @@ export default function CirclesPage() {
           Put people in a circle instead of setting a cadence for each one. Today shows who’s due
           based on their circle. A person’s own “check in every” setting still wins.
         </p>
+        <Link href="/circles/suggest" className={`${quietButtonClass} mt-3`}>
+          Sort circles for me
+        </Link>
       </header>
       <Section title="Your circles">
         <ul className="divide-y divide-neutral-100 dark:divide-neutral-800">

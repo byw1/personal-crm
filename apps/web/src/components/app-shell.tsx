@@ -4,6 +4,8 @@ import { NavLinks, TabBar } from './nav-links';
 import { ShellProviders } from './shell/providers';
 import { OpenPaletteButton } from './commands/provider';
 import { ServiceWorker } from './shell/service-worker';
+import { Connection } from './shell/connection';
+import { IntentPrefetch } from './shell/intent-prefetch';
 import { Logo } from './brand/logo';
 import { ThemeToggle } from './brand/theme';
 import { NavIcon } from './brand/icons';
@@ -74,6 +76,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <TabBar />
       </div>
       <ServiceWorker />
+      <Connection />
+      <IntentPrefetch />
     </ShellProviders>
   );
 }

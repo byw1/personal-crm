@@ -1,16 +1,37 @@
 /*
- * Service worker. Kept small on purpose: the CRM's data lives on your own
- * server and should always be fresh, so pages are never served from a cache.
- * It does four things:
+ * Service worker. It does five things:
  *  - makes the app installable on phones and desktops;
  *  - caches Next's fingerprinted static files (/_next/static), which never change;
- *  - shows /offline.html when the server can't be reached;
+ *  - keeps a copy of each page you open (and the main screens, warmed in the
+ *    background), so the CRM opens without a connection. Pages always come
+ *    from the server first; the saved copy is used only when the server
+ *    can't be reached or takes longer than a few seconds, and the page then
+ *    says it's a saved copy and refreshes itself once the server is back;
+ *  - shows /offline.html for a page that was never saved on this device;
  *  - shows push notifications (the morning digest, reminders, birthdays) and
  *    opens the right page when one is tapped.
+ * Saved pages are deleted when you sign out.
  */
-const VERSION = 'v1';
+const VERSION = 'v2';
 const STATIC = `static-${VERSION}`;
+const PAGES = 'pages-v1';
 const OFFLINE = '/offline.html';
+/** Never saved: sign-in screens and API answers. */
+const NO_SAVE = /^\/(api|login|setup|passkey-setup)(\/|$)/;
+const MAX_PAGES = 300;
+/** Waiting longer than this for the server shows the saved copy instead. */
+const SLOW_MS = 5000;
+/** A warmed page younger than this isn't fetched again. */
+const WARM_FRESH_MS = 15 * 60 * 1000;
+/** Headers a saved copy keeps (the security policy, not cookies). */
+const KEEP_HEADERS = [
+  'content-type',
+  'content-security-policy',
+  'x-frame-options',
+  'x-content-type-options',
+  'referrer-policy',
+  'permissions-policy',
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -25,9 +46,104 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== STATIC).map((k) => caches.delete(k))))
+      .then((keys) =>
+        Promise.all(keys.filter((k) => k !== STATIC && k !== PAGES).map((k) => caches.delete(k))),
+      )
       .then(() => self.clients.claim()),
   );
+});
+
+function pageKey(href) {
+  const u = new URL(href);
+  u.hash = '';
+  u.searchParams.delete('_rsc');
+  return u.href;
+}
+
+async function savePage(href, res) {
+  if (!res || res.status !== 200 || res.redirected) return;
+  const type = res.headers.get('content-type') || '';
+  if (!type.includes('text/html')) return;
+  const url = new URL(href);
+  if (url.origin !== self.location.origin || NO_SAVE.test(url.pathname)) return;
+  const body = await res.text();
+  const headers = new Headers({ 'x-crm-saved-at': new Date().toISOString() });
+  for (const h of KEEP_HEADERS) {
+    const v = res.headers.get(h);
+    if (v) headers.set(h, v);
+  }
+  const cache = await caches.open(PAGES);
+  await cache.put(pageKey(href), new Response(body, { headers }));
+  const keys = await cache.keys();
+  for (const k of keys.slice(0, Math.max(0, keys.length - MAX_PAGES))) await cache.delete(k);
+}
+
+/** The saved copy of a page, marked so the page can say it's a saved copy. */
+async function savedCopy(href) {
+  const hit = await (await caches.open(PAGES)).match(pageKey(href));
+  if (!hit) return null;
+  const at = (hit.headers.get('x-crm-saved-at') || '').replace(/[^0-9TZ:.\-]/g, '');
+  const html = (await hit.text()).replace(
+    /<head([^>]*)>/i,
+    `<head$1><meta name="crm-saved-copy" content="${at}">`,
+  );
+  const headers = new Headers(hit.headers);
+  headers.delete('x-crm-saved-at');
+  return new Response(html, { headers });
+}
+
+async function navigate(event) {
+  const req = event.request;
+  const network = fetch(req).then((res) => {
+    event.waitUntil(savePage(req.url, res.clone()).catch(() => {}));
+    return res;
+  });
+  let timer;
+  const slow = new Promise((resolve) => {
+    timer = setTimeout(() => resolve(null), SLOW_MS);
+  });
+  try {
+    const first = await Promise.race([network, slow]);
+    if (first && first.status < 500) return first;
+    const copy = await savedCopy(req.url);
+    if (copy) return copy;
+    return first || (await network);
+  } catch {
+    return (await savedCopy(req.url)) || (await caches.match(OFFLINE));
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Fetch and save pages in the background, so they open offline later. */
+async function warm(urls) {
+  const cache = await caches.open(PAGES);
+  for (const u of urls) {
+    const url = new URL(u, self.location.origin);
+    if (url.origin !== self.location.origin || NO_SAVE.test(url.pathname)) continue;
+    const hit = await cache.match(pageKey(url.href));
+    const at = hit ? Date.parse(hit.headers.get('x-crm-saved-at') || '') : 0;
+    if (at && Date.now() - at < WARM_FRESH_MS) continue;
+    try {
+      const res = await fetch(url.href, {
+        credentials: 'same-origin',
+        redirect: 'manual',
+        headers: { accept: 'text/html' },
+      });
+      await savePage(url.href, res);
+    } catch {
+      return; // offline: try again another time
+    }
+  }
+}
+
+self.addEventListener('message', (event) => {
+  const data = event.data || {};
+  if (data.type === 'warm' && Array.isArray(data.urls)) {
+    event.waitUntil(warm(data.urls.slice(0, 40)).catch(() => {}));
+  } else if (data.type === 'forget') {
+    event.waitUntil(caches.delete(PAGES));
+  }
 });
 
 self.addEventListener('fetch', (event) => {
@@ -37,7 +153,11 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
 
   if (req.mode === 'navigate') {
-    event.respondWith(fetch(req).catch(() => caches.match(OFFLINE)));
+    if (NO_SAVE.test(url.pathname)) {
+      event.respondWith(fetch(req).catch(() => caches.match(OFFLINE)));
+    } else {
+      event.respondWith(navigate(event));
+    }
     return;
   }
   if (url.pathname.startsWith('/_next/static/') || url.pathname.startsWith('/icons/')) {

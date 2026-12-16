@@ -73,6 +73,20 @@ export const NAV_ITEMS: NavItem[] = [
     keywords: ['inbox', 'apple contacts', 'calendar', 'meetings', 'sync', 'review'],
   },
   {
+    href: '/follow-ups',
+    label: 'Follow-ups',
+    shortcut: 'g f',
+    icon: '↻',
+    keywords: ['sequence', 'thank you', 'new people', 'drafts', 'met', 'after the event'],
+  },
+  {
+    href: '/events',
+    label: 'Event mode',
+    shortcut: 'g e',
+    icon: '◎',
+    keywords: ['conference', 'meetup', 'networking', 'badge', 'rapid add', 'met people'],
+  },
+  {
     href: '/data',
     label: 'Import & export',
     header: true,

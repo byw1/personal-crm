@@ -84,3 +84,9 @@ export function clientKey(h: Headers): string {
   const forwarded = h.get('x-forwarded-for')?.split(',')[0]?.trim();
   return forwarded || h.get('x-real-ip')?.trim() || 'direct';
 }
+
+/** Wrong API keys (REST API, MCP, browser extension): 10 per 15 minutes per address, 50 per hour overall. */
+export const apiKeyLimiter = new FailureLimiter(
+  { max: 10, windowMs: 15 * MINUTE },
+  { max: 50, windowMs: 60 * MINUTE },
+);

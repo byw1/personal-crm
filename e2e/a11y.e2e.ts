@@ -27,6 +27,7 @@ const PAGES = [
   '/network/places',
   '/network/gather',
   '/network/occasions',
+  '/settings/comms',
 ];
 
 for (const scheme of ['light', 'dark'] as const) {

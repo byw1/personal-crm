@@ -16,6 +16,8 @@ Developer notes live one folder up, in [docs/](../).
    planning a get-together and gift ideas.
 6. [Troubleshooting](troubleshooting.md): when something doesn't open, sync
    or back up.
+7. [Comms](comms.md): connecting the shared iMessage inbox so conversations
+   are logged here and names stay in step.
 
 Inside the app, **Help** (in ⌘K, or `g` then `h`) has the keyboard
 shortcuts and a short version of this guide, and **⌘K** finds anything.

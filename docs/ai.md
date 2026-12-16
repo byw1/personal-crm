@@ -11,8 +11,11 @@ anywhere until then.
 | Talk about next time | Person page         | Same as above                                                                            |
 | Check-in text        | Person page         | Same as above, plus the tone and topic you pick                                          |
 | Ask                  | People → ✨ Ask, ⌘K | Your question, and the names of your circles, tags, top cities, companies and job titles |
+| Scan cards, badges   | Scan, Event mode    | The photo you took or picked (it shows whatever is printed on it)                        |
+| Follow-up drafts     | Follow-ups          | Same as Check-in text                                                                    |
 
-Phone numbers, emails and addresses are never sent.
+Phone numbers, emails and addresses from your CRM are never sent. A photo you
+scan is sent as is, so whatever is printed on the card goes with it.
 
 ## Rules
 

@@ -45,7 +45,7 @@ struct SyncScreen: View {
                 Toggle(isOn: Binding(get: { sync.calendarOn }, set: { on in Task { await sync.setCalendar(on) } })) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Suggest logging meetings").font(.headline)
-                        Text("After a meeting with people who are in \(Brand.name) (matched by email), it shows up to log as “Met”. Reads the last \(SyncController.lookbackDays) days from every calendar on this Mac: iCloud, Google, Exchange.")
+                        Text("After a meeting with people who are in \(Brand.name) (matched by email), it shows up to log as “Met”. Reads the last \(SyncController.lookbackDays) days from every calendar on this Mac: iCloud, Google, Exchange. It also looks \(SyncController.tripLookaheadDays) days ahead for trips, for travel mode.")
                             .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                 }

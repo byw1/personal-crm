@@ -30,3 +30,9 @@ Notifications sets the times, quiet hours, time zone and channels.
   `notify:email` job so failures retry. The password is AES-GCM encrypted with
   the app secret; if the secret changes it must be entered again. Links point at
   `APP_URL`, else the address the settings were last saved from.
+
+## Buttons and replies
+
+Reminder and birthday notifications carry buttons (Done, Tomorrow, Text), and
+the digest email has them under each line; you can also reply to the digest
+("called Sarah, snooze Tom"). See [texts.md](texts.md).

@@ -5,7 +5,11 @@ import { useEffect, useRef, useState, useTransition } from 'react';
 import { shortDay } from '@crm/core/shared';
 import { previewCapture, saveCapture, undoTouch } from '@/server/checkin-actions';
 import { aiPreviewCapture } from '@/server/ai-actions';
-import type { CapturePerson, CapturePreview as RulesPreview } from '@/server/model/capture';
+import type {
+  CapturePerson,
+  CapturePreview as RulesPreview,
+  CaptureResult,
+} from '@/server/model/capture';
 import { buttonClass } from './ui';
 
 const KIND_DONE: Record<string, string> = {
@@ -39,12 +43,18 @@ export function QuickCapture({
   autoFocus,
   placeholder = 'Coffee with Sarah from Stripe, follow up in 2 weeks',
   ai = false,
+  initialText = '',
+  onSaved,
 }: {
   autoFocus?: boolean;
   placeholder?: string;
   ai?: boolean;
+  /** Start with this in the box (a note you texted yourself). */
+  initialText?: string;
+  /** Called after a save, e.g. to clear the suggestion it came from. */
+  onSaved?: (result: CaptureResult) => void | Promise<void>;
 }) {
-  const [text, setText] = useState('');
+  const [text, setText] = useState(initialText);
   const [preview, setPreview] = useState<CapturePreview | null>(null);
   // Per name: a person id, or "new" to add them.
   const [picks, setPicks] = useState<Record<string, string>>({});
@@ -166,7 +176,8 @@ export function QuickCapture({
       setText('');
       setPreview(null);
       setPicks({});
-      inputRef.current?.focus();
+      if (onSaved) await onSaved(r);
+      else inputRef.current?.focus();
     });
   };
 

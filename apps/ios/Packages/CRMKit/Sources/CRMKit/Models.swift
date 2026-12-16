@@ -63,7 +63,8 @@ public struct UpcomingDate: Codable, Equatable, Sendable {
     public var daysAway: Int
 }
 
-public struct Circle: Codable, Equatable, Sendable {
+/// A circle (Inner, Close, Network…) as the person list shows it.
+public struct CircleInfo: Codable, Equatable, Sendable {
     public var name: String
     public var color: String
 }
@@ -100,7 +101,7 @@ public struct Person: Codable, Equatable, Sendable, Identifiable {
     public var company: String?
     public var title: String?
     public var city: String?
-    public var circle: Circle?
+    public var circle: CircleInfo?
     public var starred: Bool
     public var cadenceDays: Int?
     public var lastTouchAt: String?
@@ -120,7 +121,7 @@ public struct Person: Codable, Equatable, Sendable, Identifiable {
 
     public init(id: String, name: String, firstName: String, lastName: String? = nil, nickname: String? = nil,
                 summary: String? = nil, company: String? = nil, title: String? = nil, city: String? = nil,
-                circle: Circle? = nil, starred: Bool = false, cadenceDays: Int? = nil,
+                circle: CircleInfo? = nil, starred: Bool = false, cadenceDays: Int? = nil,
                 lastTouchAt: String? = nil, lastTouchKind: String? = nil, lastTouchNote: String? = nil,
                 health: String = "none", dueInDays: Int? = nil, snoozedUntil: String? = nil,
                 phone: String? = nil, email: String? = nil, howWeMet: String? = nil,

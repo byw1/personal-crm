@@ -182,9 +182,9 @@ struct TimelineItem: Identifiable, Decodable {
         guard let creds = store.credentials else { return [] }
         var req = URLRequest(url: creds.server.appendingPathComponent("api/mobile/people/\(id)"), timeoutInterval: 10)
         req.setValue("Bearer \(creds.token)", forHTTPHeaderField: "Authorization")
-        guard let (data, res) = try? await URLSession.shared.data(for: req),
-              (res as? HTTPURLResponse)?.statusCode == 200,
-              let d = try? JSONDecoder().decode(Detail.self, from: data) else { return [] }
+        guard let reply = try? await URLSession.shared.data(for: req),
+              (reply.1 as? HTTPURLResponse)?.statusCode == 200,
+              let d = try? JSONDecoder().decode(Detail.self, from: reply.0) else { return [] }
         return Array(d.timeline.prefix(10))
     }
 }

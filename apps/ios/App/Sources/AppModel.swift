@@ -11,7 +11,7 @@ import WidgetKit
 @MainActor
 @Observable
 final class AppModel {
-    static let refreshTask = "com.personal-crm.ios.refresh"
+    nonisolated static let refreshTask = "com.personal-crm.ios.refresh"
 
     enum Tab: Hashable { case today, people, ask, settings }
 
@@ -171,7 +171,7 @@ final class AppModel {
         }
     }
 
-    static func scheduleRefresh() {
+    nonisolated static func scheduleRefresh() {
         let req = BGAppRefreshTaskRequest(identifier: refreshTask)
         req.earliestBeginDate = Date(timeIntervalSinceNow: 30 * 60)
         try? BGTaskScheduler.shared.submit(req)

@@ -67,6 +67,9 @@ struct MenuContent: View {
             Divider()
 
             VStack(alignment: .leading, spacing: 2) {
+                menuButton("Quick capture (\(QuickCapture.shared.shortcut == .off ? "no shortcut" : QuickCapture.shared.shortcut.label))", "bolt", key: "k") {
+                    QuickCapture.shared.show()
+                }
                 menuButton("Show \(Brand.name) window", "macwindow", key: "1") { showWindow(.home) }
                 menuButton("Phone & devices", "iphone", key: "2") { showWindow(.devices) }
                 menuButton("Backups", "externaldrive.badge.timemachine", key: "3") { showWindow(.backups) }

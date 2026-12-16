@@ -17,6 +17,8 @@ const env = {
   CRM_BACKUP_BEFORE_UPGRADE: 'off',
   PORT: port,
   BIND_HOST: '127.0.0.1',
+  // The Mac app's API (/api/local/*), for photos.e2e.ts. Same value as LOCAL_TOKEN in helpers.ts.
+  CRM_LOCAL_TOKEN: 'e2e-local-token-0123456789abcdef0123456789',
   NODE_ENV: process.env.E2E_DEV ? 'development' : 'production',
 };
 

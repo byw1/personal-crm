@@ -1,4 +1,5 @@
 import { timingSafeEqual } from 'node:crypto';
+import { revalidatePath } from 'next/cache';
 import { homedir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import {
@@ -22,6 +23,9 @@ import {
   type CalendarEvent,
 } from '@/server/model/sync';
 import { ackMac, pendingForMac } from '@/server/notify/engine';
+import { photosStatus, saveThumb, syncPhotos } from '@/server/model/photos';
+import { localCapturePreview, localCaptureSave } from '@/server/model/local-capture';
+import { InputError } from '@/server/model/mutations';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -47,6 +51,12 @@ export const dynamic = 'force-dynamic';
  * server/model/sync.ts); nothing about a person changes until it's accepted.
  *   GET  notifications     notifications to show now (digest, reminders, birthdays)
  *   POST notifications/ack { ids } shown; don't send again
+ *
+ *   GET  photos            Apple Photos: last sync, who "me" is, links
+ *   POST photos/sync       { people: PhotosPersonIn[] } named faces from Photos
+ *   POST photos/thumb      { id, asset, jpeg } a small copy of someone's newest photo
+ *   POST capture/preview   { text } what the ⌥Space capture would save
+ *   POST capture/save      { text, people? } save it (a touch or a note, plus a reminder)
  */
 function authorized(req: Request): boolean {
   const token = process.env.CRM_LOCAL_TOKEN ?? '';
@@ -55,6 +65,16 @@ function authorized(req: Request): boolean {
   const a = Buffer.from(got);
   const b = Buffer.from(token);
   return a.length === b.length && timingSafeEqual(a, b);
+}
+
+/** Run it; a mistake in what was sent comes back as a 400 with the reason. */
+function guarded(fn: () => unknown): Response {
+  try {
+    return Response.json(fn());
+  } catch (err) {
+    if (err instanceof InputError) return fail(err.message);
+    throw err;
+  }
 }
 
 const notFound = () => new Response('Not found', { status: 404 });
@@ -88,6 +108,8 @@ export async function GET(req: Request, { params }: Ctx) {
       return Response.json(backupsPayload());
     case 'sync':
       return Response.json(syncStatus(getDb()));
+    case 'photos':
+      return Response.json(photosStatus(getDb()));
     case 'notifications':
       return Response.json({
         items: pendingForMac(getDb()).map((n) => ({
@@ -122,6 +144,52 @@ export async function POST(req: Request, { params }: Ctx) {
       }
       ackMac(getDb(), ids as string[]);
       return Response.json({ ok: true });
+    }
+    case 'photos/sync': {
+      const body = (await req.json().catch(() => null)) as { people?: unknown } | null;
+      return guarded(() => {
+        const result = syncPhotos(getDb(), body?.people);
+        revalidatePath('/settings/photos');
+        revalidatePath('/people/[id]', 'page');
+        return result;
+      });
+    }
+    case 'photos/thumb': {
+      const body = (await req.json().catch(() => null)) as {
+        id?: unknown;
+        asset?: unknown;
+        jpeg?: unknown;
+      } | null;
+      if (
+        typeof body?.id !== 'string' ||
+        typeof body.asset !== 'string' ||
+        typeof body.jpeg !== 'string'
+      ) {
+        return fail('Send { id, asset, jpeg }.');
+      }
+      return guarded(() => {
+        saveThumb(getDb(), body.id as string, body.asset as string, body.jpeg as string);
+        revalidatePath('/people/[id]', 'page');
+        return { ok: true };
+      });
+    }
+    case 'capture/preview': {
+      const body = (await req.json().catch(() => null)) as { text?: unknown } | null;
+      return guarded(() => localCapturePreview(getDb(), body?.text));
+    }
+    case 'capture/save': {
+      const body = (await req.json().catch(() => null)) as {
+        text?: unknown;
+        people?: unknown;
+      } | null;
+      return guarded(() => {
+        const saved = localCaptureSave(getDb(), body?.text, body?.people);
+        revalidatePath('/');
+        revalidatePath('/review');
+        revalidatePath('/people');
+        for (const id of saved.personIds) revalidatePath(`/people/${id}`);
+        return saved;
+      });
     }
     case 'backups/restore': {
       const { name } = (await req.json().catch(() => ({}))) as { name?: string };

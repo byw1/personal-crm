@@ -15,15 +15,22 @@
 /* Brand basics: type rendering, selection, focus. */
 @layer base {
   html {
+    /* Inter's single-storey a, open digits and a flat-topped 1. */
     font-feature-settings:
       'cv11' 1,
-      'ss01' 1;
+      'ss01' 1,
+      'cv05' 1;
+    letter-spacing: -0.008em;
     text-rendering: optimizeLegibility;
   }
   h1,
   h2,
   h3 {
-    @apply font-display tracking-tight;
+    @apply font-display;
+    letter-spacing: -0.02em;
+  }
+  h1 {
+    letter-spacing: -0.035em;
   }
   ::selection {
     @apply bg-accent-200 text-neutral-900;

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { BRAND, SURFACE } from '@crm/brand';
 import { ThemeScript } from '@/components/brand/theme';
+import '@fontsource-variable/inter/opsz.css';
 import './globals.css';
 
 export const metadata: Metadata = {

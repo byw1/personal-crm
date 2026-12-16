@@ -85,20 +85,25 @@ export default async function TodayPage({
       </Suspense>
       <header data-tour="today" className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{greeting(now)}</h1>
-          <p className="text-sm text-neutral-500">
-            {now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
-            {due.length + reminders.length > 0
-              ? ` · ${[
-                  due.length ? `${due.length} to check in with` : null,
-                  reminders.length
-                    ? `${reminders.length} reminder${reminders.length === 1 ? '' : 's'}`
-                    : null,
-                ]
-                  .filter(Boolean)
-                  .join(', ')}`
-              : ''}
-          </p>
+          {/* Two-tone title: the greeting, then the date in grey. */}
+          <h1 className="text-3xl font-semibold leading-[1.1] sm:text-4xl">
+            {greeting(now)}.
+            <span className="block text-[#85858d] dark:text-[#76767f]">
+              {now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}.
+            </span>
+          </h1>
+          {due.length + reminders.length > 0 ? (
+            <p className="mt-2 text-[15px] text-neutral-500">
+              {[
+                due.length ? `${due.length} to check in with` : null,
+                reminders.length
+                  ? `${reminders.length} reminder${reminders.length === 1 ? '' : 's'}`
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(', ')}
+            </p>
+          ) : null}
         </div>
         {due.length + soon.length > 0 ? (
           <Link

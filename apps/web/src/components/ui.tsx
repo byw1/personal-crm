@@ -8,17 +8,17 @@ import type { TouchHealth } from '@crm/core/shared';
  */
 
 export const inputClass =
-  'block w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-base shadow-card outline-none transition-[border-color,box-shadow] sm:text-sm placeholder:text-neutral-400 focus:border-accent-500 focus:ring-4 focus:ring-accent-500/15 focus-visible:ring-offset-0 dark:border-neutral-700 dark:bg-neutral-900 dark:focus:border-accent-400 dark:focus:ring-accent-400/20';
+  'block w-full rounded-[9px] border border-neutral-200 bg-white px-3 py-2 text-base shadow-card outline-none transition-[border-color,box-shadow] sm:text-sm placeholder:text-neutral-400 focus:border-accent-500 focus:ring-4 focus:ring-accent-500/15 focus-visible:ring-offset-0 dark:border-neutral-700 dark:bg-neutral-900 dark:focus:border-accent-400 dark:focus:ring-accent-400/20';
 
 export const buttonClass =
-  'inline-flex items-center justify-center gap-1.5 rounded-lg bg-neutral-900 px-3.5 py-2 text-sm font-medium text-white shadow-card transition-[background-color,transform] hover:bg-neutral-700 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-60 dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-white';
+  'inline-flex items-center justify-center gap-1.5 rounded-[9px] bg-gradient-to-b from-neutral-800 to-neutral-950 px-3.5 py-2 text-sm font-medium text-white shadow-gloss transition-[filter,transform] hover:brightness-125 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-60 dark:from-white dark:to-neutral-200 dark:text-neutral-950 dark:shadow-[inset_0_1px_0_0_rgb(255_255_255/0.6),0_0_0_1px_rgb(255_255_255/0.9)] dark:hover:brightness-95';
 
 export const quietButtonClass =
-  'inline-flex items-center justify-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3.5 py-2 text-sm font-medium shadow-card transition-[background-color,border-color,transform] hover:border-neutral-400 hover:bg-neutral-50 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-60 dark:border-neutral-700 dark:bg-neutral-900 dark:hover:border-neutral-600 dark:hover:bg-neutral-800';
+  'inline-flex items-center justify-center gap-1.5 rounded-[9px] border border-neutral-200 bg-white px-3.5 py-2 text-sm font-medium shadow-card transition-[background-color,border-color,transform] hover:border-neutral-400 hover:bg-neutral-50 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-60 dark:border-neutral-700 dark:bg-neutral-900 dark:hover:border-neutral-600 dark:hover:bg-neutral-800';
 
 /** The one call to action on a screen: Ember. */
 export const accentButtonClass =
-  'inline-flex items-center justify-center gap-1.5 rounded-lg bg-accent-700 px-3.5 py-2 text-sm font-medium text-white shadow-card transition-[background-color,transform] hover:bg-accent-800 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-60';
+  'inline-flex items-center justify-center gap-1.5 rounded-[9px] bg-gradient-to-b from-accent-600 to-accent-700 px-3.5 py-2 text-sm font-medium text-white shadow-gloss-accent transition-[filter,transform] hover:brightness-110 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-60 [text-shadow:0_1px_0_rgb(0_0_0/0.12)]';
 
 /** A pill you pick from a row (touch type, snooze length). `on` is the chosen one. */
 export const chipClass = (on: boolean) =>
@@ -47,13 +47,18 @@ export function Section({
   return (
     <section
       id={id}
-      className={`scroll-mt-20 rounded-xl border border-neutral-200/80 bg-white p-4 shadow-card dark:border-neutral-800 dark:bg-neutral-900 ${className}`}
+      className={`scroll-mt-24 rounded-2xl border border-neutral-200 bg-neutral-100/80 p-1 dark:border-neutral-800 dark:bg-neutral-900/60 ${className}`}
     >
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-neutral-500">{title}</h2>
-        {action}
+      {/* A soft grey tray with its label, holding a white card. */}
+      <div className="flex min-h-8 items-center justify-between gap-2 px-3 pb-1.5 pt-1">
+        <h2 className="text-[13px] font-medium tracking-normal text-neutral-900 dark:text-neutral-100">
+          {title}
+        </h2>
+        <div className="text-xs">{action}</div>
       </div>
-      {children}
+      <div className="rounded-xl border border-neutral-200/90 bg-white p-4 shadow-card dark:border-neutral-800 dark:bg-neutral-950">
+        {children}
+      </div>
     </section>
   );
 }
@@ -116,7 +121,7 @@ export function EmptyState({
 }) {
   return (
     <div
-      className={`flex animate-rise-in flex-col items-center rounded-2xl border border-dashed border-neutral-300 px-6 py-12 text-center dark:border-neutral-700 ${className}`}
+      className={`flex animate-rise-in flex-col items-center rounded-2xl border border-neutral-200 bg-white px-6 py-12 text-center shadow-card [background-image:radial-gradient(rgb(9_9_11/0.07)_1px,transparent_1px)] [background-size:14px_14px] dark:border-neutral-800 dark:bg-neutral-950 dark:[background-image:radial-gradient(rgb(255_255_255/0.07)_1px,transparent_1px)] ${className}`}
     >
       <svg viewBox="0 0 100 100" aria-hidden className="mb-4 h-12 w-12 text-accent-400/80">
         <circle cx="38" cy="50" r="20" fill="none" stroke="currentColor" strokeWidth="6" />

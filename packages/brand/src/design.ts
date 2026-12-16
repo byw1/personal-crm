@@ -21,21 +21,22 @@ export const ACCENT = {
 } as const;
 
 /**
- * Warm stone neutrals. They replace Tailwind's grey `neutral` scale, so every
- * screen picks them up without class changes.
+ * Cool, quiet neutrals (zinc-like): near-black ink, soft grey trays, hairline
+ * borders. They replace Tailwind's grey `neutral` scale, so every screen picks
+ * them up without class changes.
  */
 export const NEUTRAL = {
-  50: '#fafaf9',
-  100: '#f5f5f4',
-  200: '#e7e5e4',
-  300: '#d6d3d1',
-  400: '#a8a29e',
-  500: '#78716c',
-  600: '#57534e',
-  700: '#44403c',
-  800: '#292524',
-  900: '#1c1917',
-  950: '#0c0a09',
+  50: '#fafafa',
+  100: '#f4f4f5',
+  200: '#ececef',
+  300: '#dcdce0',
+  400: '#a1a1aa',
+  500: '#65656d',
+  600: '#52525b',
+  700: '#3f3f46',
+  800: '#27272a',
+  900: '#18181b',
+  950: '#09090b',
 } as const;
 
 /** The icon's background: a soft top-to-bottom ember gradient. */
@@ -45,7 +46,7 @@ export const ICON_GRADIENT = { from: '#ff7a59', to: ACCENT[600] } as const;
 export const SURFACE = {
   light: NEUTRAL[50],
   dark: NEUTRAL[950],
-  ink: NEUTRAL[900],
+  ink: NEUTRAL[950],
 } as const;
 
 /**

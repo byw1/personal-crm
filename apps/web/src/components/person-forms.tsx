@@ -128,10 +128,13 @@ export function NewPersonForm({
   circles,
   initial = {},
   source,
+  followUps = false,
 }: {
   circles: Opt[];
   initial?: NewPersonInitial;
   source?: string;
+  /** Start with "Plan follow-ups" ticked (scan and event mode do). */
+  followUps?: boolean;
 }) {
   const [state, run] = useActionState(createPersonAction, undefined);
   const ref = useRef<HTMLFormElement>(null);
@@ -213,6 +216,21 @@ export function NewPersonForm({
       <PickerLabel text="Introduced by">
         <PersonPicker name="introducedById" label="Introduced by" placeholder="Nobody" />
       </PickerLabel>
+      <label className="flex items-start gap-2 text-sm">
+        <input
+          type="checkbox"
+          name="followUps"
+          defaultChecked={state?.values ? state.values.followUps === 'on' : followUps}
+          className="mt-0.5 h-4 w-4 accent-accent-600"
+        />
+        <span>
+          <span className="font-medium">Plan follow-ups</span>
+          <span className="block text-neutral-500">
+            Reminders with a ready draft: a thank-you tomorrow, a check-in in 3 weeks, coffee in 2
+            months.
+          </span>
+        </span>
+      </label>
       <ErrorText state={state} />
       <div className="flex items-center gap-3">
         <SubmitButton>Add person</SubmitButton>

@@ -14,8 +14,11 @@ anywhere until then.
 | Search by meaning    | People → meaning    | Your question; then the text of up to 40 matching notes and touch logs, with names       |
 | Open loops           | Today, nightly      | Notes and touch logs written in the last two weeks, with the first name they're about    |
 | ⌘K commands          | ⌘K, "Ask Claude"    | The command you typed, and the names of your circles, companies, cities, tags and lists  |
+| Scan cards, badges   | Scan, Event mode    | The photo you took or picked (it shows whatever is printed on it)                        |
+| Follow-up drafts     | Follow-ups          | Same as Check-in text                                                                    |
 
-Phone numbers, emails and addresses are never sent.
+Phone numbers, emails and addresses from your CRM are never sent. A photo you
+scan is sent as is, so whatever is printed on the card goes with it.
 
 ## Rules
 

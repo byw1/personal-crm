@@ -48,6 +48,11 @@ export const AI_FEATURES = [
     label: '⌘K commands',
     help: 'Understands bulk commands in your own words when the built-in ones don’t.',
   },
+  {
+    id: 'scan',
+    label: 'Scan cards and badges',
+    help: 'Reads a photo of a business card, badge or LinkedIn screenshot into a new person. The photo is sent to Claude.',
+  },
 ] as const;
 export type AiFeature = (typeof AI_FEATURES)[number]['id'];
 

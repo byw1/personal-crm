@@ -33,6 +33,7 @@ import { defaultLoopDay, listOpenLoops, scanOpenLoops } from '@/server/model/loo
 import { loopSettings } from '@/server/model/loop-settings';
 import { planEvenOut } from '@/server/model/load';
 import { ClaudeLoopsButton, EvenOutCard, OpenLoops } from '@/components/smart-loop';
+import { IntakeTodayCards } from '@/components/intake-today';
 
 export const metadata = { title: 'Today' };
 
@@ -193,6 +194,7 @@ export default async function TodayPage({
         </Link>
       ) : null}
 
+      <IntakeTodayCards db={d} today={today} />
       {unanswered > 0 ? (
         <Link
           href="/email"

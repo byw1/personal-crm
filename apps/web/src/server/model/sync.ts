@@ -35,7 +35,7 @@ import { planImportContacts } from './imports';
 export const CONTACTS_SOURCE = 'apple-contacts';
 export const CALENDAR_SOURCE = 'calendar';
 
-export type SuggestionKind = 'contact_new' | 'contact_update' | 'meeting';
+export type SuggestionKind = 'contact_new' | 'contact_update' | 'meeting' | 'capture';
 
 /** One card from Apple Contacts: the import shape plus the contact's identifier. */
 export type AppleContact = ImportedContact & { id: string };
@@ -642,7 +642,9 @@ export interface Suggestion {
   kind: SuggestionKind;
   personId: string | null;
   personName: string | null;
-  payload: ImportedContact & { sameNameOnly?: boolean } & Partial<MeetingPayload>;
+  payload: ImportedContact & { sameNameOnly?: boolean } & Partial<MeetingPayload> & {
+      text?: string;
+    };
   occurredAt: Date | null;
   createdAt: Date;
 }
@@ -680,7 +682,7 @@ export function pendingCounts(db: Database): Record<SuggestionKind, number> & { 
     .where(eq(syncSuggestions.status, 'pending'))
     .groupBy(syncSuggestions.kind)
     .all();
-  const out = { contact_new: 0, contact_update: 0, meeting: 0, total: 0 };
+  const out = { contact_new: 0, contact_update: 0, meeting: 0, capture: 0, total: 0 };
   for (const r of rows) {
     out[r.kind] = r.n;
     out.total += r.n;
@@ -721,6 +723,7 @@ export function acceptSuggestion(
     const t = tx as unknown as Database;
     const s = t.select().from(syncSuggestions).where(eq(syncSuggestions.id, id)).get();
     if (!s || s.status !== 'pending') return null;
+    if (s.kind === 'capture') throw new InputError('Save it from the capture box.');
     const done = (patch: { personId?: string | null; touchId?: string | null }) =>
       t
         .update(syncSuggestions)

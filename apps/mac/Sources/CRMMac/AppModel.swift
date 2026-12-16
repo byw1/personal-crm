@@ -8,6 +8,7 @@ final class AppModel: ObservableObject {
     let server = ServerController()
     let updater = Updater()
     let sync = SyncController()
+    let comms = CommsController()
     let notifier = Notifier()
 
     @Published private(set) var status: SystemStatus?
@@ -42,6 +43,7 @@ final class AppModel: ObservableObject {
     private var api: LocalAPI { LocalAPI(base: server.localURL, token: server.token) }
     private var poller: Timer?
     private var forward: AnyCancellable?
+    private var forwardComms: AnyCancellable?
 
     // MARK: Life cycle
 
@@ -61,6 +63,12 @@ final class AppModel: ObservableObject {
             return self.api
         }
         await sync.syncNow()
+        forwardComms = comms.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
+        comms.start { [weak self] in
+            guard let self, self.server.phase.isRunning else { return nil }
+            return self.api
+        }
+        await comms.syncNow()
         poller = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in
             Task { @MainActor in await self?.tick() }
         }
@@ -177,6 +185,10 @@ final class AppModel: ObservableObject {
             print("[self-test] sync: \(error.localizedDescription)")
             return false
         }
+    }
+
+    func commsSelfTest() async -> Bool {
+        await CommsSelfTest.run(api: api)
     }
 
     private func perform(_ label: String, _ work: @MainActor () async throws -> String) async {

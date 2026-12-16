@@ -18,6 +18,8 @@ const env = {
   PORT: port,
   BIND_HOST: '127.0.0.1',
   NODE_ENV: process.env.E2E_DEV ? 'development' : 'production',
+  // Lets the tests play the Mac app on /api/local/* (e2e/helpers.ts LOCAL_TOKEN).
+  CRM_LOCAL_TOKEN: 'e2e-local-token-0123456789abcdefghijklmnop',
 };
 
 const migrate = spawnSync('node', [join(root, 'packages/db/dist/migrate.js')], {

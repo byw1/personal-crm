@@ -72,6 +72,7 @@ struct MenuContent: View {
                 menuButton("Backups", "externaldrive.badge.timemachine", key: "3") { showWindow(.backups) }
                 menuButton("Status", "waveform.path.ecg", key: "5") { showWindow(.status) }
                 menuButton("Contacts & Calendar", "person.2.circle", key: "6") { showWindow(.sync) }
+                menuButton("Messages & Calls", "message", key: "7") { showWindow(.comms) }
                 menuButton("Quit \(Brand.name)…", "power", key: "q", action: quit)
             }
         }

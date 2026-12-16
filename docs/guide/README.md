@@ -14,6 +14,8 @@ Developer notes live one folder up, in [docs/](../).
    moving to a new Mac.
 5. [Troubleshooting](troubleshooting.md): when something doesn't open, sync
    or back up.
+6. [Messages & Calls](messages-and-calls.md): texts and calls logged by
+   themselves, Waiting on you, sorting circles, and texting notes to the CRM.
 
 Inside the app, **Help** (in ⌘K, or `g` then `h`) has the keyboard
 shortcuts and a short version of this guide, and **⌘K** finds anything.

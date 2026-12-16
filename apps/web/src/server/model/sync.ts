@@ -31,11 +31,13 @@ import {
 import { contactKeys, fullName, normalizeContact, type ImportedContact } from '@crm/core';
 import { importContacts, InputError, logTouch, type TouchKind } from './mutations';
 import { planImportContacts } from './imports';
+import { applyJobChange, type AppliedJobChange, type JobChangePayload } from './job-radar';
 
 export const CONTACTS_SOURCE = 'apple-contacts';
 export const CALENDAR_SOURCE = 'calendar';
 
-export type SuggestionKind = 'contact_new' | 'contact_update' | 'meeting' | 'transcript';
+export type SuggestionKind =
+  'contact_new' | 'contact_update' | 'meeting' | 'transcript' | 'job_change';
 
 /** One card from Apple Contacts: the import shape plus the contact's identifier. */
 export type AppleContact = ImportedContact & { id: string };
@@ -110,13 +112,13 @@ export function saveSyncSettings(db: Database, patch: Partial<SyncSettings>): Sy
   return next;
 }
 
-const hash = (v: unknown) =>
+export const hash = (v: unknown) =>
   createHash('sha256').update(JSON.stringify(v)).digest('hex').slice(0, 32);
 const clean = (v: string | null | undefined) => (v && v.trim() ? v.trim() : null);
 
 // ─── Writing suggestions ──────────────────────────────────────────────────────
 
-interface Upsert {
+export interface Upsert {
   kind: SuggestionKind;
   source: string;
   externalId: string;
@@ -132,7 +134,7 @@ interface Upsert {
  * a new suggestion then). Returns true when the row is pending afterwards
  * and wasn't, or its content changed.
  */
-function upsertSuggestion(db: Database, s: Upsert): boolean {
+export function upsertSuggestion(db: Database, s: Upsert): boolean {
   const row = db
     .select()
     .from(syncSuggestions)
@@ -642,7 +644,8 @@ export interface Suggestion {
   kind: SuggestionKind;
   personId: string | null;
   personName: string | null;
-  payload: ImportedContact & { sameNameOnly?: boolean } & Partial<MeetingPayload>;
+  payload: ImportedContact & { sameNameOnly?: boolean } & Partial<MeetingPayload> &
+    Partial<JobChangePayload>;
   occurredAt: Date | null;
   createdAt: Date;
 }
@@ -680,7 +683,14 @@ export function pendingCounts(db: Database): Record<SuggestionKind, number> & { 
     .where(eq(syncSuggestions.status, 'pending'))
     .groupBy(syncSuggestions.kind)
     .all();
-  const out = { contact_new: 0, contact_update: 0, meeting: 0, transcript: 0, total: 0 };
+  const out = {
+    contact_new: 0,
+    contact_update: 0,
+    meeting: 0,
+    transcript: 0,
+    job_change: 0,
+    total: 0,
+  };
   for (const r of rows) {
     out[r.kind] = r.n;
     out.total += r.n;
@@ -715,8 +725,8 @@ function linkContact(db: Database, externalId: string, personId: string | null):
 export function acceptSuggestion(
   db: Database,
   id: string,
-  opts: { personIds?: string[]; now?: Date } = {},
-): { personId?: string; touchId?: string } | null {
+  opts: { personIds?: string[]; now?: Date; congrats?: boolean } = {},
+): { personId?: string; touchId?: string; jobChange?: AppliedJobChange } | null {
   return db.transaction((tx) => {
     const t = tx as unknown as Database;
     const s = t.select().from(syncSuggestions).where(eq(syncSuggestions.id, id)).get();
@@ -752,6 +762,15 @@ export function acceptSuggestion(
       });
       done({ touchId });
       return { touchId };
+    }
+
+    if (s.kind === 'job_change') {
+      if (!s.personId) throw new InputError('That person is gone.');
+      const jobChange = applyJobChange(t, s.personId, s.payload as JobChangePayload, {
+        congrats: opts.congrats,
+      });
+      done({});
+      return { personId: s.personId, jobChange };
     }
 
     const contact = s.payload as ImportedContact & { sameNameOnly?: boolean };

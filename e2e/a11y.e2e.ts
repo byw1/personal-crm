@@ -27,6 +27,9 @@ const PAGES = [
   '/settings/backups',
   '/debrief',
   '/debrief?mode=transcript',
+  '/settings/email',
+  '/email',
+  '/suggestions',
   '/settings/comms',
 ];
 

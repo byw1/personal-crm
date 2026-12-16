@@ -26,6 +26,7 @@
     "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "1.63.0",
     "@types/node": "^22.20.7",
+    "hoodiecrow-imap": "^3.3.1",
     "prettier": "^3.4.2",
     "typescript": "^5.7.3",
     "vitest": "^4.1.10"

@@ -15,6 +15,7 @@ import {
   saveSyncSettings,
   type SuggestionKind,
 } from './model/sync';
+import { undoJobChange } from './model/job-radar';
 
 /**
  * The review queue for Apple Contacts and calendar suggestions
@@ -35,14 +36,27 @@ function failed(err: unknown): UndoResult {
 export async function acceptSuggestionAction(
   id: string,
   personIds?: string[],
+  opts: { congrats?: boolean } = {},
 ): Promise<UndoResult> {
   await requireUser();
   const d = db();
   const kind = pendingSuggestions(d).find((s) => s.id === id)?.kind;
   try {
-    const res = acceptSuggestion(d, id, { personIds });
+    const res = acceptSuggestion(d, id, { personIds, congrats: opts.congrats });
     refresh(res?.personId);
     if (!res) return { message: 'Already done.', undo: null };
+    if (res.jobChange) {
+      const applied = res.jobChange;
+      return {
+        message: applied.talkingPointId
+          ? 'Updated their job, and added a congrats to talk about next time.'
+          : 'Updated their job.',
+        undo: rememberUndo(() => {
+          undoJobChange(db(), applied);
+          reopenSuggestion(db(), id);
+        }, [...PATHS, `/people/${applied.personId}`]),
+      };
+    }
     if (res.touchId) {
       const touchId = res.touchId;
       return {
@@ -82,17 +96,21 @@ export async function resolveAllAction(
       ? `meeting${n === 1 ? '' : 's'}`
       : kind === 'transcript'
         ? `meeting note${n === 1 ? '' : 's'}`
-        : kind === 'contact_new'
-          ? `${n === 1 ? 'person' : 'people'}`
-          : `${n === 1 ? 'person' : 'people'}`;
+        : kind === 'job_change'
+          ? `job${n === 1 ? '' : 's'}`
+          : kind === 'contact_new'
+            ? `${n === 1 ? 'person' : 'people'}`
+            : `${n === 1 ? 'person' : 'people'}`;
   const verb =
     action === 'dismiss'
       ? 'Dismissed'
       : kind === 'meeting'
         ? 'Logged'
-        : kind === 'contact_new'
-          ? 'Added'
-          : 'Filled in';
+        : kind === 'job_change'
+          ? 'Updated'
+          : kind === 'contact_new'
+            ? 'Added'
+            : 'Filled in';
   return {
     message: `${verb} ${n} ${noun}${bad ? ` (${bad} skipped)` : ''}.`,
     undo:

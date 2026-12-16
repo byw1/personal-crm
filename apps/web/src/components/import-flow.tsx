@@ -147,6 +147,15 @@ export function ImportFlow({ circles }: { circles: Opt[] }) {
           Added {done.created} {done.created === 1 ? 'person' : 'people'}
           {done.updated ? ` and filled in ${done.updated} you already had` : ''}.
         </p>
+        {done.jobChanges ? (
+          <p className="mt-1 text-sm">
+            {done.jobChanges} {done.jobChanges === 1 ? 'person seems' : 'people seem'} to have
+            changed jobs.{' '}
+            <Link href="/suggestions#job_change" className="font-medium underline">
+              Review job changes
+            </Link>
+          </p>
+        ) : null}
         <div className="mt-4 flex flex-wrap gap-2">
           <Link href={done.tagId ? `/people?tag=${done.tagId}` : '/people'} className={buttonClass}>
             See them

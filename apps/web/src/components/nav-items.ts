@@ -107,7 +107,22 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'Suggestions',
     shortcut: 'g i',
     icon: '✦',
-    keywords: ['inbox', 'apple contacts', 'calendar', 'meetings', 'sync', 'review'],
+    keywords: [
+      'inbox',
+      'apple contacts',
+      'calendar',
+      'meetings',
+      'sync',
+      'review',
+      'text yourself',
+    ],
+  },
+  {
+    href: '/waiting',
+    label: 'Waiting on you',
+    shortcut: 'g w',
+    icon: '↩',
+    keywords: ['unreplied', 'reply', 'messages', 'texts', 'missed calls', 'inbox'],
   },
   {
     href: '/data',

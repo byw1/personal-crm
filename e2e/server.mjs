@@ -21,6 +21,8 @@ const env = {
   CRM_LOCAL_TOKEN: 'e2e-local-token-0123456789abcdefghijklmnop',
   CRM_EMAIL_SYNC: '0',
   NODE_ENV: process.env.E2E_DEV ? 'development' : 'production',
+  // Lets the tests play the Mac app on /api/local/* (e2e/helpers.ts LOCAL_TOKEN).
+  CRM_LOCAL_TOKEN: 'e2e-local-token-0123456789abcdefghijklmnop',
 };
 
 const migrate = spawnSync('node', [join(root, 'packages/db/dist/migrate.js')], {

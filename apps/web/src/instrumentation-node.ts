@@ -6,6 +6,7 @@
 import { installErrorHook } from './server/ops/errors';
 import { startBackupSchedule } from './server/ops/backup-runner';
 import { startNotifySchedule } from './server/notify/runner';
+import { startEmailSchedule } from './server/email/runner';
 
 // Keep recent errors for Settings → Status.
 installErrorHook();
@@ -30,3 +31,6 @@ startNotifySchedule();
 // Rules and webhooks (Rules page, Settings → Integrations).
 const { startPlatformSchedule } = await import('./server/platform/runner');
 startPlatformSchedule();
+
+// Email auto-log, when a mailbox is connected (Settings → Email).
+startEmailSchedule();

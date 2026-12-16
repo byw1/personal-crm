@@ -69,3 +69,12 @@ this machine restores them without asking. Changing the passphrase or turning
 encryption off keeps the old keys, so older backups still restore here. On
 another machine, restoring asks for the passphrase. Lose it and those backups
 can't be opened anywhere but the original machine.
+
+## Email
+
+Settings → Email stores the mailbox's app password encrypted (AES-256-GCM,
+keyed from the app secret) in `app_settings`; it's never sent to the browser
+again. The mailbox is opened read-only over TLS. Only emails with people in
+the CRM are kept, and only their headers, subject and a 200-character
+snippet; bodies are read in memory for the snippet and the job-change radar,
+then dropped. Disconnecting deletes the password and keeps what was logged.

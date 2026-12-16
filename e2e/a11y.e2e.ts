@@ -27,6 +27,10 @@ const PAGES = [
   '/settings/backups',
   '/settings/integrations',
   '/rules',
+
+  '/settings/email',
+  '/email',
+  '/suggestions',
   '/settings/comms',
 ];
 

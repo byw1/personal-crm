@@ -2,7 +2,7 @@ import { and, asc, events, gt, lt, sql, type Database } from '@crm/db';
 import { notesJson, personJson, remindersJson, tagName, touchesJson } from './data';
 
 /**
- * Event types. Database triggers (migration 0007_platform) write a row to
+ * Event types. Database triggers (migration 0008_platform) write a row to
  * `events` for each, whatever made the change. Rules start from one, and
  * webhooks and `GET /api/v1/events` send them on.
  */

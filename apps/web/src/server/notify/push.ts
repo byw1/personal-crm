@@ -7,6 +7,8 @@ export interface PushMessage {
   title: string;
   body: string;
   url: string;
+  /** Buttons (Done, Snooze, Text), each with its signed token. */
+  actions?: { action: string; title: string; token: string }[];
 }
 
 /**
@@ -22,7 +24,13 @@ export async function sendPushToAll(
   if (!subs.length) return { sent: 0, failed: 0 };
   const keys = vapidKeys(db);
   const vapidDetails = { subject: vapidSubject(db), ...keys };
-  const payload = JSON.stringify({ title: msg.title, body: msg.body, url: msg.url, tag: msg.id });
+  const payload = JSON.stringify({
+    title: msg.title,
+    body: msg.body,
+    url: msg.url,
+    tag: msg.id,
+    actions: msg.actions ?? [],
+  });
   let sent = 0;
   let failed = 0;
   await Promise.all(

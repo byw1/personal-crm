@@ -50,6 +50,9 @@ final class AppModel: ObservableObject {
     func launch() async {
         MacSystem.keepAwake(keepAwake)
         notifier.open = { [weak self] path in self?.openCRM(path) }
+        notifier.act = { [weak self] id, action in
+            Task { @MainActor in await self?.notificationButton(id, action) }
+        }
         notifier.start()
         updater.start()
         if await updater.finishPendingUpdate(server: server) == false {
@@ -83,6 +86,50 @@ final class AppModel: ObservableObject {
         }
         await refresh()
         await deliverNotifications()
+        await sendQueuedTexts()
+    }
+
+    /// A button on a notification: the server does it; Text opens the send screen.
+    private func notificationButton(_ id: String, _ action: String) async {
+        struct Act: Encodable { let id: String; let action: String }
+        guard let result = try? await api.post("notifications/act", body: Act(id: id, action: action), as: ActResult.self) else {
+            openCRM("/")
+            return
+        }
+        if let url = result.url {
+            openCRM(url)
+        } else if !result.ok {
+            message = Banner(tone: .bad, text: result.message)
+        }
+    }
+
+    /// Texts you tapped Send on in the CRM (when sending from the Mac is on).
+    /// Each is claimed first, so a text cancelled in its Undo window, or
+    /// picked up twice, is never sent; then sent with Messages and reported.
+    private func sendQueuedTexts() async {
+        guard server.phase.isRunning,
+              let pending = try? await api.get("outbox", as: OutboxInfo.self),
+              !pending.items.isEmpty
+        else { return }
+        struct ID: Encodable { let id: String }
+        struct Report: Encodable { let id: String; let ok: Bool; let error: String? }
+        for item in pending.items {
+            guard let claim = try? await api.post("outbox/claim", body: ID(id: item.id), as: Claimed.self),
+                  claim.ok
+            else { continue }
+            do {
+                try Messages.send(to: item.to, body: item.body)
+                _ = try? await api.post("outbox/result", body: Report(id: item.id, ok: true, error: nil), as: OK.self)
+                AppLog.info("Sent a text to \(item.name).")
+            } catch {
+                _ = try? await api.post(
+                    "outbox/result",
+                    body: Report(id: item.id, ok: false, error: error.localizedDescription),
+                    as: OK.self
+                )
+                AppLog.info("Couldn't send a text to \(item.name): \(error.localizedDescription)")
+            }
+        }
     }
 
     /// Show what the server has for us (digest, reminders, birthdays). Nothing

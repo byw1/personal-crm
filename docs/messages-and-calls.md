@@ -55,7 +55,7 @@ For people: open the Mac app, **Messages & Calls**, turn on Full Disk Access
 | `POST /api/local/comms/sync`, `GET /api/local/comms`              | `apps/web/src/app/api/local/[...path]/route.ts`                        |
 | Storing, touches, Waiting on you, captures                        | `apps/web/src/server/model/messages.ts`                                |
 | Circle ranking                                                    | `apps/web/src/server/model/circle-suggest.ts`                          |
-| Tables                                                            | `packages/db/src/schema/messages.ts` (migration `0006_messages_calls`) |
+| Tables                                                            | `packages/db/src/schema/messages.ts` (migration `0007_messages_calls`) |
 
 Messages' database keeps newer messages' text only in `attributedBody`, an
 archived `NSAttributedString`; `CommsReader.attributedBodyText` pulls the

@@ -28,5 +28,9 @@ startBackupSchedule();
 // The morning digest, reminders and birthdays (Settings → Notifications).
 startNotifySchedule();
 
+// Rules and webhooks (Rules page, Settings → Integrations).
+const { startPlatformSchedule } = await import('./server/platform/runner');
+startPlatformSchedule();
+
 // Email auto-log, when a mailbox is connected (Settings → Email).
 startEmailSchedule();

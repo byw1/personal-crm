@@ -33,6 +33,8 @@ const PAGES = [
   '/network/places',
   '/network/gather',
   '/network/occasions',
+  '/settings/integrations',
+  '/rules',
   '/scan',
   '/events',
   '/follow-ups',

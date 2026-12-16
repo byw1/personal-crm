@@ -61,6 +61,8 @@ struct SyncScreen: View {
                 }
             }
 
+            PhotosCard()
+
             if sync.calendarOn && !sync.calendars.isEmpty {
                 Card(title: "Calendars to read", systemImage: "checklist") {
                     ForEach(sync.calendars) { c in

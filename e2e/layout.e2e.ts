@@ -14,6 +14,7 @@ const PAGES = [
   '/trash',
   '/settings',
   '/settings/backups',
+  '/settings/photos',
   '/help',
   '/people/new',
   '/scan',

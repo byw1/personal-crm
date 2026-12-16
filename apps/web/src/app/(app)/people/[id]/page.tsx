@@ -46,6 +46,7 @@ import { Markdown } from '@/components/markdown';
 import { Sparkline } from '@/components/charts';
 import { db } from '@/server/db';
 import { getPersonStats, type PersonStats } from '@/server/model/insights';
+import { photosForPerson, type PersonPhotos } from '@/server/model/photos';
 import { CatchMeUp, DraftCheckIn, SuggestTalkingPoints } from '@/components/ai-assist';
 import { aiFeatures } from '@/server/ai/runtime';
 import { NoteCard } from '@/components/note-card';
@@ -105,6 +106,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
 
   const who = p.nickname || p.firstName;
   const stats = getPersonStats(db(), id, data.cadence, new Date());
+  const photos = photosForPerson(db(), id);
   const ai = aiFeatures();
   const phone = data.contacts.find((c) => c.kind === 'phone')?.value ?? null;
   const commsBase = commsState(db()).commsUrl;
@@ -317,6 +319,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
           ) : null}
           <TouchStats stats={stats} who={who} />
           <PersonEmail personId={id} who={who} />
+          {photos ? <PhotosCard photos={photos} who={who} /> : null}
 
           <Section title="Contact">
             {data.contacts.length === 0 ? null : (
@@ -717,6 +720,58 @@ function TouchStats({ stats: s, who }: { stats: PersonStats; who: string }) {
             </dd>
           </div>
         ) : null}
+      </dl>
+    </Section>
+  );
+}
+
+/** From Apple Photos (linked on Settings → Photos): how many photos, and the last one. */
+function PhotosCard({ photos, who }: { photos: PersonPhotos; who: string }) {
+  const day = (iso: string) =>
+    new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  const last = photos.together?.last ?? photos.last;
+  return (
+    <Section
+      title="Photos"
+      action={
+        <Link href="/settings/photos" className="text-neutral-500 hover:underline">
+          Manage
+        </Link>
+      }
+    >
+      {photos.thumb ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={`/api/photos/thumb?id=${encodeURIComponent(photos.thumb)}`}
+          alt={photos.together ? `Your last photo with ${who}` : `The last photo of ${who}`}
+          className="mb-3 aspect-[4/3] w-full rounded-lg object-cover"
+          loading="lazy"
+        />
+      ) : null}
+      <dl className="space-y-1 text-sm">
+        {last ? (
+          <div className="flex justify-between gap-2">
+            <dt className="text-neutral-500">
+              {photos.together ? 'Last photo together' : 'Last photo'}
+            </dt>
+            <dd title={day(last)}>{timeAgo(new Date(last))}</dd>
+          </div>
+        ) : null}
+        {photos.together ? (
+          <div className="flex justify-between gap-2">
+            <dt className="text-neutral-500">Together</dt>
+            <dd>
+              {photos.together.photos} photo{photos.together.photos === 1 ? '' : 's'}
+            </dd>
+          </div>
+        ) : null}
+        <div className="flex justify-between gap-2">
+          <dt className="text-neutral-500">Of {who}</dt>
+          <dd>
+            {photos.photos} photo{photos.photos === 1 ? '' : 's'}
+            {photos.first ? ` since ${new Date(photos.first).getFullYear()}` : ''}
+          </dd>
+        </div>
       </dl>
     </Section>
   );

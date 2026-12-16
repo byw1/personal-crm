@@ -22,6 +22,11 @@ const PAGES = [
   '/settings/sign-in',
   '/settings/notifications',
   '/settings/backups',
+  '/network',
+  '/network/intros?q=Axe',
+  '/network/places',
+  '/network/gather',
+  '/network/occasions',
 ];
 
 for (const scheme of ['light', 'dark'] as const) {

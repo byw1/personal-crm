@@ -22,6 +22,8 @@ import {
   type CalendarEvent,
 } from '@/server/model/sync';
 import { ackMac, pendingForMac } from '@/server/notify/engine';
+import { syncCalendarTrips } from '@/server/model/network-trips';
+import type { TripEvent } from '@crm/core/shared';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -42,6 +44,7 @@ export const dynamic = 'force-dynamic';
  *   GET  sync              suggestion counts, last syncs, calendar settings
  *   POST contacts/sync     { contacts: AppleContact[], complete } from Apple Contacts
  *   POST calendar/sync     { events: CalendarEvent[], from, to } from the Mac's calendars
+ *   POST trips/sync        { events } the next 60 days, for travel mode's trips
  *
  * The two sync routes only add suggestions to /suggestions (see
  * server/model/sync.ts); nothing about a person changes until it's accepted.
@@ -157,6 +160,12 @@ export async function POST(req: Request, { params }: Ctx) {
       return Response.json(
         syncCalendar(getDb(), body.events, { from: day(body.from), to: day(body.to) }),
       );
+    }
+    case 'trips/sync': {
+      // Upcoming calendar events, for travel mode (see model/network-trips.ts).
+      const body = (await req.json().catch(() => null)) as { events?: TripEvent[] } | null;
+      if (!body || !Array.isArray(body.events)) return fail('Send { events: [...] }.');
+      return Response.json(syncCalendarTrips(getDb(), body.events));
     }
     default:
       return notFound();

@@ -12,7 +12,9 @@ Developer notes live one folder up, in [docs/](../).
    adding it to the Home Screen, and Shortcuts for Siri and the share sheet.
 4. [Backups and restore](backups.md): nightly backups, restoring one, and
    moving to a new Mac.
-5. [Troubleshooting](troubleshooting.md): when something doesn't open, sync
+5. [Your network](network.md): warm intros, the graph, travel mode,
+   planning a get-together and gift ideas.
+6. [Troubleshooting](troubleshooting.md): when something doesn't open, sync
    or back up.
 
 Inside the app, **Help** (in ⌘K, or `g` then `h`) has the keyboard

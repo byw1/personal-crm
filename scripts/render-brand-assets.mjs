@@ -2,7 +2,8 @@
 // Redraw the brand artwork from packages/brand/src/design.ts:
 //   pnpm --filter @crm/brand build && node scripts/render-brand-assets.mjs
 // Writes SVGs and PNGs to packages/brand/assets/ and the Mac app's
-// AppIcon.png (apps/mac/scripts/build.sh turns that into the .icns).
+// AppIcon.png (apps/mac/scripts/build.sh turns that into the .icns) and the
+// iPhone app's icon.
 // Needs Playwright's Chromium to rasterise (npx playwright install chromium).
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -28,6 +29,7 @@ const pngs = [
   ['packages/brand/assets/app-icon-macos-1024.png', appIconSvg(1024, 'macos'), 1024],
   ['apps/mac/Resources/AppIcon.png', appIconSvg(1024, 'macos'), 1024],
   ['packages/brand/assets/app-icon-1024.png', appIconSvg(1024, 'square'), 1024],
+  ['apps/ios/App/Assets.xcassets/AppIcon.appiconset/AppIcon.png', appIconSvg(1024, 'square'), 1024],
 ];
 
 // CommonJS resolution so a globally installed Playwright (NODE_PATH) works too.

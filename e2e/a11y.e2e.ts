@@ -28,6 +28,7 @@ const PAGES = [
   '/settings/notifications',
   '/settings/texts',
   '/settings/backups',
+  '/settings/iphone',
   '/settings/integrations',
   '/rules',
   '/scan',
@@ -49,6 +50,9 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.goto(path);
       await expect(page.getByRole('main')).toBeVisible();
       await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+      // Next streams the <title> in after the page body, so on a busy runner
+      // axe can run before it lands and report a missing title. Wait for it.
+      await expect(page).toHaveTitle(/\S/);
       // Let entrance fades finish: mid-fade text is faint and fails contrast.
       await page.evaluate(() =>
         Promise.all(

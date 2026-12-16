@@ -48,6 +48,14 @@ export function openSqlite(path: string): Sqlite.Database {
   return sqlite;
 }
 
+/**
+ * A read-only connection to an existing database file, for watchers that
+ * only look (live sync's change check). Never changes journal settings.
+ */
+export function openSqliteReadonly(path: string): Sqlite.Database {
+  return new Sqlite(path, { readonly: true, fileMustExist: true, nativeBinding: nativeBinding() });
+}
+
 /** Wrap an open SQLite connection in the typed Drizzle client. */
 export function createDb(sqlite: Sqlite.Database): Database {
   return drizzle(sqlite, { schema, casing: 'snake_case' }) as Database;

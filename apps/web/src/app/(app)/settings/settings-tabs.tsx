@@ -7,6 +7,7 @@ const TABS = [
   { href: '/settings', label: 'Access' },
   { href: '/settings/sign-in', label: 'Sign-in' },
   { href: '/settings/notifications', label: 'Notifications' },
+  { href: '/settings/photos', label: 'Photos' },
   { href: '/settings/iphone', label: 'iPhone' },
   { href: '/settings/texts', label: 'Texts & plan' },
   { href: '/settings/backups', label: 'Backups' },

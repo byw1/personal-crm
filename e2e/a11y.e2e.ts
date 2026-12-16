@@ -30,6 +30,7 @@ const PAGES = [
   '/settings/backups',
   '/debrief',
   '/debrief?mode=transcript',
+  '/settings/photos',
   '/settings/iphone',
   '/settings/integrations',
   '/rules',

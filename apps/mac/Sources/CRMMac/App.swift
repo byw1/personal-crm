@@ -35,6 +35,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             offerMoveToApplications()
         }
         Task { await model.launch() }
+        QuickCapture.shared.start(model: model)
+        PhotosController.shared.start(model: model)
         if model.setupComplete {
             // Opened by hand (not at login): show the window so it's obvious it's running.
             if !launchedAtLogin { showMain(.home) }
@@ -217,6 +219,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if ok {
                 ok = await model.notificationsEndpointWorks()
                 notes.append("notifications api: \(ok)")
+            }
+            if ok {
+                // Photos (a made-up library in both layouts) and the ⌥Space capture routes.
+                let api = LocalAPI(base: server.localURL, token: server.token)
+                ok = await PhotosController.shared.selfTest(api: api)
+                notes.append("photos: \(ok)")
+                if ok {
+                    struct Line: Encodable { let text: String }
+                    let p = try? await api.post("capture/preview", body: Line(text: "Coffee with Sarah"), as: CapturePreviewInfo.self)
+                    ok = p?.ready == true && p?.label == "Met"
+                    notes.append("quick capture api: \(ok)")
+                }
             }
             if ok {
                 await model.backUpNow()

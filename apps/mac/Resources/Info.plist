@@ -57,6 +57,8 @@
   <string>__NAME__ suggests logging meetings you had with people in it. It all stays on this Mac.</string>
   <key>NSCalendarsFullAccessUsageDescription</key>
   <string>__NAME__ suggests logging meetings you had with people in it. It all stays on this Mac.</string>
+  <key>NSPhotoLibraryUsageDescription</key>
+  <string>__NAME__ shows your last photo with someone on their page. Photos never leave this Mac.</string>
   <key>NSAppleEventsUsageDescription</key>
   <string>__NAME__ sends the texts you tap Send on through Messages, and asks for your password once to make this Mac start again after a power cut.</string>
 </dict>

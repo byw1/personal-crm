@@ -29,7 +29,7 @@ How Send works (`apps/web/src/server/model/outbox.ts`):
 Table `outbox` (migration `0006_outbox`): draft → queued → sending → sent /
 failed, or cancelled. Drafts come from the week plan (`plan_day`).
 
-## Plan the week (`/plan`, `g w`)
+## Plan the week (`/plan`, `g k`)
 
 `server/model/plan.ts` + `@crm/core` `plan.ts`. The window is Monday–Sunday
 when made on a Sunday, otherwise today to Sunday (or next Sunday if fewer than

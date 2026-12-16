@@ -80,7 +80,7 @@ Send sends it from the Mac, after a few seconds in which you can undo.
 
 ## Plan the week
 
-On Sunday evening you get a nudge: **Plan the week** (`g w`) spreads the week's
+On Sunday evening you get a nudge: **Plan the week** (`g k`) spreads the week's
 check-ins over the days, about three a day, with a text drafted for each and a
 dinner for a few overdue friends in the same city. Untick or move anyone, then
 **Approve week**: each text waits on Send texts on its day.

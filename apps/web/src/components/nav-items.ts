@@ -75,7 +75,7 @@ export const NAV_ITEMS: NavItem[] = [
   {
     href: '/plan',
     label: 'Plan the week',
-    shortcut: 'g w',
+    shortcut: 'g k',
     icon: '▤',
     keywords: ['week', 'sunday', 'chief of staff', 'schedule', 'dinner', 'plan'],
   },

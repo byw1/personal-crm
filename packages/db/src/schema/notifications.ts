@@ -33,7 +33,7 @@ export const notifications = sqliteTable(
   'notifications',
   {
     id: text('id').primaryKey().$defaultFn(genId('ntf')),
-    kind: text('kind', { enum: ['digest', 'reminder', 'date', 'test'] }).notNull(),
+    kind: text('kind', { enum: ['digest', 'reminder', 'date', 'meeting', 'test'] }).notNull(),
     title: text('title').notNull(),
     body: text('body').notNull(),
     /** Where tapping it goes, a path in the app ("/", "/people/per_…"). */

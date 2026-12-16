@@ -222,6 +222,13 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <LogTouchButtons personId={id} />
+            <Link
+              href={`/debrief?person=${id}`}
+              aria-label={`Debrief with ${who}`}
+              className="rounded-full border border-neutral-300 px-3 py-1 text-sm text-neutral-600 transition-colors hover:border-neutral-400 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800"
+            >
+              <span aria-hidden>🎙 </span>Debrief
+            </Link>
             {data.cadence ? <PersonSnooze personId={id} snoozedUntil={snoozedUntil} /> : null}
           </div>
           {p.summary ? (

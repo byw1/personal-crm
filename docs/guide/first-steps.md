@@ -82,6 +82,19 @@ how you were in touch, and sets the reminder. It shows what it understood
 before you press Enter. With AI assist turned on (Settings → AI, your own
 Anthropic key), it reads looser sentences too.
 
+## Debrief: say how it went
+
+Just back from dinner? Tap **🎙 Just saw someone? Talk it through** under the
+capture box (or **Debrief** on someone's page), hold the mic and ramble:
+who was there, what's new with them, what you promised. **Sort it out** turns
+it into a note, things to bring up next time and reminders for each person;
+check them and **Save all**. Meeting notes and transcripts work the same way
+under **Paste meeting notes**.
+
+With the Mac app syncing your calendar, a notification asks "How did it go
+with Sarah?" when a meeting ends. Tap it to log the meeting with one tap, or
+to say how it went. More in [docs/debrief.md](../debrief.md).
+
 ## On someone's page
 
 Their details, jobs, how you met, important dates, relationships, notes (type

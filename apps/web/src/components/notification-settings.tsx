@@ -75,6 +75,12 @@ export function ScheduleForm({
           <Label text="At">{timeInput('alertsTime', s.alerts.time)}</Label>
         </div>
       </div>
+      <Check name="meetingsEnabled" defaultChecked={s.meetings.enabled}>
+        <span className="font-medium">After each meeting.</span> When a meeting on your calendar
+        with people here ends, “How did it go?” Tap it to log the meeting with one tap, or say how
+        it went. Needs the Mac app’s calendar sync. Meeting notes sent in by Zapier or a Shortcut
+        get one too.
+      </Check>
       <div className="space-y-3">
         <Check name="quietEnabled" defaultChecked={s.quiet.enabled}>
           <span className="font-medium">Quiet hours.</span> Phone and Mac notifications made in

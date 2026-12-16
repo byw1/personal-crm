@@ -46,7 +46,9 @@ export const syncSuggestions = sqliteTable(
   'sync_suggestions',
   {
     id: text('id').primaryKey().$defaultFn(genId('sug')),
-    kind: text('kind', { enum: ['contact_new', 'contact_update', 'meeting'] }).notNull(),
+    kind: text('kind', {
+      enum: ['contact_new', 'contact_update', 'meeting', 'transcript'],
+    }).notNull(),
     source: text('source').notNull(),
     externalId: text('external_id').notNull(),
     personId: text('person_id').references(() => people.id, { onDelete: 'cascade' }),

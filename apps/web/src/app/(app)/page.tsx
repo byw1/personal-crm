@@ -11,6 +11,8 @@ import {
   upcomingDates,
 } from '@/server/model/today';
 import { pendingCounts } from '@/server/model/sync';
+import { meetingsToDebrief } from '@/server/model/debrief';
+import { MeetingsToDebrief } from '@/components/debrief-today';
 import { AddReminderForm, DueList, ReminderList } from '@/components/check-in';
 import { QuickCapture } from '@/components/quick-capture';
 import { aiFeatures } from '@/server/ai/runtime';
@@ -75,6 +77,7 @@ export default async function TodayPage({
   const review = reviewStatus(d, now);
   const showAll = sp.due === 'all';
   const suggestions = pendingCounts(d);
+  const toDebrief = meetingsToDebrief(d, now).slice(0, 4);
   const onboarding = onboardingState(d);
   const showWelcome = !onboarding.welcomeDismissed && (total === 0 || onboarding.sample.loaded);
 
@@ -125,9 +128,29 @@ export default async function TodayPage({
         <WelcomeCard empty={total === 0} sampleLoaded={onboarding.sample.loaded} />
       ) : null}
 
-      <div data-tour="quick-capture">
+      <div data-tour="quick-capture" className="space-y-2">
         <QuickCapture autoFocus={false} ai={aiFeatures().capture} />
+        <Link
+          href="/debrief"
+          className="inline-flex items-center gap-1.5 text-sm text-neutral-500 underline-offset-2 hover:text-neutral-900 hover:underline dark:hover:text-neutral-100"
+        >
+          <span aria-hidden>🎙</span> Just saw someone? Talk it through
+        </Link>
       </div>
+
+      {toDebrief.length ? (
+        <Section title="How did it go?">
+          <MeetingsToDebrief
+            meetings={toDebrief.map((m) => ({
+              id: m.id,
+              kind: m.kind,
+              title: m.title,
+              end: m.end,
+              names: m.people.map((p) => p.name),
+            }))}
+          />
+        </Section>
+      ) : null}
 
       {suggestions.total > 0 ? (
         <Link
@@ -135,7 +158,7 @@ export default async function TodayPage({
           className="flex items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-white px-4 py-3 text-sm hover:bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:bg-neutral-800"
         >
           <span>
-            <span className="font-medium">From your Mac: </span>
+            <span className="font-medium">To review: </span>
             {[
               suggestions.meeting
                 ? `${suggestions.meeting} meeting${suggestions.meeting === 1 ? '' : 's'} to log`
@@ -144,6 +167,9 @@ export default async function TodayPage({
                 ? `${suggestions.contact_update} ${suggestions.contact_update === 1 ? 'person' : 'people'} to fill in`
                 : null,
               suggestions.contact_new ? `${suggestions.contact_new} new from Contacts` : null,
+              suggestions.transcript
+                ? `${suggestions.transcript} meeting note${suggestions.transcript === 1 ? '' : 's'} to sort`
+                : null,
             ]
               .filter(Boolean)
               .join(', ')}

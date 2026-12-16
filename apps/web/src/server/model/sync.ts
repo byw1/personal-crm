@@ -35,7 +35,7 @@ import { planImportContacts } from './imports';
 export const CONTACTS_SOURCE = 'apple-contacts';
 export const CALENDAR_SOURCE = 'calendar';
 
-export type SuggestionKind = 'contact_new' | 'contact_update' | 'meeting';
+export type SuggestionKind = 'contact_new' | 'contact_update' | 'meeting' | 'transcript';
 
 /** One card from Apple Contacts: the import shape plus the contact's identifier. */
 export type AppleContact = ImportedContact & { id: string };
@@ -680,7 +680,7 @@ export function pendingCounts(db: Database): Record<SuggestionKind, number> & { 
     .where(eq(syncSuggestions.status, 'pending'))
     .groupBy(syncSuggestions.kind)
     .all();
-  const out = { contact_new: 0, contact_update: 0, meeting: 0, total: 0 };
+  const out = { contact_new: 0, contact_update: 0, meeting: 0, transcript: 0, total: 0 };
   for (const r of rows) {
     out[r.kind] = r.n;
     out.total += r.n;
@@ -728,6 +728,9 @@ export function acceptSuggestion(
         .where(eq(syncSuggestions.id, id))
         .run();
 
+    if (s.kind === 'transcript') {
+      throw new InputError('Open meeting notes to sort them first.');
+    }
     if (s.kind === 'meeting') {
       const p = s.payload as MeetingPayload;
       const allowed = new Set(p.people.map((x) => x.id));

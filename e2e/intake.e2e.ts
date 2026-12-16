@@ -9,7 +9,7 @@ test('scanning a badge QR fills in a new person and plans follow-ups', async ({ 
   await page.goto('/scan');
   await expect(page.getByRole('heading', { level: 1, name: 'Scan a card or badge' })).toBeVisible();
   await page.locator('input[type="file"]').setInputFiles(QR);
-  await expect(page.getByRole('status')).toContainText('Read from the QR code');
+  await expect(page.getByRole('status').filter({ hasText: 'Read from the QR code' })).toBeVisible();
   await expect(page.getByLabel('First name')).toHaveValue('Avery');
   await expect(page.getByLabel('Last name')).toHaveValue('Quill');
   await expect(page.getByLabel('Company')).toHaveValue('Scanworks');

@@ -10,6 +10,7 @@ import {
   saveSyncSettingsAction,
 } from '@/server/sync-actions';
 import type { MeetingPayload, SuggestionKind, SyncSettings } from '@/server/model/sync';
+import type { JobChangePayload } from '@/server/model/job-radar';
 import { UndoButton } from './shell/toast';
 import { ErrorText, SubmitButton } from './forms';
 import { buttonClass, inputClass, quietButtonClass } from './ui';
@@ -21,7 +22,8 @@ export interface SuggestionView {
   kind: SuggestionKind;
   personId: string | null;
   personName: string | null;
-  payload: ImportedContact & { sameNameOnly?: boolean } & Partial<MeetingPayload>;
+  payload: ImportedContact & { sameNameOnly?: boolean } & Partial<MeetingPayload> &
+    Partial<JobChangePayload>;
 }
 
 const small = `${quietButtonClass} !px-2.5 !py-1 !text-xs`;
@@ -92,6 +94,8 @@ export function SuggestionCard({ s }: { s: SuggestionView }) {
       Dismiss
     </UndoButton>
   );
+
+  if (s.kind === 'job_change') return <JobChangeCard s={s} dismiss={dismiss} />;
 
   if (s.kind === 'meeting') {
     return (
@@ -166,9 +170,72 @@ export function SuggestionCard({ s }: { s: SuggestionView }) {
   );
 }
 
+function JobChangeCard({ s, dismiss }: { s: SuggestionView; dismiss: React.ReactNode }) {
+  const p = s.payload;
+  const [congrats, setCongrats] = useState(true);
+  return (
+    <li data-nav-item className="flex flex-wrap items-start justify-between gap-3 py-3">
+      <div className="min-w-0">
+        <p className="font-medium">
+          {s.personId ? (
+            <Link href={`/people/${s.personId}`} className="hover:underline">
+              {s.personName}
+            </Link>
+          ) : (
+            s.personName
+          )}
+          <span className="font-normal text-neutral-500">
+            {' '}
+            {p.previousCompany ? (
+              <>
+                {p.previousCompany} →{' '}
+                <span className="text-neutral-900 dark:text-neutral-100">{p.company}</span>
+              </>
+            ) : (
+              <>works at {p.company}</>
+            )}
+          </span>
+        </p>
+        {p.title ? <p className="text-sm">{p.title}</p> : null}
+        <p className="mt-0.5 text-xs text-neutral-500">
+          {p.evidence}
+          {p.seenAt
+            ? ` · ${new Date(p.seenAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`
+            : ''}
+          {p.email ? ` · adds ${p.email}` : ''}
+        </p>
+        <label className="mt-1.5 flex items-center gap-1.5 text-xs">
+          <input
+            type="checkbox"
+            checked={congrats}
+            onChange={(e) => setCongrats(e.target.checked)}
+          />
+          Add “congratulate them” to talk about next time
+        </label>
+      </div>
+      <div className="flex shrink-0 gap-2">
+        <UndoButton
+          action={() => acceptSuggestionAction(s.id, undefined, { congrats })}
+          className={primary}
+        >
+          Update job
+        </UndoButton>
+        {dismiss}
+      </div>
+    </li>
+  );
+}
+
 export function BulkButtons({ kind, count }: { kind: SuggestionKind; count: number }) {
   if (count < 2) return null;
-  const label = kind === 'meeting' ? 'Log all' : kind === 'contact_new' ? 'Add all' : 'Fill in all';
+  const label =
+    kind === 'meeting'
+      ? 'Log all'
+      : kind === 'job_change'
+        ? 'Update all'
+        : kind === 'contact_new'
+          ? 'Add all'
+          : 'Fill in all';
   return (
     <div className="flex gap-2">
       <UndoButton action={() => resolveAllAction(kind, 'accept')} className={small}>

@@ -30,7 +30,9 @@ const PAGES = [
   '/settings/backups',
   '/settings/integrations',
   '/rules',
-
+  '/scan',
+  '/events',
+  '/follow-ups',
   '/settings/email',
   '/email',
   '/suggestions',

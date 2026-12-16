@@ -1,7 +1,14 @@
 import { APP_VERSION, type Database } from '@crm/db';
 import { BRAND } from '@crm/brand';
 import { InputError } from '../model/mutations';
-import { circlesJson, listPeopleJson, notesJson, remindersJson, tagsJson, touchesJson } from './data';
+import {
+  circlesJson,
+  listPeopleJson,
+  notesJson,
+  remindersJson,
+  tagsJson,
+  touchesJson,
+} from './data';
 import { eventJson, eventsAfter, EVENT_TYPES, latestEventSeq } from './events';
 import type { KeyScope } from './keys';
 import * as ops from './ops';
@@ -96,7 +103,10 @@ const routes: Route[] = [
     write: true,
     run: (db, { body }) => {
       const res = ops.addPerson(db, body);
-      return json({ ...ops.personDetail(db, res.id), created: res.created }, res.created ? 201 : 200);
+      return json(
+        { ...ops.personDetail(db, res.id), created: res.created },
+        res.created ? 201 : 200,
+      );
     },
   },
   {

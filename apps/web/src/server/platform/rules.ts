@@ -294,8 +294,11 @@ export function conditionHolds(c: Condition, ctx: Context): boolean {
       return lc(ctx.text).includes(lc(c.text));
     case 'tagIs':
       return !!ctx.addedTag && lc(ctx.addedTag) === lc(c.tag);
-    case 'addedFrom':
-      return lc(ctx.person.source) === lc(c.source);
+    case 'addedFrom': {
+      // `import` matches `import:vcard`, `import:csv`…
+      const src = lc(ctx.person.source);
+      return src === lc(c.source) || src.startsWith(`${lc(c.source)}:`);
+    }
   }
 }
 

@@ -73,7 +73,12 @@ export function eventsAfter(db: Database, seq: number, limit = 100): EventRow[] 
 }
 
 export function latestEventSeq(db: Database): number {
-  return db.select({ s: sql<number>`coalesce(max(${events.seq}), 0)` }).from(events).get()?.s ?? 0;
+  return (
+    db
+      .select({ s: sql<number>`coalesce(max(${events.seq}), 0)` })
+      .from(events)
+      .get()?.s ?? 0
+  );
 }
 
 /** Keep 30 days of events. */

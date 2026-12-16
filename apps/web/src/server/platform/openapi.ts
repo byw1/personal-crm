@@ -193,7 +193,10 @@ export function openApiSpec(origin: string) {
           requestBody: body(
             {
               url: s,
-              events: { type: 'array', items: { type: 'string', enum: EVENT_TYPES.map((e) => e.type) } },
+              events: {
+                type: 'array',
+                items: { type: 'string', enum: EVENT_TYPES.map((e) => e.type) },
+              },
             },
             ['url'],
           ),

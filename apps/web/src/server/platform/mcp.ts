@@ -242,7 +242,11 @@ const TOOLS: Tool[] = [
     title: 'Complete a reminder',
     description: 'Tick a reminder off by its id. A repeating one comes back on its next day.',
     write: true,
-    inputSchema: { type: 'object', properties: { id: s('Reminder id (rem_…).') }, required: ['id'] },
+    inputSchema: {
+      type: 'object',
+      properties: { id: s('Reminder id (rem_…).') },
+      required: ['id'],
+    },
     run: (db, a) => ops.completeReminder(db, ops.str(a.id)),
   },
   {
@@ -296,7 +300,9 @@ function callTool(db: Database, scope: KeyScope, params: Record<string, unknown>
   if (!tool) return null;
   const fail = (text: string) => ({ content: [{ type: 'text', text }], isError: true });
   if (tool.write && scope !== 'write') {
-    return fail('This API key can only read. Make a key with write access in Settings → Integrations.');
+    return fail(
+      'This API key can only read. Make a key with write access in Settings → Integrations.',
+    );
   }
   try {
     const args = (params.arguments ?? {}) as Args;

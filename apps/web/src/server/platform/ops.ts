@@ -1,5 +1,5 @@
 import { eq, people, personTags, searchIndex, sql, tags, and, type Database } from '@crm/db';
-import { addDays, fullName, parseDay, todayIn } from '@crm/core/shared';
+import { addDays, fullName, guessContactKind, parseDay, todayIn } from '@crm/core/shared';
 import * as m from '../model/mutations';
 import { moveToTrash } from '../model/trash';
 import { duePeople, dueReminders } from '../model/today';
@@ -145,6 +145,22 @@ export function editPerson(db: Database, id: string, b: Body): void {
   db.transaction((tx) => {
     const t = tx as unknown as Database;
     if (Object.keys(patch).length) m.updatePerson(t, id, patch);
+    const email = str(b.addEmail);
+    if (email && !findPersonByContact(t, { email })) {
+      m.addContact(t, id, { kind: 'email', value: email });
+    }
+    const phone = str(b.addPhone);
+    if (phone && !findPersonByContact(t, { phone })) {
+      m.addContact(t, id, { kind: 'phone', value: phone });
+    }
+    const link = str(b.addLink);
+    if (link && !findPersonByContact(t, { link })) {
+      m.addContact(t, id, {
+        kind: guessContactKind(link) === 'social' ? 'social' : 'url',
+        value: link,
+        label: /linkedin\.com/i.test(link) ? 'LinkedIn' : null,
+      });
+    }
     const add = list(b.addTags ?? b.tags);
     if (add.length) m.addPersonTags(t, [id], add);
     for (const name of list(b.removeTags)) {

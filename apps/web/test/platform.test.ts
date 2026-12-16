@@ -157,7 +157,11 @@ describe('REST API', () => {
     const n = await call('POST', `people/${id}/notes`, { body: 'Loves climbing' });
     expect(n.data.body).toBe('Loves climbing');
 
-    const r = await call('POST', 'reminders', { person: 'Ana Lopez', title: 'Send deck', inDays: 0 });
+    const r = await call('POST', 'reminders', {
+      person: 'Ana Lopez',
+      title: 'Send deck',
+      inDays: 0,
+    });
     expect(r.status).toBe(201);
     const done = await call('POST', `reminders/${r.data.id}/complete`);
     expect(done.data.ok).toBe(true);
@@ -229,7 +233,10 @@ describe('MCP server', () => {
     const ro = await rpc('tools/list', {}, 'read');
     expect(ro.result.tools.every((t: any) => t.annotations.readOnlyHint)).toBe(true);
     expect((await rpc('nope')).error.code).toBe(-32601);
-    const note = handleMcpBody(db, 'write', { jsonrpc: '2.0', method: 'notifications/initialized' });
+    const note = handleMcpBody(db, 'write', {
+      jsonrpc: '2.0',
+      method: 'notifications/initialized',
+    });
     expect(note.status).toBe(202);
   });
 
@@ -302,7 +309,10 @@ describe('rules', () => {
     rulesMod.createRule(db, {
       trigger: 'reminder.created',
       conditions: [],
-      actions: [{ kind: 'removeTag', tag: 'a' }, { kind: 'addTag', tag: 'a' }],
+      actions: [
+        { kind: 'removeTag', tag: 'a' },
+        { kind: 'addTag', tag: 'a' },
+      ],
     });
     processEvents(db);
     const id = m.createPerson(db, { firstName: 'Loop' });

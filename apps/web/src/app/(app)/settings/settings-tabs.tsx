@@ -11,6 +11,7 @@ const TABS = [
   { href: '/settings/updates', label: 'Updates' },
   { href: '/settings/ai', label: 'AI' },
   { href: '/settings/integrations', label: 'Integrations' },
+  { href: '/settings/comms', label: 'Comms' },
   { href: '/settings/status', label: 'Status' },
 ];
 

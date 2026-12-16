@@ -24,6 +24,7 @@ const PAGES = [
   '/settings/backups',
   '/settings/integrations',
   '/rules',
+  '/settings/comms',
 ];
 
 for (const scheme of ['light', 'dark'] as const) {

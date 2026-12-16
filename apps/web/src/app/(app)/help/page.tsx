@@ -174,6 +174,33 @@ export default function HelpPage() {
         </div>
       </Section>
 
+      <Section title="Claude, Zapier, the extension and rules" id="api">
+        <div className="space-y-3">
+          <P>
+            <Link href="/rules" className={linkClass}>
+              Rules
+            </Link>{' '}
+            do small follow-ups for you: “when I meet someone new, remind me to follow up in 3
+            days”. Turn one on from the examples, or build your own.
+          </P>
+          <P>
+            <Link href="/settings/integrations" className={linkClass}>
+              Settings → Integrations
+            </Link>{' '}
+            connects the rest: make a key there, then paste the ready-made setup for Claude (ask it
+            “who should I catch up with?”), install the browser extension for LinkedIn, or point
+            Zapier and n8n at the API and webhooks. The API reference is{' '}
+            <a
+              href={`https://github.com/${BRAND.repo}/blob/main/docs/api.md`}
+              className={linkClass}
+            >
+              on GitHub
+            </a>
+            .
+          </P>
+        </div>
+      </Section>
+
       <Section title="Your data">
         <div className="space-y-3">
           <P>

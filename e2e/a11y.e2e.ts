@@ -31,6 +31,8 @@ const PAGES = [
   '/settings/loop',
   '/people/meaning',
   '/people/meaning?q=who%20is%20moving',
+  '/settings/integrations',
+  '/rules',
   '/scan',
   '/events',
   '/follow-ups',

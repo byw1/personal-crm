@@ -41,6 +41,11 @@ export default function SuggestionsPage() {
       hint: 'Past meetings on your calendar with people here. Tap someone to leave them out.',
     },
     {
+      kind: 'transcript',
+      title: 'Meeting notes to sort',
+      hint: 'Transcripts and notes sent in from Granola, Zoom, Zapier or a Shortcut. Sorting files a summary on each person’s page.',
+    },
+    {
       kind: 'contact_update',
       title: 'Details from Contacts',
       hint: 'What Apple Contacts has that the CRM doesn’t. Filling in only adds; it never replaces.',

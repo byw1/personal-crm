@@ -22,7 +22,8 @@ import {
   type AppleContact,
   type CalendarEvent,
 } from '@/server/model/sync';
-import { ackMac, pendingForMac } from '@/server/notify/engine';
+import { ackMac, makeMeetingPings, pendingForMac } from '@/server/notify/engine';
+import { loadNotifySettings } from '@/server/notify/settings';
 import { syncCalendarTrips } from '@/server/model/network-trips';
 import type { TripEvent } from '@crm/core/shared';
 import { photosStatus, saveThumb, syncPhotos } from '@/server/model/photos';
@@ -283,9 +284,15 @@ export async function POST(req: Request, { params }: Ctx) {
         const d = v ? new Date(v) : null;
         return d && !Number.isNaN(d.getTime()) ? d : null;
       };
-      return Response.json(
-        syncCalendar(getDb(), body.events, { from: day(body.from), to: day(body.to) }),
-      );
+      const db = getDb();
+      const result = syncCalendar(db, body.events, { from: day(body.from), to: day(body.to) });
+      // "How did it go?" for meetings that just ended, without waiting for the next tick.
+      try {
+        makeMeetingPings(db, loadNotifySettings(db), new Date());
+      } catch (err) {
+        console.error('[notify] meeting pings failed:', err);
+      }
+      return Response.json(result);
     }
     case 'trips/sync': {
       // Upcoming calendar events, for travel mode (see model/network-trips.ts).

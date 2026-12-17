@@ -119,6 +119,14 @@ notification names them so you can be more specific.
 On a LinkedIn profile, or with an email signature selected, tap Share →
 **Add to CRM**: it adds the person, or tells you they're already in.
 
+### "Meeting notes" (from Granola, Zoom or Zapier)
+
+Send a meeting's notes or transcript to `https://your-crm/api/capture/transcript`
+(POST, the same Authorization header, JSON with `text` and optionally
+`title`, `start` and `attendees`). It waits on Today under "How did it go?"
+until you tap **Sort notes**, check who gets what, and save. Details in
+[docs/debrief.md](../debrief.md).
+
 ### No key at all
 
 A shortcut with one **Open URLs** action,

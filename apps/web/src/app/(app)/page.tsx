@@ -11,6 +11,8 @@ import {
   upcomingDates,
 } from '@/server/model/today';
 import { pendingCounts } from '@/server/model/sync';
+import { meetingsToDebrief } from '@/server/model/debrief';
+import { MeetingsToDebrief } from '@/components/debrief-today';
 import { tripsSoon } from '@/server/model/network';
 import { waitingOnYou } from '@/server/model/messages';
 import { WaitingList } from '@/components/messages';
@@ -92,6 +94,7 @@ export default async function TodayPage({
   const review = reviewStatus(d, now);
   const showAll = sp.due === 'all';
   const suggestions = pendingCounts(d);
+  const toDebrief = meetingsToDebrief(d, now).slice(0, 4);
   const waiting = waitingOnYou(d, now, { limit: SHOW_WAITING + 1 });
   const unanswered = unansweredEmails(d, { now, days: 14, limit: 100 }).length;
   const onboarding = onboardingState(d);
@@ -163,9 +166,29 @@ export default async function TodayPage({
         <WelcomeCard empty={total === 0} sampleLoaded={onboarding.sample.loaded} />
       ) : null}
 
-      <div data-tour="quick-capture">
+      <div data-tour="quick-capture" className="space-y-2">
         <QuickCapture autoFocus={false} ai={ai.capture} />
+        <Link
+          href="/debrief"
+          className="inline-flex items-center gap-1.5 text-sm text-neutral-500 underline-offset-2 hover:text-neutral-900 hover:underline dark:hover:text-neutral-100"
+        >
+          <span aria-hidden>🎙</span> Just saw someone? Talk it through
+        </Link>
       </div>
+
+      {toDebrief.length ? (
+        <Section title="How did it go?">
+          <MeetingsToDebrief
+            meetings={toDebrief.map((m) => ({
+              id: m.id,
+              kind: m.kind,
+              title: m.title,
+              end: m.end,
+              names: m.people.map((p) => p.name),
+            }))}
+          />
+        </Section>
+      ) : null}
 
       {suggestions.total > 0 ? (
         <Link
@@ -185,6 +208,9 @@ export default async function TodayPage({
                 ? `${suggestions.contact_update} ${suggestions.contact_update === 1 ? 'person' : 'people'} to fill in`
                 : null,
               suggestions.contact_new ? `${suggestions.contact_new} new from Contacts` : null,
+              suggestions.transcript
+                ? `${suggestions.transcript} meeting note${suggestions.transcript === 1 ? '' : 's'} to sort`
+                : null,
               suggestions.capture
                 ? `${suggestions.capture} note${suggestions.capture === 1 ? '' : 's'} you texted yourself`
                 : null,

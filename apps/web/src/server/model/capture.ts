@@ -50,7 +50,7 @@ export interface CapturePreview {
   mentioned: CaptureCandidate[];
 }
 
-function candidatesFor(
+export function candidatesFor(
   db: Database,
   firstName: string,
   lastName: string | null,

@@ -24,6 +24,11 @@ export const AI_FEATURES = [
   { id: 'talk', label: 'Talk about next time', help: 'Suggests topics from your notes.' },
   { id: 'draft', label: 'Check-in texts', help: 'Drafts a short message for you to send.' },
   {
+    id: 'debrief',
+    label: 'Debriefs and meeting notes',
+    help: 'Sorts what you say after a meetup, or a meeting transcript, into notes, reminders and talking points for each person.',
+  },
+  {
     id: 'plan',
     label: 'Sunday plan',
     help: 'Writes the week plan’s texts from your notes, plus a line on what matters this week.',

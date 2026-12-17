@@ -11,6 +11,8 @@ export interface NotificationSettings {
   digest: { enabled: boolean; time: string };
   /** One notification per reminder due today and per birthday or date. */
   alerts: { enabled: boolean; time: string };
+  /** "How did it go?" when a calendar meeting with people here ends. */
+  meetings: { enabled: boolean };
   /** Push and Mac notifications made in these hours wait until they end. */
   quiet: { enabled: boolean; start: string; end: string };
   channels: { push: boolean; mac: boolean; email: boolean };
@@ -34,6 +36,7 @@ export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
   timeZone: 'UTC',
   digest: { enabled: true, time: '08:00' },
   alerts: { enabled: true, time: '09:00' },
+  meetings: { enabled: true },
   quiet: { enabled: true, start: '21:30', end: '07:30' },
   channels: { push: true, mac: true, email: false },
   email: { to: '', from: '', host: '', port: 587, secure: false, user: '', passwordEnc: null },
@@ -85,6 +88,7 @@ export function normalizeNotificationSettings(
       enabled: bool(r.alerts?.enabled, d.alerts.enabled),
       time: time(r.alerts?.time, d.alerts.time),
     },
+    meetings: { enabled: bool(r.meetings?.enabled, d.meetings.enabled) },
     quiet: {
       enabled: bool(r.quiet?.enabled, d.quiet.enabled),
       start: time(r.quiet?.start, d.quiet.start),

@@ -28,6 +28,8 @@ const PAGES = [
   '/settings/notifications',
   '/settings/texts',
   '/settings/backups',
+  '/debrief',
+  '/debrief?mode=transcript',
   '/settings/loop',
   '/people/meaning',
   '/people/meaning?q=who%20is%20moving',

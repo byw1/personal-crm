@@ -94,11 +94,13 @@ export async function resolveAllAction(
   const noun =
     kind === 'meeting'
       ? `meeting${n === 1 ? '' : 's'}`
-      : kind === 'job_change'
-        ? `job${n === 1 ? '' : 's'}`
-        : kind === 'contact_new'
-          ? `${n === 1 ? 'person' : 'people'}`
-          : `${n === 1 ? 'person' : 'people'}`;
+      : kind === 'transcript'
+        ? `meeting note${n === 1 ? '' : 's'}`
+        : kind === 'job_change'
+          ? `job${n === 1 ? '' : 's'}`
+          : kind === 'contact_new'
+            ? `${n === 1 ? 'person' : 'people'}`
+            : `${n === 1 ? 'person' : 'people'}`;
   const verb =
     action === 'dismiss'
       ? 'Dismissed'

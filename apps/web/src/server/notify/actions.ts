@@ -56,6 +56,7 @@ export async function saveScheduleAction(_prev: ActionState, form: FormData): Pr
     timeZone: values.timeZone!,
     digest: { enabled: on(form, 'digestEnabled'), time: values.digestTime! },
     alerts: { enabled: on(form, 'alertsEnabled'), time: values.alertsTime! },
+    meetings: { enabled: on(form, 'meetingsEnabled') },
     quiet: { enabled: on(form, 'quietEnabled'), start: values.quietStart!, end: values.quietEnd! },
     channels: { push: on(form, 'push'), mac: on(form, 'mac'), email: on(form, 'email') },
   });

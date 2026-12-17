@@ -37,6 +37,7 @@ import {
   type NotificationSettings,
 } from '@crm/core/shared';
 import { duePeople, dueReminders, upcomingDates } from '../model/today';
+import { meetingsToPing } from '../model/debrief';
 import { buildPlan, planNudgeDue } from '../model/plan';
 import { signAction } from './act';
 import { digestEmail, type EmailMessage, type LineLink } from './email';
@@ -61,6 +62,7 @@ const DIGEST_GRACE_MIN = 4 * 60;
 export async function notifyTick(db: Database, senders: Senders, now = new Date()): Promise<void> {
   const settings = loadNotifySettings(db);
   scheduleToday(db, settings, now);
+  makeMeetingPings(db, settings, now);
   await runJobs(db, settings, senders, now);
   await deliverPush(db, settings, senders, now);
   if (senders.readReplies && settings.channels.email) {
@@ -245,6 +247,21 @@ export function makeAlerts(db: Database, s: NotificationSettings, day: string, n
       createNotification(db, s, { kind: 'date', ...a, personId: d.person.id, dedupeKey: key, now })
     )
       made++;
+  }
+  return made;
+}
+
+/**
+ * "How did it go with Sarah?" once a calendar meeting with people here has
+ * ended, and "Meeting notes to sort" when a transcript is sent in. Each one
+ * once (dedupe key), held through quiet hours like the rest.
+ */
+export function makeMeetingPings(db: Database, s: NotificationSettings, now: Date): number {
+  if (!s.meetings.enabled) return 0;
+  let made = 0;
+  for (const m of meetingsToPing(db, now)) {
+    const { id: _id, ...n } = m;
+    if (createNotification(db, s, { kind: 'meeting', ...n, now })) made++;
   }
   return made;
 }

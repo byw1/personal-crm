@@ -95,6 +95,31 @@ export function SuggestionCard({ s }: { s: SuggestionView }) {
     </UndoButton>
   );
 
+  if (s.kind === 'transcript') {
+    const t = s.payload as unknown as {
+      title?: string;
+      from?: string | null;
+      start?: string | null;
+    };
+    return (
+      <li data-nav-item className="flex flex-wrap items-start justify-between gap-3 py-3">
+        <div className="min-w-0">
+          <p className="font-medium">{t.title ?? 'Meeting notes'}</p>
+          <p className="text-xs text-neutral-500">
+            {[t.from, when(t.start ?? undefined), people.map((x) => x.name).join(', ')]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+        </div>
+        <div className="flex shrink-0 gap-2">
+          <Link href={`/debrief?meeting=${s.id}`} className={primary}>
+            Sort it out
+          </Link>
+          {dismiss}
+        </div>
+      </li>
+    );
+  }
   if (s.kind === 'job_change') return <JobChangeCard s={s} dismiss={dismiss} />;
 
   if (s.kind === 'meeting') {
@@ -131,6 +156,9 @@ export function SuggestionCard({ s }: { s: SuggestionView }) {
           <UndoButton action={() => acceptSuggestionAction(s.id, chosen)} className={primary}>
             {p.kind === 'video' ? 'Log video call' : 'Log as met'}
           </UndoButton>
+          <Link href={`/debrief?meeting=${s.id}`} className={small}>
+            Debrief
+          </Link>
           {dismiss}
         </div>
       </li>
@@ -238,9 +266,11 @@ export function BulkButtons({ kind, count }: { kind: SuggestionKind; count: numb
           : 'Fill in all';
   return (
     <div className="flex gap-2">
-      <UndoButton action={() => resolveAllAction(kind, 'accept')} className={small}>
-        {label} {count}
-      </UndoButton>
+      {kind === 'transcript' ? null : (
+        <UndoButton action={() => resolveAllAction(kind, 'accept')} className={small}>
+          {label} {count}
+        </UndoButton>
+      )}
       <UndoButton action={() => resolveAllAction(kind, 'dismiss')} className={small}>
         Dismiss all
       </UndoButton>

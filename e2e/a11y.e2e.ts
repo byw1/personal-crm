@@ -58,6 +58,10 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     const url = await addPerson(page, uniqueName('Axel'), { company: 'Axe Labs' });
     const person = url.replace(/^https?:\/\/[^/]+/, '');
+    // Adding someone makes live sync refresh the next page a moment after it
+    // opens, and Next takes the <title> out and back in as it does. Turn live
+    // sync off so axe never scans in that gap.
+    await page.addInitScript(() => Reflect.deleteProperty(window, 'EventSource'));
     const found: string[] = [];
     for (const path of [...PAGES, person, `${person}/edit`]) {
       await page.goto(path);

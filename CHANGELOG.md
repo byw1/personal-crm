@@ -6,6 +6,8 @@ gives those lines a version number and shows them in Settings → Updates.
 
 ## Unreleased
 
+## 0.1.0 (2026-12-23)
+
 - Versions: Settings → Updates lists every version with what changed, and moves
   to any of them in one click. Going back to an older version keeps your people,
   notes and history.

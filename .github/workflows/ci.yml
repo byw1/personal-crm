@@ -106,3 +106,19 @@ jobs:
           docker compose logs app; exit 1
         env:
           COMPOSE_PROJECT_NAME: crmci
+      # Macs running Docker use this one. Emulated, so only the SQLite driver
+      # and the database package run; the web app is the same files as above.
+      - uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+      - name: Build the ARM image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/arm64
+          load: true
+          tags: crm:ci-arm64
+          cache-from: type=gha,scope=arm64
+          cache-to: type=gha,mode=max,scope=arm64
+      - name: Make a database with it
+        run: docker run --rm --platform linux/arm64 crm:ci-arm64 node packages/db/dist/migrate.js

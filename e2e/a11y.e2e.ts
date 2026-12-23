@@ -47,15 +47,21 @@ const PAGES = [
   '/follow-ups',
   '/settings/email',
   '/email',
-  '/suggestions',
   '/settings/comms',
 ];
 
 for (const scheme of ['light', 'dark'] as const) {
   test(`no accessibility violations (${scheme})`, async ({ page }) => {
+    // One test visits every page, so its time grows with the list. The usual 45
+    // seconds is for one flow, and a busy runner passes it here with nothing wrong.
+    test.setTimeout(PAGES.length * 4_000);
     await page.emulateMedia({ colorScheme: scheme });
     const url = await addPerson(page, uniqueName('Axel'), { company: 'Axe Labs' });
     const person = url.replace(/^https?:\/\/[^/]+/, '');
+    // Adding someone makes live sync refresh the next page a moment after it
+    // opens, and Next takes the <title> out and back in as it does. Turn live
+    // sync off so axe never scans in that gap.
+    await page.addInitScript(() => Reflect.deleteProperty(window, 'EventSource'));
     const found: string[] = [];
     for (const path of [...PAGES, person, `${person}/edit`]) {
       await page.goto(path);

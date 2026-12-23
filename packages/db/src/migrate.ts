@@ -4,8 +4,16 @@ import { BRAND } from '@crm/brand';
 import { upgradeDatabase, UpgradeError } from './upgrade.js';
 import { APP_VERSION } from './version.js';
 import { backupDir, databasePath } from './paths.js';
+import { clearDowngradeConsent, downgradeAllowedTo } from './downgrade.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
+
+/** Did someone choose to run this version on a newer version's data? */
+function allowDowngrade(): boolean | 'force' {
+  const env = process.env.CRM_ALLOW_DOWNGRADE ?? '';
+  if (/^force$/i.test(env)) return 'force';
+  return /^(1|true|yes)$/i.test(env) || downgradeAllowedTo() === APP_VERSION;
+}
 
 /**
  * Bring the database up to this build. Runs before the app serves anything:
@@ -30,12 +38,13 @@ async function main() {
         ? null
         : backupDir(),
       keepBackups: Number.isFinite(keep) && keep > 0 ? keep : 5,
-      allowDowngrade: /^(1|true|yes)$/i.test(process.env.CRM_ALLOW_DOWNGRADE ?? ''),
+      allowDowngrade: allowDowngrade(),
     });
     if (result.status === 'database-newer') {
       console.error(`[migrate] ${result.message}`);
       process.exit(3);
     }
+    if (result.status === 'downgraded') clearDowngradeConsent();
   } catch (err) {
     if (err instanceof UpgradeError) {
       console.error(`[migrate] ${err.message}`);

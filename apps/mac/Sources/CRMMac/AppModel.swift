@@ -14,6 +14,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var status: SystemStatus?
     @Published private(set) var access: AccessInfo?
     @Published private(set) var backups: BackupsInfo?
+    @Published private(set) var versions: [VersionInfo] = []
     @Published var busy: String?
     @Published var message: Banner?
 
@@ -78,15 +79,22 @@ final class AppModel: ObservableObject {
     }
 
     private func tick() async {
-        // The web Updates page asks for an update by writing this file.
-        if FileManager.default.fileExists(atPath: Paths.updateRequest.path) {
-            try? FileManager.default.removeItem(at: Paths.updateRequest)
-            await updater.check()
-            if updater.available != nil { await updater.install(server: server) }
-        }
+        await installRequestedVersion()
         await refresh()
         await deliverNotifications()
         await sendQueuedTexts()
+    }
+
+    /// The Updates pages (here and in the web app) ask for a version by
+    /// writing this file, once the server has checked the data can move to it.
+    private func installRequestedVersion() async {
+        struct Request: Decodable { var ref: String }
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: Paths.updateRequest.path) else { return }
+        let request = fm.readJSON(Request.self, from: Paths.updateRequest)
+        try? fm.removeItem(at: Paths.updateRequest)
+        guard let request else { return }
+        await updater.install(tag: request.ref, server: server)
     }
 
     /// A button on a notification: the server does it; Text opens the send screen.
@@ -165,6 +173,21 @@ final class AppModel: ObservableObject {
 
     // MARK: Actions
 
+    func loadVersions() async {
+        guard server.phase.isRunning else { return }
+        if let list = try? await api.get("versions", as: VersionsInfo.self) { versions = list.versions }
+    }
+
+    /// Move to another version, newer or older.
+    func switchVersion(_ v: VersionInfo) async {
+        struct Body: Encodable { let version: String }
+        await perform("Starting…") {
+            _ = try await self.api.post("versions/switch", body: Body(version: v.version), as: OK.self)
+            return "Getting \(v.version)…"
+        }
+        await installRequestedVersion()
+    }
+
     func openCRM(_ path: String = "") {
         let trimmed = path.hasPrefix("/") ? String(path.dropFirst()) : path
         NSWorkspace.shared.open(server.localURL.appendingPathComponent(trimmed))
@@ -232,6 +255,11 @@ final class AppModel: ObservableObject {
             print("[self-test] sync: \(error.localizedDescription)")
             return false
         }
+    }
+
+    /// For `--self-test`: the versions route answers (GitHub may not).
+    func versionsSelfTest() async -> Bool {
+        (try? await api.get("versions", as: VersionsInfo.self)) != nil
     }
 
     func commsSelfTest() async -> Bool {

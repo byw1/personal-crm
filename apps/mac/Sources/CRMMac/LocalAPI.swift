@@ -209,6 +209,27 @@ struct Claimed: Codable {
     var ok: Bool
 }
 
+/// One release, as the web's VersionInfo (apps/web/src/server/ops/versions.ts).
+struct VersionInfo: Codable, Identifiable, Equatable {
+    var version: String
+    var url: URL
+    var publishedAt: String
+    /// "newer", "current" or "older".
+    var direction: String
+    var latest: Bool
+    /// Why it can't be used, when it can't.
+    var blocked: String?
+    /// What going back removes.
+    var loses: [String]
+    var id: String { version }
+    var older: Bool { direction == "older" }
+}
+
+struct VersionsInfo: Codable, Equatable {
+    var versions: [VersionInfo]
+    var error: String?
+}
+
 struct NotificationsInfo: Codable, Equatable {
     var items: [CRMNotification]
 }

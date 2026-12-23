@@ -45,6 +45,11 @@ jobs:
             fi
             echo "version=$tag" >> "$GITHUB_OUTPUT"
           else
+            # Between releases, main is on its way to the next version: once
+            # 0.2.0 is out, edge is 0.2.1-edge, which sorts after it.
+            if git ls-remote --exit-code --tags origin "refs/tags/v$pkg" >/dev/null; then
+              pkg="${pkg%.*}.$(( ${pkg##*.} + 1 ))"
+            fi
             echo "version=$pkg-edge.${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
           fi
 

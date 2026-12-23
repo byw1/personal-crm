@@ -1,0 +1,89 @@
+name: Release
+
+# The one button for a new version: Actions → Release → Run workflow.
+#
+# It picks the next number, refuses one that breaks its promise (see
+# docs/versioning.md), moves the changelog's "Unreleased" notes under it, tags
+# it, and starts the Mac app and server image builds. The release stays a draft
+# until the Mac downloads are attached, so nobody is offered half a release.
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: 'patch: fixes. minor: new things. major: no going back without a backup.'
+        type: choice
+        options: [patch, minor, major]
+        default: minor
+      exact:
+        description: 'Or an exact version, such as 1.0.0-rc.1 (a test version)'
+        type: string
+        default: ''
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency: release
+
+jobs:
+  release:
+    name: Cut the version
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Only from main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Run this from main."
+          exit 1
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Write the version and changelog
+        id: version
+        env:
+          BUMP: ${{ inputs.exact || inputs.bump }}
+        run: |
+          version="$(node scripts/release.mjs next "$BUMP")"
+          if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+            echo "::error::v$version is already released."
+            exit 1
+          fi
+          # Used only when nobody wrote anything under "Unreleased".
+          FALLBACK_NOTES="$(gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" \
+            -f tag_name="v$version" -f target_commitish="$GITHUB_SHA" --jq .body | sed 's/^## /### /')"
+          export FALLBACK_NOTES
+          node scripts/release.mjs bump "$BUMP"
+          node scripts/release.mjs notes "$version" > "$RUNNER_TEMP/notes.md"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Commit, tag and draft the release
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -am "Release $VERSION"
+          git tag "v$VERSION"
+          git push --atomic origin HEAD:main "v$VERSION"
+          pre=()
+          case "$VERSION" in *-*) pre=(--prerelease) ;; esac
+          gh release create "v$VERSION" --draft --title "$VERSION" \
+            --notes-file "$RUNNER_TEMP/notes.md" "${pre[@]}"
+
+      # A tag pushed with the workflow's own token starts nothing, so start the builds here.
+      - name: Start the builds
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh workflow run mac-app.yml --ref "v$VERSION"
+          gh workflow run release-image.yml --ref "v$VERSION"
+          echo "Version $VERSION is building. The release is published when the Mac app is attached." >> "$GITHUB_STEP_SUMMARY"

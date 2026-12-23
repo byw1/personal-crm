@@ -1,6 +1,14 @@
 import { describe, it, expect, beforeEach, afterAll } from 'vitest';
 import Sqlite from 'better-sqlite3';
-import { cpSync, mkdtempSync, readFileSync, readdirSync, writeFileSync, rmSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  writeFileSync,
+  rmSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -24,7 +32,10 @@ const tmp = (prefix: string) => {
 };
 
 /** A copy of the migrations, cut to the first `count` (an older release), plus extras. */
-function migrationsFolder(count?: number, extra: { tag: string; sql: string }[] = []) {
+function migrationsFolder(
+  count?: number,
+  extra: { tag: string; sql: string; down?: string }[] = [],
+) {
   const dir = tmp('crm-migrations-');
   cpSync(shipped, dir, { recursive: true });
   const journalPath = join(dir, 'meta', '_journal.json');
@@ -41,6 +52,7 @@ function migrationsFolder(count?: number, extra: { tag: string; sql: string }[] 
       version: '6',
     });
     writeFileSync(join(dir, `${e.tag}.sql`), e.sql);
+    if (e.down) writeFileSync(join(dir, 'down', `${e.tag}.sql`), e.down);
   }
   writeFileSync(journalPath, JSON.stringify(journal));
   return dir;
@@ -67,6 +79,9 @@ function exec(text: string) {
 const quiet = { log: () => {} };
 const total = (JSON.parse(readFileSync(join(shipped, 'meta', '_journal.json'), 'utf8')) as Journal)
   .entries.length;
+
+/** The first migration that must be undoable: everything before shipped with the first release. */
+const FIRST_UNDOABLE = 10;
 
 describe('upgradeDatabase (SQLite)', () => {
   beforeEach(() => {
@@ -172,13 +187,152 @@ describe('upgradeDatabase (SQLite)', () => {
       ...quiet,
     });
     expect(result.status).toBe('database-newer');
-    const forced = await upgradeDatabase({
+    // These changes ship no undo, so choosing the older version isn't enough.
+    const chosen = await upgradeDatabase({
       databasePath: file,
       migrationsFolder: shipped,
       allowDowngrade: true,
       ...quiet,
     });
+    expect(chosen.status).toBe('database-newer');
+    const forced = await upgradeDatabase({
+      databasePath: file,
+      migrationsFolder: shipped,
+      allowDowngrade: 'force',
+      ...quiet,
+    });
     expect(forced.status).toBe('up-to-date');
+  });
+
+  describe('going back to an older version', () => {
+    const undoable = [
+      {
+        tag: '9001_gifts',
+        sql: `create table gifts (id text primary key, person_id text references people(id));`,
+        down: '-- loses: Gift history.\ndrop table gifts;',
+      },
+      {
+        tag: '9002_pronouns',
+        sql: `alter table people add column pronouns text;`,
+        down: '-- loses: Pronouns.\nalter table people drop column pronouns;',
+      },
+    ];
+    const older = { migrationsFolder: shipped, allowDowngrade: true, ...quiet } as const;
+    const schemaOf = () =>
+      query(`select type, name, tbl_name, sql from sqlite_master where name not like 'sqlite_%'
+             order by type, name`);
+
+    it('undoes the newer changes, keeps the data, and can come forward again', async () => {
+      await upgradeDatabase({ databasePath: file, migrationsFolder: shipped, ...quiet });
+      const before = schemaOf();
+      const newer = migrationsFolder(undefined, undoable);
+      await upgradeDatabase({ databasePath: file, migrationsFolder: newer, ...quiet });
+      exec(`insert into people (id, first_name, pronouns) values ('p1', 'Sarah', 'she/her');
+            insert into gifts values ('g1', 'p1');`);
+
+      // Not by accident: starting the older one changes nothing.
+      const refused = await upgradeDatabase({
+        databasePath: file,
+        migrationsFolder: shipped,
+        ...quiet,
+      });
+      expect(refused).toMatchObject({ status: 'database-newer' });
+      expect(refused.status === 'database-newer' && refused.message).toMatch(
+        /removes: Pronouns. Gift history. A backup is kept/,
+      );
+      expect(query('select * from gifts')).toHaveLength(1);
+
+      const backupDir = tmp('crm-backups-');
+      const back = await upgradeDatabase({ databasePath: file, backupDir, ...older });
+      expect(back).toMatchObject({
+        status: 'downgraded',
+        toMigrations: total,
+        loses: ['Pronouns.', 'Gift history.'],
+      });
+      expect(schemaOf()).toEqual(before);
+      expect(query('select first_name from people')).toEqual([{ first_name: 'Sarah' }]);
+
+      // What went is in the backup.
+      const copy = new Sqlite(join(backupDir, readdirSync(backupDir)[0]!), { readonly: true });
+      expect(copy.prepare('select pronouns from people').all()).toEqual([{ pronouns: 'she/her' }]);
+      copy.close();
+
+      expect((await upgradeDatabase({ databasePath: file, ...older })).status).toBe('up-to-date');
+      const again = await upgradeDatabase({
+        databasePath: file,
+        migrationsFolder: newer,
+        ...quiet,
+      });
+      expect(again.status).toBe('upgraded');
+      expect(query('select first_name, pronouns from people')).toEqual([
+        { first_name: 'Sarah', pronouns: null },
+      ]);
+    });
+
+    it('changes nothing when an undo fails half way', async () => {
+      const newer = migrationsFolder(undefined, [
+        { ...undoable[0]!, down: '-- loses: nothing\ndrop table no_such_table;' },
+        undoable[1]!,
+      ]);
+      await upgradeDatabase({ databasePath: file, migrationsFolder: newer, ...quiet });
+      const before = schemaOf();
+      await expect(upgradeDatabase({ databasePath: file, ...older })).rejects.toThrow(
+        /rolled back.*no_such_table/,
+      );
+      expect(schemaOf()).toEqual(before);
+    });
+
+    it('refuses to cross a change marked irreversible, and says why', async () => {
+      const newer = migrationsFolder(undefined, [
+        { ...undoable[0]!, down: '-- irreversible: Notes were merged into one table.' },
+      ]);
+      await upgradeDatabase({ databasePath: file, migrationsFolder: newer, ...quiet });
+      const result = await upgradeDatabase({ databasePath: file, ...older });
+      expect(result.status === 'database-newer' && result.message).toMatch(/Notes were merged/);
+    });
+
+    it('never runs an undo that reaches outside the database', async () => {
+      const newer = migrationsFolder(undefined, [undoable[0]!]);
+      await upgradeDatabase({ databasePath: file, migrationsFolder: newer, ...quiet });
+      exec(
+        `update __crm_undo set sql = 'attach database ''/tmp/x'' as x' where tag = '9001_gifts'`,
+      );
+      expect((await upgradeDatabase({ databasePath: file, ...older })).status).toBe(
+        'database-newer',
+      );
+    });
+
+    // The guard for every future migration: it ships an undo, and the undo
+    // leaves exactly the schema the version before it had.
+    const tags = (
+      JSON.parse(readFileSync(join(shipped, 'meta', '_journal.json'), 'utf8')) as Journal
+    ).entries.map((e) => e.tag);
+    it.each(tags.slice(FIRST_UNDOABLE).map((tag, i) => [tag, FIRST_UNDOABLE + i] as const))(
+      '%s can be undone (or says why not)',
+      async (tag, index) => {
+        const down = join(shipped, 'down', `${tag}.sql`);
+        expect(existsSync(down), `add packages/db/migrations/down/${tag}.sql`).toBe(true);
+        const previous = migrationsFolder(index);
+        await upgradeDatabase({ databasePath: file, migrationsFolder: previous, ...quiet });
+        const before = schemaOf();
+        await upgradeDatabase({
+          databasePath: file,
+          migrationsFolder: migrationsFolder(index + 1),
+          ...quiet,
+        });
+        const back = await upgradeDatabase({
+          databasePath: file,
+          ...older,
+          migrationsFolder: previous,
+        });
+        if (/^--\s*irreversible:/im.test(readFileSync(down, 'utf8'))) {
+          expect(back.status).toBe('database-newer');
+        } else {
+          expect(back.status).toBe('downgraded');
+          expect(schemaOf()).toEqual(before);
+        }
+      },
+    );
   });
 
   it('lets several processes starting together take turns', async () => {

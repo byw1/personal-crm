@@ -25,6 +25,7 @@ import { enableTailscaleServe } from './access';
 import { backupNow, exclusive } from './backup-runner';
 import { runMode, runPaths } from './runtime';
 import { canUpdateInPlace, checkForUpdate, startUpdate } from './updates';
+import { listVersions, switchVersion } from './versions';
 
 /** Server actions for Settings: backups, restore, access, updates. */
 
@@ -126,7 +127,7 @@ export async function enableTailscaleAction(): Promise<ActionState> {
 
 export async function checkUpdatesAction(): Promise<ActionState> {
   await requireUser();
-  const r = await checkForUpdate(true);
+  const [r] = await Promise.all([checkForUpdate(true), listVersions(true)]);
   revalidatePath('/settings/updates');
   return r.error ? { error: `Couldn’t check: ${r.error}` } : { ok: true };
 }
@@ -138,8 +139,21 @@ export async function startUpdateAction(): Promise<ActionState> {
   const check = await checkForUpdate(true);
   if (check.error) return { error: `Couldn’t check for updates: ${check.error}` };
   if (!check.available || !check.latest) return { error: 'You’re already on the latest version.' };
-  startUpdate(check.latest.ref);
+  startUpdate(check.latest);
   return { ok: true };
+}
+
+export type SwitchState =
+  { error: string } | { ok: true; started: boolean; steps: string | null } | undefined;
+
+/** Move to any released version, newer or older. */
+export async function switchVersionAction(
+  _prev: SwitchState,
+  form: FormData,
+): Promise<SwitchState> {
+  await requireUser();
+  const result = await switchVersion(String(form.get('version') ?? ''));
+  return result.ok ? result : { error: result.error };
 }
 
 export async function restartAction(): Promise<ActionState> {

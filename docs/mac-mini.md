@@ -35,7 +35,9 @@ or stops answering.
 
 The app checks GitHub releases for a newer version. **Update** downloads the
 disk image, checks it, copies your database, swaps in the new app and opens
-it. If the new version doesn't come up healthy within three minutes, it puts
+it. **All versions** goes to any other release the same way, older ones too
+([going back](updating.md#going-back-to-an-older-version)).
+If the new version doesn't come up healthy within three minutes, it puts
 the old app **and the database copy** back and opens the old version. The
 Update button in the CRM's own Settings → Updates page does the same thing.
 
@@ -162,7 +164,9 @@ The installer puts a command at
 ```
 crmctl status      what's running, health, last update
 crmctl update      same as the Update button (--ref v0.3.0 for a specific one)
-crmctl rollback    back to the previous release and its database copy
+crmctl versions    every release, and which one this is
+crmctl use 0.2.0   move to that release, newer or older, keeping your data
+crmctl rollback    back to the previous release, keeping your data
 crmctl restart     restart the app
 crmctl stop/start  stop or start the service (asks for your password)
 crmctl logs        the end of the log

@@ -101,5 +101,15 @@ const releaseAt = (link: string | null): ReleaseInfo | null => {
 export const currentRelease = () => releaseAt(runPaths().current);
 export const previousRelease = () => releaseAt(runPaths().previous);
 export const supervisorState = () => readJson<SupervisorState>(runPaths().state);
-export const updateStatus = () => readJson<UpdateStatus>(runPaths().updateStatus);
+
+const STUCK_MS = 60 * 60 * 1000;
+
+/** The last update, or the one running. One that never finished doesn't block the next. */
+export function updateStatus(): UpdateStatus | null {
+  const s = readJson<UpdateStatus>(runPaths().updateStatus);
+  if (s?.state === 'running' && Date.now() - new Date(s.startedAt).getTime() > STUCK_MS) {
+    return { ...s, state: 'failed', error: `It stopped at “${s.step}” and never finished.` };
+  }
+  return s;
+}
 export const appCommit = () => process.env.CRM_COMMIT?.trim() || null;

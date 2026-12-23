@@ -12,6 +12,7 @@ import {
   saveBackupSettingsAction,
   setBackupPassphraseAction,
   startUpdateAction,
+  switchVersionAction,
 } from '@/server/ops/actions';
 import { ErrorText, SubmitButton } from './forms';
 import { buttonClass, inputClass, Label, linkButtonClass, quietButtonClass } from './ui';
@@ -319,6 +320,76 @@ export function UpdateButton({
           : 'The new version is built next to this one, then swapped in. If it doesn’t start cleanly, the old version and your data are put back on their own.'}
       </p>
       <ErrorText state={state} />
+    </form>
+  );
+}
+
+/** One row's button in the version list: up, or back down with a plain warning first. */
+export function SwitchVersionButton({
+  version,
+  older,
+  loses,
+  inPlace,
+}: {
+  version: string;
+  older: boolean;
+  loses: string[];
+  inPlace: boolean;
+}) {
+  const [state, run] = useActionState(switchVersionAction, undefined);
+  const [asking, setAsking] = useState(false);
+  if (state && 'ok' in state) {
+    return state.started ? (
+      <UpdateProgress />
+    ) : (
+      <div className="space-y-2 text-sm" role="status">
+        <p>{older ? `Your data is cleared to go back to ${version}. To finish:` : 'To finish:'}</p>
+        <pre className="overflow-x-auto rounded-lg bg-neutral-100 p-3 text-xs dark:bg-neutral-900">
+          {state.steps}
+        </pre>
+      </div>
+    );
+  }
+  if (!asking) {
+    return (
+      <button type="button" className={quietButtonClass} onClick={() => setAsking(true)}>
+        {older ? 'Go back to' : 'Update to'} {version}
+      </button>
+    );
+  }
+  return (
+    <form action={run} className="space-y-2 text-sm">
+      <input type="hidden" name="version" value={version} />
+      {older ? (
+        <>
+          <p>
+            Your people, notes and history stay.{' '}
+            {loses.length ? 'What newer versions added goes away:' : 'Nothing is removed.'}
+          </p>
+          {loses.length ? (
+            <ul className="list-disc pl-5">
+              {loses.map((l) => (
+                <li key={l}>{l}</li>
+              ))}
+            </ul>
+          ) : null}
+        </>
+      ) : null}
+      <p className="text-neutral-600 dark:text-neutral-400">
+        {older && loses.length
+          ? 'A full backup is taken first, so it can all be brought back.'
+          : 'Your data is copied first.'}
+        {inPlace ? ` If ${version} doesn’t start, this version comes back on its own.` : ''}
+      </p>
+      <div className="flex items-center gap-3">
+        <SubmitButton pendingText="Starting…">
+          {older ? 'Go back to' : 'Update to'} {version}
+        </SubmitButton>
+        <button type="button" className={linkButtonClass} onClick={() => setAsking(false)}>
+          Cancel
+        </button>
+      </div>
+      {state && 'error' in state ? <ErrorText state={state} /> : null}
     </form>
   );
 }

@@ -3,7 +3,14 @@ import { closeSync, existsSync, mkdirSync, openSync, writeFileSync } from 'node:
 import { dirname } from 'node:path';
 import { BRAND } from '@crm/brand';
 import { APP_VERSION, compareVersions } from '@crm/db';
-import { appCommit, installConfig, runMode, runPaths, updateStatus } from './runtime';
+import {
+  appCommit,
+  installConfig,
+  runMode,
+  runPaths,
+  updateStatus,
+  type UpdateStatus,
+} from './runtime';
 
 /**
  * Checking GitHub for a newer release, and starting `crmctl update`, which
@@ -21,7 +28,7 @@ export interface UpdateCheck {
 const g = globalThis as typeof globalThis & { __crmUpdateCheck?: UpdateCheck };
 const CACHE_MS = 30 * 60 * 1000;
 
-async function gh<T>(path: string): Promise<T | null> {
+export async function gh<T>(path: string): Promise<T | null> {
   const res = await fetch(`https://api.github.com/repos/${BRAND.repo}/${path}`, {
     headers: { accept: 'application/vnd.github+json', 'user-agent': BRAND.slug },
     signal: AbortSignal.timeout(8000),
@@ -104,24 +111,33 @@ export function canUpdateInPlace(): { ok: boolean; reason: string | null } {
 
 /**
  * Start `crmctl update` in its own process group, so it keeps going while it
- * stops and restarts this server.
+ * stops and restarts this server. Also how to go to an older version.
  */
-export function startUpdate(ref?: string): void {
+export function startUpdate(to: { ref: string; version?: string | null }): void {
   const p = runPaths();
+  const { ref } = to;
+  // Written now, so the page doesn't show the last update's result as this one's.
+  mkdirSync(dirname(p.updateStatus), { recursive: true });
+  writeFileSync(
+    p.updateStatus,
+    JSON.stringify({
+      state: 'running',
+      step: 'Starting…',
+      from: { version: APP_VERSION, ref: '', sha: appCommit() ?? '' },
+      to: { ref, sha: '', version: to.version ?? undefined },
+      startedAt: new Date().toISOString(),
+    } satisfies UpdateStatus),
+  );
   if (runMode() === 'app') {
     // The Mac app watches for this, then downloads, checks and installs the
     // new version itself (it has to replace its own bundle).
     mkdirSync(dirname(p.updateRequest), { recursive: true });
-    writeFileSync(
-      p.updateRequest,
-      JSON.stringify({ ref: ref ?? null, at: new Date().toISOString() }),
-    );
+    writeFileSync(p.updateRequest, JSON.stringify({ ref, at: new Date().toISOString() }));
     return;
   }
   mkdirSync(dirname(p.updateLog), { recursive: true });
   const out = openSync(p.updateLog, 'a');
-  const args = [p.crmctl!, 'update', '--quiet'];
-  if (ref) args.push('--ref', ref);
+  const args = [p.crmctl!, 'update', '--quiet', '--ref', ref];
   const child = spawn(p.node, args, {
     detached: true,
     stdio: ['ignore', out, out],

@@ -212,6 +212,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 notes.append("sync api: \(ok)")
             }
             if ok {
+                ok = await model.versionsSelfTest()
+                notes.append("versions api: \(ok)")
+            }
+            if ok {
                 // Messages and call history, read from made-up databases.
                 ok = await model.commsSelfTest()
                 notes.append("messages & calls: \(ok)")

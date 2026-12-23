@@ -12,8 +12,9 @@
 #
 # On start the app backs up the database to ./data/backups, then applies every
 # pending migration in one transaction (rolled back if anything fails).
-# Pin a release with CRM_TAG=0.2.0 in a .env file next to this one; build from
-# this checkout instead with `docker compose up --build`.
+# Pin a release with CRM_TAG=0.2.0 in a .env file next to this one. To go back to
+# an older one, pick it in Settings → Updates first (docs/updating.md). Build
+# from this checkout instead with `docker compose up --build`.
 
 services:
   app:

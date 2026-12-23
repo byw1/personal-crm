@@ -14,6 +14,11 @@ import Foundation
 ///    this one has quit (the old one is kept in `personal-crm-mac/previous`)
 ///    and opens the new one.
 ///
+/// Any release can be installed, older ones too. For an older one the server
+/// has already checked the data can go back and left its permission
+/// (`versions/switch`); the older server then undoes the newer changes as it
+/// starts.
+///
 /// The new app sees `pending.json` and starts the server. If it isn't
 /// healthy within three minutes, it puts the database copy back, swaps the
 /// old app back in and opens it. Progress and the result go to
@@ -26,6 +31,7 @@ final class Updater: ObservableObject {
         var notesURL: URL
         var download: URL
         var sha256: String?
+        var prerelease = false
     }
 
     enum State: Equatable {
@@ -92,8 +98,32 @@ final class Updater: ObservableObject {
         }
     }
 
+    /// Find the release with this tag and install it, whatever its version.
+    func install(tag: String, server: ServerController) async {
+        switch state {
+        case .working: return
+        default: break
+        }
+        state = .checking
+        do {
+            guard let release = try await Self.release("tags/\(tag)") else {
+                throw UpdateError("There’s no download of \(tag) for this Mac.")
+            }
+            await install(release, server: server)
+        } catch {
+            fail(to: .init(version: tag, ref: tag), started: Date(), error)
+        }
+    }
+
     private static func latestRelease() async throws -> Release? {
-        var request = URLRequest(url: URL(string: "https://api.github.com/repos/\(Brand.repo)/releases/latest")!)
+        guard let release = try await release("latest"), !release.prerelease else { return nil }
+        return release
+    }
+
+    /// `which`: "latest" or "tags/v1.2.3".
+    private static func release(_ which: String) async throws -> Release? {
+        guard let url = URL(string: "https://api.github.com/repos/\(Brand.repo)/releases/\(which)") else { return nil }
+        var request = URLRequest(url: url)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         request.setValue("\(Brand.slug)-mac", forHTTPHeaderField: "User-Agent")
         request.timeoutInterval = 20
@@ -115,12 +145,12 @@ final class Updater: ObservableObject {
             let assets: [Asset]
         }
         let payload = try JSONDecoder().decode(Payload.self, from: data)
-        guard !payload.draft, !payload.prerelease,
+        guard !payload.draft,
               let asset = payload.assets.first(where: { $0.name == Brand.dmgAssetName })
         else { return nil }
         let version = payload.tag_name.hasPrefix("v") ? String(payload.tag_name.dropFirst()) : payload.tag_name
         let sha = asset.digest.flatMap { $0.hasPrefix("sha256:") ? String($0.dropFirst(7)) : nil }
-        return Release(version: version, tag: payload.tag_name, notesURL: payload.html_url, download: asset.browser_download_url, sha256: sha)
+        return Release(version: version, tag: payload.tag_name, notesURL: payload.html_url, download: asset.browser_download_url, sha256: sha, prerelease: payload.prerelease)
     }
 
     nonisolated static func isNewer(_ candidate: String, than current: String) -> Bool {
@@ -143,6 +173,10 @@ final class Updater: ObservableObject {
 
     func install(server: ServerController) async {
         guard let release = available else { return }
+        await install(release, server: server)
+    }
+
+    private func install(_ release: Release, server: ServerController) async {
         let started = Date()
         func progress(_ step: String) {
             state = .working(step)
@@ -175,11 +209,15 @@ final class Updater: ObservableObject {
             try Self.scheduleSwap(install: newApp, keepOldAs: Self.previousApp, failedCopy: nil)
             NSApp.terminate(nil)
         } catch {
-            let message = error.localizedDescription
-            state = .failed(message)
-            writeStatus(.init(state: "failed", step: "Update failed; nothing was changed", from: .init(version: Brand.version), to: .init(version: release.version, ref: release.tag), error: message, startedAt: started, finishedAt: Date()))
+            fail(to: .init(version: release.version, ref: release.tag), started: started, error)
             if !server.phase.isRunning { await server.start() }
         }
+    }
+
+    private func fail(to: StatusFile.Version, started: Date, _ error: Error) {
+        let message = error.localizedDescription
+        state = .failed(message)
+        writeStatus(.init(state: "failed", step: "Update failed; nothing was changed", from: .init(version: Brand.version), to: to, error: message, startedAt: started, finishedAt: Date()))
     }
 
     /// Run at launch. Returns true when this launch is finishing an update
@@ -198,7 +236,8 @@ final class Updater: ObservableObject {
         state = .working("Starting \(Brand.version)…")
         await server.start()
         if await server.waitUntilRunning(timeout: 180) {
-            writeStatus(.init(state: "done", step: "Updated to \(Brand.version)", from: .init(version: pending.from), to: .init(version: pending.to), startedAt: pending.startedAt, finishedAt: Date()))
+            let verb = Self.isNewer(pending.from, than: Brand.version) ? "Went back" : "Updated"
+            writeStatus(.init(state: "done", step: "\(verb) to \(Brand.version)", from: .init(version: pending.from), to: .init(version: pending.to), startedAt: pending.startedAt, finishedAt: Date()))
             state = .upToDate
             AppLog.info("updated \(pending.from) → \(pending.to)")
             return true

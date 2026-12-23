@@ -15,6 +15,7 @@ import {
 import { accessUrls, enableTailscaleServe } from '@/server/ops/access';
 import { backupNow, exclusive } from '@/server/ops/backup-runner';
 import { systemStatus } from '@/server/ops/status';
+import { listVersions, switchVersion } from '@/server/ops/versions';
 import {
   syncAppleContacts,
   syncCalendar,
@@ -51,6 +52,8 @@ export const dynamic = 'force-dynamic';
  *   PUT  backups           { dir, keep, hour, enabled }
  *   POST backups/run       back up now
  *   POST backups/restore   { name }
+ *   GET  versions          every release, whether this Mac can use it, what going back removes
+ *   POST versions/switch   { version } newer or older; the app then installs it
  *   GET  sync              suggestion counts, last syncs, calendar settings
  *   POST contacts/sync     { contacts: AppleContact[], complete } from Apple Contacts
  *   POST calendar/sync     { events: CalendarEvent[], from, to } from the Mac's calendars
@@ -127,6 +130,8 @@ export async function GET(req: Request, { params }: Ctx) {
     }
     case 'backups':
       return Response.json(backupsPayload());
+    case 'versions':
+      return Response.json(await listVersions());
     case 'sync':
       return Response.json(syncStatus(getDb()));
     case 'photos':
@@ -158,6 +163,12 @@ export async function POST(req: Request, { params }: Ctx) {
     case 'tailscale': {
       const error = await enableTailscaleServe();
       return error ? fail(error) : Response.json({ ok: true });
+    }
+    case 'versions/switch': {
+      const { version } = (await req.json().catch(() => ({}))) as { version?: unknown };
+      if (typeof version !== 'string') return fail('Send { version }.');
+      const result = await switchVersion(version);
+      return result.ok ? Response.json(result) : fail(result.error);
     }
     case 'backups/run': {
       const run = await backupNow('manual');

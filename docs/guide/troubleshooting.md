@@ -26,7 +26,8 @@ for the folder).
 
 **Something looks wrong after an update.** Updates put the old version back
 by themselves if the new one doesn't start. If it started but something's
-off, restore the "Before an update" backup on **Settings → Backups** and
+off, go back to the version you had in **Settings → Updates**, which keeps
+your data, and
 [open an issue](https://github.com/byw1/personal-crm/issues).
 
 **Still stuck?** **Settings → Status → Download logs** gets the log to attach

@@ -415,6 +415,7 @@ struct BackupsScreen: View {
 struct UpdatesScreen: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var updater: Updater
+    @State private var chosen: VersionInfo?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -461,6 +462,8 @@ struct UpdatesScreen: View {
                 }
             }
 
+            if !model.versions.isEmpty { allVersions }
+
             if let last = updater.lastResult, last.state != "running" {
                 Card(title: "Last update", systemImage: "clock") {
                     Label(last.step, systemImage: last.state == "done" ? "checkmark.circle.fill" : "arrow.uturn.backward.circle.fill")
@@ -470,6 +473,54 @@ struct UpdatesScreen: View {
                 }
             }
         }
+        .task { await model.loadVersions() }
+        .alert(
+            chosen.map { $0.older ? "Go back to \($0.version)?" : "Update to \($0.version)?" } ?? "",
+            isPresented: Binding(get: { chosen != nil }, set: { if !$0 { chosen = nil } }),
+            presenting: chosen
+        ) { v in
+            Button(v.older ? "Go back" : "Update") { Task { await model.switchVersion(v) } }
+            Button("Cancel", role: .cancel) {}
+        } message: { v in
+            Text(Self.explain(v))
+        }
+    }
+
+    private var working: Bool {
+        if case .working = updater.state { return true }
+        return false
+    }
+
+    private var allVersions: some View {
+        Card(title: "All versions", systemImage: "clock.arrow.circlepath") {
+            ForEach(model.versions) { v in
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text(v.version).fontWeight(.medium)
+                        if let day = Format.parse(v.publishedAt) {
+                            Text(day.formatted(date: .abbreviated, time: .omitted)).foregroundStyle(.secondary)
+                        }
+                        Button("What changed") { NSWorkspace.shared.open(v.url) }.buttonStyle(.link)
+                        Spacer()
+                        if v.direction == "current" {
+                            Text("You’re on this").foregroundStyle(Theme.good)
+                        } else if v.blocked == nil {
+                            Button(v.older ? "Go back…" : "Update…") { chosen = v }.disabled(working)
+                        }
+                    }
+                    if let blocked = v.blocked {
+                        Text(blocked).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+        }
+    }
+
+    private static func explain(_ v: VersionInfo) -> String {
+        let safety = "If \(v.version) doesn’t start, this version comes back on its own."
+        guard v.older else { return "Your data is copied first. \(safety)" }
+        if v.loses.isEmpty { return "Your people, notes and history stay. Nothing is removed. \(safety)" }
+        return "Your people, notes and history stay. This goes away: \(v.loses.joined(separator: " ")) A full backup is taken first. \(safety)"
     }
 }
 

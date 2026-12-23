@@ -96,9 +96,11 @@ features ship switched off.
 
 ## Updating
 
-You can skip versions: the new version backs up, applies every pending
+**Settings → Updates** lists every version and moves to any of them, newer or
+older, keeping your data. You can skip versions: the new version backs up, applies every pending
 change in one transaction, and only then serves. See
-[docs/updating.md](docs/updating.md).
+[docs/updating.md](docs/updating.md), and [CHANGELOG.md](CHANGELOG.md) for what
+changed. Releases are made with one button: [docs/versioning.md](docs/versioning.md).
 
 ## Health and version
 
@@ -133,6 +135,7 @@ The tables and the rules around them are in [docs/data-model.md](docs/data-model
 Schema changes: edit `packages/db/src/schema`, run `pnpm db:generate`, and
 bump `EXPECTED_MIGRATION_COUNT` in `packages/db/src/migrations-meta.ts`
 (a test fails if you forget). Never edit or delete a shipped migration.
+Add its undo in `packages/db/migrations/down/` ([why](docs/versioning.md#changing-the-database)).
 
 ## License
 

@@ -1,4 +1,4 @@
-# Updating
+# Updating, and going back
 
 Every way of running the app updates the same way: the new version starts,
 upgrades the database, then serves. There is no separate migrate step, and
@@ -17,9 +17,29 @@ On the first start of a new version:
 3. **One at a time.** The upgrade holds SQLite's write lock, so two copies
    starting together take turns.
 
-If a newer release already upgraded the database, an older one refuses to
-start rather than run against changes it doesn't understand. To go back on
-purpose, restore the backup taken before the upgrade.
+## Going back to an older version
+
+Pick it in **Settings → Updates**, which lists every version with what changed.
+It says first what going back removes: only what newer versions added. Your
+people, notes and history stay, including everything since the update. A full
+backup is taken first, and you can update again whenever you like.
+
+| Running as       | To go back                                                                     |
+| ---------------- | ------------------------------------------------------------------------------ |
+| Mac app          | Settings → Updates, or **Updates** in the app's window. One click.             |
+| Command-line Mac | The same page, or `crmctl versions` and `crmctl use 0.2.0`.                    |
+| Docker, source   | The same page clears your data to go back, then shows the two commands to run. |
+
+An older version started any other way (an old Docker image, say) refuses to
+touch a newer version's data and says what to do. If the newer version won't
+start at all, so you can't reach Settings, set `CRM_ALLOW_DOWNGRADE=1` for the
+older one instead.
+
+Now and then a version changes the data in a way that can't be undone. Those
+have a new first number (1.x to 2.0), and the list says so. To go back past one,
+restore the backup taken before the upgrade.
+
+How this works inside, and how releases are made: [versioning.md](versioning.md).
 
 ## Docker
 
@@ -56,10 +76,10 @@ A backup is an ordinary SQLite file. To restore one:
 
 ## Settings
 
-| Variable                    | Default          | What it does                                                   |
-| --------------------------- | ---------------- | -------------------------------------------------------------- |
-| `CRM_BACKUP_DIR`            | `<data>/backups` | Where backups go.                                              |
-| `CRM_BACKUP_KEEP`           | `5`              | How many pre-upgrade backups to keep.                          |
-| `CRM_BACKUP_BEFORE_UPGRADE` | on               | `0` skips the pre-upgrade backup (a failure still rolls back). |
-| `CRM_ALLOW_DOWNGRADE`       | unset            | `1` runs an older release against a newer database. Risky.     |
-| `CRM_TAG`                   | latest           | Docker image tag for `docker compose`.                         |
+| Variable                    | Default          | What it does                                                                                                                      |
+| --------------------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `CRM_BACKUP_DIR`            | `<data>/backups` | Where backups go.                                                                                                                 |
+| `CRM_BACKUP_KEEP`           | `5`              | How many pre-upgrade backups to keep.                                                                                             |
+| `CRM_BACKUP_BEFORE_UPGRADE` | on               | `0` skips the pre-upgrade backup (a failure still rolls back).                                                                    |
+| `CRM_ALLOW_DOWNGRADE`       | unset            | `1` lets an older release take over a newer database, undoing its changes. `force` runs it even when they can't be undone. Risky. |
+| `CRM_TAG`                   | latest           | Docker image tag for `docker compose`.                                                                                            |

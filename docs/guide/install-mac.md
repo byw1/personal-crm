@@ -64,6 +64,10 @@ CRM under Settings → Updates). Updating copies your database first, installs
 the new version and checks it started. If it didn't, it puts the old version
 and the database copy back by itself.
 
+**All versions**, in the same place, lists every version and what changed. You
+can go back to an older one and keep your people, notes and history; it tells
+you first if anything the newer version added would go.
+
 ## Prefer no app?
 
 There's a command-line install that runs the CRM as a background service

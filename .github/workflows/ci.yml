@@ -61,6 +61,25 @@ jobs:
             test-results/
           retention-days: 14
 
+  versions:
+    name: Upgrade from the last release and back
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Build the database package
+        run: pnpm --filter @crm/brand build && pnpm --filter @crm/db build
+      - name: Fill a database, upgrade it, go back
+        run: node scripts/version-roundtrip.mjs
+
   docker:
     name: Docker image builds and starts
     runs-on: ubuntu-latest

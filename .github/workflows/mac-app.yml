@@ -134,16 +134,27 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: dist
           merge-multiple: true
-      - name: Upload
+      - name: Upload and publish
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
           ls -la dist
-          gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
-            || gh release create "$TAG" -R "$GITHUB_REPOSITORY" --title "$TAG" --generate-notes
-          gh release upload "$TAG" dist/* -R "$GITHUB_REPOSITORY" --clobber
+          # The Release workflow made a draft already; a tag pushed by hand didn't.
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            pre=()
+            case "$TAG" in *-*) pre=(--prerelease) ;; esac
+            if node scripts/release.mjs notes "${TAG#v}" > notes.md; then
+              gh release create "$TAG" --draft --title "${TAG#v}" --notes-file notes.md "${pre[@]}"
+            else
+              gh release create "$TAG" --draft --title "${TAG#v}" --generate-notes "${pre[@]}"
+            fi
+          fi
+          gh release upload "$TAG" dist/* --clobber
+          # Everything is attached: let people have it.
+          gh release edit "$TAG" --draft=false

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import {
@@ -83,6 +83,9 @@ beforeEach(async () => {
 // Tuesday 15 December 2026.
 const TODAY = '2026-12-15';
 const NOW = new Date('2026-12-15T12:00:00');
+// These tests are about that day, whatever day it is now.
+beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: NOW }));
+afterEach(() => void vi.useRealTimers());
 const daysAgo = (n: number) => new Date(NOW.getTime() - n * 864e5);
 
 /** Someone due: a 30-day cadence, last touched `ago` days back. */

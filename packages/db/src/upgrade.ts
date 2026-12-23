@@ -5,6 +5,7 @@ import { BRAND } from '@crm/brand';
 import { APP_VERSION } from './version.js';
 import { openSqlite } from './client.js';
 import { backupFileName, backupTo, pruneBackups } from './backup.js';
+import { planDowngrade, saveUndos, shippedUndos, type UndoStep } from './downgrade.js';
 
 /**
  * Bringing a database up to this build's schema, safely, from any older
@@ -24,7 +25,9 @@ import { backupFileName, backupTo, pruneBackups } from './backup.js';
  *    holds SQLite's write lock, so two processes starting together take turns.
  * 5. **No silent downgrades.** If the database was already upgraded by a
  *    newer release, an older build refuses to start rather than run against a
- *    schema it doesn't understand.
+ *    schema it doesn't understand, unless someone chose that version. Then it
+ *    undoes the newer changes (see downgrade.ts), after a backup and in one
+ *    transaction, and carries on with the data.
  *
  * Bookkeeping is Drizzle's own `__drizzle_migrations` table (so drizzle-kit
  * stays compatible) plus `__crm_upgrades`, a history of runs that Settings
@@ -39,8 +42,11 @@ export interface UpgradeOptions {
   backupDir?: string | null;
   /** How many pre-upgrade backups to keep. Default 5. */
   keepBackups?: number;
-  /** Run an older build against a newer database anyway. */
-  allowDowngrade?: boolean;
+  /**
+   * When a newer release upgraded the database: `true` undoes its changes so
+   * this build can run. `'force'` runs as is when they can't be undone. Risky.
+   */
+  allowDowngrade?: boolean | 'force';
   log?: (line: string) => void;
 }
 
@@ -51,6 +57,15 @@ export type UpgradeResult =
       toMigrations: number;
       fromVersion: string | null;
       backupPath: string | null;
+    }
+  | {
+      status: 'downgraded';
+      fromMigrations: number;
+      toMigrations: number;
+      fromVersion: string | null;
+      backupPath: string | null;
+      /** What went with the newer version's changes (all of it is in the backup). */
+      loses: string[];
     }
   | {
       status: 'database-newer';
@@ -101,18 +116,27 @@ export async function upgradeOpen(
   const fromVersion = lastVersion(sqlite);
   const lastApplied = maxCreatedAt(applied);
 
+  const undos = shippedUndos(opts.migrationsFolder);
+
   // Applied by a newer build: this one doesn't know those changes.
   if (lastApplied > lastShipped) {
+    const plan = planDowngrade(sqlite, lastShipped);
+    const base = { fromMigrations, toMigrations, fromVersion };
+    if (opts.allowDowngrade && plan.possible) {
+      return goBack(sqlite, opts, log, { ...base, lastShipped, loses: plan.loses, undos });
+    }
     const message =
       `This database was updated by a newer ${BRAND.name}${fromVersion ? ` (${fromVersion})` : ''} ` +
-      `than this one (${APP_VERSION}). Install that version or newer. Running an older ` +
-      `version against a newer database can lose data, so ${BRAND.name} will not start. ` +
-      `(To go back on purpose, restore the backup taken before the upgrade.)`;
-    if (!opts.allowDowngrade) {
-      return { status: 'database-newer', fromMigrations, toMigrations, fromVersion, message };
-    }
-    log(`warning: ${message} Continuing because CRM_ALLOW_DOWNGRADE is set.`);
-    return { status: 'up-to-date', fromMigrations, toMigrations, fromVersion, backupPath: null };
+      `than this one (${APP_VERSION}), so ${BRAND.name} will not start. ` +
+      (plan.possible
+        ? `To use ${APP_VERSION} with your data, start the newer version and pick ${APP_VERSION} in ` +
+          `Settings → Updates, or set CRM_ALLOW_DOWNGRADE=1 and start again.` +
+          (plan.loses.length ? ` That removes: ${plan.loses.join(' ')} A backup is kept.` : '')
+        : `It can't be brought back to ${APP_VERSION}: ${plan.reason} Install the newer version, or ` +
+          `restore the backup taken before the upgrade.`);
+    if (opts.allowDowngrade !== 'force') return { status: 'database-newer', ...base, message };
+    log(`warning: ${message} Continuing because CRM_ALLOW_DOWNGRADE is "force".`);
+    return { status: 'up-to-date', ...base, backupPath: null };
   }
 
   // A shipped migration that was edited after it ran somewhere. It won't be
@@ -129,6 +153,7 @@ export async function upgradeOpen(
   if (pendingNow.length === 0) {
     log(`database is up to date (${fromMigrations} migrations, ${BRAND.name} ${APP_VERSION})`);
     recordVersionSeen(sqlite, fromVersion, fromMigrations);
+    saveUndos(sqlite, undos);
     return { status: 'up-to-date', fromMigrations, toMigrations, fromVersion, backupPath: null };
   }
 
@@ -138,31 +163,12 @@ export async function upgradeOpen(
   );
 
   // Back up anything worth backing up. A brand-new database has nothing.
-  let backupPath: string | null = null;
-  if (fromMigrations > 0 && opts.backupDir) {
-    try {
-      const file = join(
-        opts.backupDir,
-        backupFileName(`${fromVersion ?? 'before'}-to-${APP_VERSION}`),
-      );
-      backupPath = await backupTo(sqlite, file);
-      log(`backup written to ${backupPath}`);
-    } catch (err) {
-      throw new UpgradeError(
-        `Couldn't back up the database before upgrading, so nothing was changed: ${(err as Error).message}. ` +
-          `Fix the backup folder (CRM_BACKUP_DIR) and start again.`,
-        null,
-        err,
-      );
-    }
-  } else if (fromMigrations > 0) {
-    log('no backup folder: skipping the backup (a failed upgrade still rolls back)');
-  }
+  const backupPath = fromMigrations > 0 ? await backUpFirst(sqlite, opts, fromVersion, log) : null;
 
   const id = startHistory(sqlite, fromVersion, fromMigrations, toMigrations, backupPath);
   let ran: number;
   try {
-    ran = applyPending(sqlite, migrations);
+    ran = applyPending(sqlite, migrations, undos);
   } catch (err) {
     const reason = (err as Error)?.message ?? String(err);
     try {
@@ -188,30 +194,120 @@ export async function upgradeOpen(
   return { status: 'upgraded', fromMigrations, toMigrations, fromVersion, backupPath };
 }
 
+async function backUpFirst(
+  sqlite: Sqlite.Database,
+  opts: Pick<UpgradeOptions, 'backupDir'>,
+  fromVersion: string | null,
+  log: (line: string) => void,
+): Promise<string | null> {
+  if (!opts.backupDir) {
+    log('no backup folder: skipping the backup (a failure still rolls back)');
+    return null;
+  }
+  try {
+    const name = backupFileName(`${fromVersion ?? 'before'}-to-${APP_VERSION}`);
+    const file = await backupTo(sqlite, join(opts.backupDir, name));
+    log(`backup written to ${file}`);
+    return file;
+  } catch (err) {
+    throw new UpgradeError(
+      `Couldn't back up the database first, so nothing was changed: ${(err as Error).message}. ` +
+        `Fix the backup folder (CRM_BACKUP_DIR) and start again.`,
+      null,
+      err,
+    );
+  }
+}
+
+/** Undo a newer release's changes, so this older build can use the database. */
+async function goBack(
+  sqlite: Sqlite.Database,
+  opts: Omit<UpgradeOptions, 'databasePath'>,
+  log: (line: string) => void,
+  from: {
+    fromMigrations: number;
+    toMigrations: number;
+    fromVersion: string | null;
+    lastShipped: number;
+    loses: string[];
+    undos: UndoStep[];
+  },
+): Promise<UpgradeResult> {
+  const { fromMigrations, toMigrations, fromVersion, lastShipped, loses } = from;
+  log(`going back from ${fromVersion ?? 'a newer version'} to ${APP_VERSION}`);
+  const backupPath = await backUpFirst(sqlite, opts, fromVersion, log);
+  const id = startHistory(sqlite, fromVersion, fromMigrations, toMigrations, backupPath);
+  try {
+    inTransaction(sqlite, () => {
+      // Planned again under the lock: another process may have just done this.
+      const { steps } = planDowngrade(sqlite, lastShipped);
+      const forget = sqlite.prepare(
+        'delete from __drizzle_migrations where cast(created_at as integer) = ?',
+      );
+      for (const step of steps) {
+        if (step.sql) sqlite.exec(step.sql);
+        forget.run(step.createdAt);
+        log(`undid ${step.tag}`);
+      }
+      const left = readApplied(sqlite).length;
+      if (left !== toMigrations) {
+        throw new Error(`expected ${toMigrations} database changes to remain, found ${left}`);
+      }
+      saveUndos(sqlite, from.undos);
+    });
+  } catch (err) {
+    const reason = (err as Error)?.message ?? String(err);
+    finishHistory(sqlite, id, false, reason);
+    throw new UpgradeError(
+      `Going back to ${APP_VERSION} failed and was rolled back, so the database is unchanged ` +
+        `and still on ${fromVersion ?? 'the newer version'}. Reason: ${reason}`,
+      backupPath,
+      err,
+    );
+  }
+  finishHistory(sqlite, id, true, null);
+  log(`database is back on ${BRAND.name} ${APP_VERSION} (${toMigrations} migrations)`);
+  if (backupPath && opts.backupDir) pruneBackups(opts.backupDir, opts.keepBackups ?? 5, '-to-');
+  return { status: 'downgraded', fromMigrations, toMigrations, fromVersion, backupPath, loses };
+}
+
+/** Apply what is still pending. Returns how many migrations ran. */
+function applyPending(
+  sqlite: Sqlite.Database,
+  migrations: MigrationMeta[],
+  undos: UndoStep[],
+): number {
+  return inTransaction(sqlite, () => {
+    // Re-read under the lock: another process may have just done this.
+    const lastApplied = maxCreatedAt(readApplied(sqlite));
+    const pending = migrations.filter((m) => m.folderMillis > lastApplied);
+    const record = sqlite.prepare(
+      'insert into __drizzle_migrations (hash, created_at) values (?, ?)',
+    );
+    for (const m of pending) {
+      for (const statement of m.sql) {
+        if (statement.trim()) sqlite.exec(statement);
+      }
+      record.run(m.hash, m.folderMillis);
+    }
+    saveUndos(sqlite, undos);
+    return pending.length;
+  });
+}
+
 /**
- * Apply what is still pending, under SQLite's write lock, in one transaction.
+ * Run schema changes under SQLite's write lock, in one transaction.
  *
  * Foreign keys are switched off for the batch, as SQLite's docs prescribe for
  * schema changes (drizzle-kit rebuilds tables to alter them), then checked
- * before commit, so a migration can't leave a dangling reference behind.
+ * before commit, so a change can't leave a dangling reference behind.
  */
-function applyPending(sqlite: Sqlite.Database, migrations: MigrationMeta[]): number {
+function inTransaction<T>(sqlite: Sqlite.Database, work: () => T): T {
   sqlite.pragma('foreign_keys = OFF');
   try {
     sqlite.exec('BEGIN IMMEDIATE');
     try {
-      // Re-read under the lock: another process may have just done this.
-      const lastApplied = maxCreatedAt(readApplied(sqlite));
-      const pending = migrations.filter((m) => m.folderMillis > lastApplied);
-      const record = sqlite.prepare(
-        'insert into __drizzle_migrations (hash, created_at) values (?, ?)',
-      );
-      for (const m of pending) {
-        for (const statement of m.sql) {
-          if (statement.trim()) sqlite.exec(statement);
-        }
-        record.run(m.hash, m.folderMillis);
-      }
+      const result = work();
       const broken = sqlite.pragma('foreign_key_check') as { table: string; parent: string }[];
       if (broken.length > 0) {
         const first = broken[0]!;
@@ -220,7 +316,7 @@ function applyPending(sqlite: Sqlite.Database, migrations: MigrationMeta[]): num
         );
       }
       sqlite.exec('COMMIT');
-      return pending.length;
+      return result;
     } catch (err) {
       if (sqlite.inTransaction) sqlite.exec('ROLLBACK');
       throw err;

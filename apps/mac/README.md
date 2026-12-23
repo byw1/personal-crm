@@ -20,7 +20,7 @@ Swift-only changes, `SKIP_SERVER=1` reuses the last server build.
 
 `.github/workflows/mac-app.yml` does the same on Apple silicon and Intel
 runners for every pull request, runs the app once with `--self-test`, and on a
-`v*` tag attaches `personal-crm-mac-apple-silicon.dmg` and
+`v*` tag (made by the Release workflow, see [docs/versioning.md](../../docs/versioning.md)) attaches `personal-crm-mac-apple-silicon.dmg` and
 `personal-crm-mac-intel.dmg` to the release. Those names are what the app's
 updater looks for.
 

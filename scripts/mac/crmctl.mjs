@@ -4,7 +4,9 @@
 //   crmctl install [--ref <tag|branch>] [--agent] [--port 3100] [--yes] [--no-open]
 //   crmctl run                    the supervisor launchd starts (don't run by hand)
 //   crmctl update [--ref <ref>]   download, build, switch, health-check, roll back on failure
-//   crmctl rollback               go back to the previous release
+//   crmctl versions               every release, and which one this is
+//   crmctl use <version>          move to that release, newer or older, keeping your data
+//   crmctl rollback               go back to the previous release, keeping your data
 //   crmctl status | restart | start | stop | open | logs | uninstall
 //
 // Built-ins only: it runs before `pnpm install`, from the Node the installer
@@ -88,6 +90,10 @@ const P = {
   updateLog: join(DATA, 'update', 'update.log'),
   updateLock: join(DATA, 'update', 'lock'),
   preUpdate: join(DATA, 'update', 'pre-update'),
+  beforeRollback: join(DATA, 'update', 'before-rollback'),
+  // Lets an older release undo a newer one's database changes, once.
+  // Same file as packages/db/src/downgrade.ts.
+  allowDowngrade: join(DATA, 'update', 'allow-downgrade.json'),
   db: join(DATA, 'crm.sqlite'),
 };
 const daemonPlist = `/Library/LaunchDaemons/${LABEL}.plist`;
@@ -424,11 +430,11 @@ function tail(file, lines = 40) {
 
 // ─── Copies of the database files, for an update's rollback ──────────────────
 // Taken while the app is stopped, so a plain file copy is consistent.
-function snapshotDb() {
-  rmSync(P.preUpdate, { recursive: true, force: true });
-  mkdirSync(P.preUpdate, { recursive: true });
+function snapshotDb(dir = P.preUpdate) {
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
   for (const s of ['', '-wal', '-shm']) {
-    if (existsSync(P.db + s)) copyFileSync(P.db + s, join(P.preUpdate, basename(P.db) + s));
+    if (existsSync(P.db + s)) copyFileSync(P.db + s, join(dir, basename(P.db) + s));
   }
 }
 function restoreDbSnapshot() {
@@ -440,6 +446,25 @@ function restoreDbSnapshot() {
   }
   return true;
 }
+
+// ─── Going back a version with the data ──────────────────────────────────────
+/**
+ * Can the release in `dir` take over the database as it is now? Asks the
+ * running release, which knows how to undo its own changes.
+ * → { needed, possible, reason, loses }
+ */
+function canGoBackTo(dir) {
+  const script = join(currentDir() ?? '', 'packages', 'db', 'dist', 'can-go-back.js');
+  const migrations = join(dir, 'packages', 'db', 'migrations');
+  if (!existsSync(script)) return { needed: false, possible: true, reason: null, loses: [] };
+  const res = capture(process.execPath, [script, migrations], {
+    env: { ...process.env, CRM_DATA_DIR: DATA },
+  });
+  if (res.code !== 0) throw new Error(`Couldn’t check the database: ${res.err || res.out}`);
+  return JSON.parse(res.out);
+}
+const allowDowngradeTo = (version) =>
+  writeJson(P.allowDowngrade, { to: version, at: new Date().toISOString() });
 
 // ─── crmctl update ────────────────────────────────────────────────────────────
 async function update(opts) {
@@ -484,6 +509,17 @@ async function update(opts) {
     const info = releaseInfo(dir);
     set({ to: { ...target, version: info.version } });
 
+    // An older release: check the data can follow before stopping anything.
+    // Naming the release is the permission; without --ref it's never older.
+    const back = canGoBackTo(dir);
+    if (back.needed) {
+      if (!back.possible) {
+        throw new Error(`Your data can’t go back to ${info.version}. ${back.reason}`);
+      }
+      if (!opts.ref) throw new Error(`${info.version} is older than your data.`);
+      allowDowngradeTo(info.version);
+    }
+
     set({ step: 'Stopping the app' });
     await enterMaintenance('update');
     snapshotDb();
@@ -499,7 +535,7 @@ async function update(opts) {
       pruneReleases();
       set({
         state: 'done',
-        step: `Updated to ${info.version}`,
+        step: back.needed ? `Went back to ${info.version}` : `Updated to ${info.version}`,
         finishedAt: new Date().toISOString(),
       });
       return;
@@ -511,7 +547,8 @@ async function update(opts) {
       (check.health
         ? `it started but reported ${check.health.database?.state ?? check.health.status}`
         : 'it didn’t answer its health check');
-    set({ step: `The new version failed (${reason}). Rolling back` });
+    set({ step: `${info.version} failed (${reason}). Putting the old version back` });
+    rmSync(P.allowDowngrade, { force: true });
     await enterMaintenance('rollback');
     restoreDbSnapshot();
     if (old) pointLink(P.current, old);
@@ -519,13 +556,13 @@ async function update(opts) {
     else rmSync(P.previous, { force: true });
     rmSync(dir, { recursive: true, force: true });
     leaveMaintenance();
-    const back = await waitHealthy({ sha: from?.sha }, 180_000);
+    const again = await waitHealthy({ sha: from?.sha }, 180_000);
     set({
-      state: back.ok ? 'rolled-back' : 'failed',
-      step: back.ok
+      state: again.ok ? 'rolled-back' : 'failed',
+      step: again.ok
         ? `Rolled back to ${from?.version ?? 'the previous version'}`
         : 'Rolled back, but the previous version isn’t answering either',
-      error: `The new version failed: ${reason}.`,
+      error: `${info.version} failed: ${reason}.`,
       logTail: tail(P.appLog, 30),
       finishedAt: new Date().toISOString(),
     });
@@ -545,16 +582,68 @@ async function update(opts) {
   }
 }
 
-async function rollback() {
+async function versions() {
+  const releases = ((await gh('releases?per_page=50')) ?? []).filter((r) => !r.draft);
+  const cur = releaseInfo(currentDir());
+  if (!releases.length) say('No releases yet.');
+  for (const r of releases) {
+    const v = r.tag_name.replace(/^v/, '');
+    const marks = [v === cur?.version && 'you’re on this', r.prerelease && 'test version'];
+    say(
+      `${v.padEnd(14)}${(r.published_at ?? '').slice(0, 10)}  ${marks.filter(Boolean).join(', ')}`,
+    );
+  }
+  say('\nMove to one with: crmctl use <version>');
+}
+
+/** What going back removes, and a yes. */
+function confirmGoingBack(version, back, opts) {
+  if (!back.needed) return true;
+  say(`Your people, notes and history stay. Going back to ${version} removes:`);
+  for (const l of back.loses.length ? back.loses : ['nothing']) say(`  - ${l}`);
+  say('A backup is taken first.');
+  return ask('Go back?', true, opts);
+}
+
+async function use(version, opts) {
+  if (!version) fail('Which version? See `crmctl versions`.');
+  const ref = semver(version) ? `v${version.replace(/^v/, '')}` : version;
+  const target = await resolveTarget(ref).catch((err) =>
+    fail(`${err.message} See \`crmctl versions\`.`),
+  );
+  say(`Getting ${ref} ready…`);
+  const dir = await stage(target);
+  const back = canGoBackTo(dir);
+  if (!back.possible) fail(`Your data can’t go back to ${version}. ${back.reason}`);
+  if (!confirmGoingBack(releaseInfo(dir)?.version ?? version, back, opts)) return;
+  await update({ ...opts, ref });
+}
+
+async function rollback(opts) {
   const prev = previousDir();
   const cur = currentDir();
   if (!prev) fail('There is no previous release to go back to.');
   const info = releaseInfo(prev);
-  say(`Going back to ${info?.version ?? basename(prev)}…`);
+  const version = info?.version ?? basename(prev);
+  const back = canGoBackTo(prev);
+  const hasCopy = existsSync(join(P.preUpdate, basename(P.db)));
+  // Data the newer release changed for good can't run on older code. The copy
+  // from before the update can, but it's missing everything added since.
+  const useCopy = back.needed && !back.possible;
+  if (useCopy) {
+    if (!hasCopy) fail(`Your data can’t go back to ${version}. ${back.reason}`);
+    say(`Your data can’t go back to ${version} as it is: ${back.reason}`);
+    say('The copy from just before the last update can, without anything added since.');
+    if (!ask('Use that copy? What you have now is kept too.', false, opts)) return;
+  } else if (!confirmGoingBack(version, back, opts)) return;
+
+  say(`Going back to ${version}…`);
   await enterMaintenance('rollback');
-  // A database the newer release upgraded can't run on older code: use the
-  // copy taken just before that update.
-  if (restoreDbSnapshot()) say('Restored the database from just before the last update.');
+  if (useCopy) {
+    snapshotDb(P.beforeRollback);
+    restoreDbSnapshot();
+    say(`What you had is in ${P.beforeRollback}.`);
+  } else if (back.needed) allowDowngradeTo(version);
   pointLink(P.current, prev);
   if (cur) pointLink(P.previous, cur);
   leaveMaintenance();
@@ -1067,8 +1156,14 @@ switch (cmd) {
   case 'update':
     await update({ ...opts, timeout: opts.timeout ? Number(opts.timeout) : undefined });
     break;
+  case 'versions':
+    await versions();
+    break;
+  case 'use':
+    await use(opts._[0], opts);
+    break;
   case 'rollback':
-    await rollback();
+    await rollback(opts);
     break;
   case 'status':
     await status();
@@ -1107,6 +1202,6 @@ switch (cmd) {
     break;
   default:
     say(
-      'crmctl install | run | update | rollback | status | restart | start | stop | open | logs | uninstall',
+      'crmctl install | run | update | versions | use <version> | rollback | status | restart | start | stop | open | logs | uninstall',
     );
 }

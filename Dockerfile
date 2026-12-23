@@ -3,13 +3,18 @@
 # no Redis, no database server: the data is a SQLite file in /data).
 # Published as ghcr.io/byw1/personal-crm by release-image.yml.
 
+#
+# The build runs once, on the machine's own processor, and its output (plain
+# JavaScript) goes into every platform's image. Building under emulation was
+# slow, and QEMU sometimes crashed `next build` with an illegal instruction.
+
 FROM node:22-alpine AS base
 ENV PNPM_HOME=/pnpm
 ENV PATH=$PNPM_HOME:$PATH
 RUN corepack enable
 WORKDIR /app
 
-# ---- Dependencies (cached on manifest changes) ----
+# ---- Dependencies for the image's platform (cached on manifest changes) ----
 FROM base AS deps
 # Only used if better-sqlite3 has no prebuilt binary for this platform.
 RUN apk add --no-cache python3 make g++
@@ -20,12 +25,23 @@ COPY packages/core/package.json ./packages/core/
 COPY apps/web/package.json ./apps/web/
 RUN pnpm install --frozen-lockfile
 
-# ---- Build ----
-FROM base AS build
+# ---- Build, on this machine's platform ----
+FROM --platform=$BUILDPLATFORM node:22-alpine AS build
+ENV PNPM_HOME=/pnpm
+ENV PATH=$PNPM_HOME:$PATH
 ENV NEXT_TELEMETRY_DISABLED=1
-COPY --from=deps /app ./
+RUN corepack enable && apk add --no-cache python3 make g++
+WORKDIR /app
+COPY pnpm-workspace.yaml package.json pnpm-lock.yaml .npmrc tsconfig.base.json ./
+COPY packages/brand/package.json ./packages/brand/
+COPY packages/db/package.json ./packages/db/
+COPY packages/core/package.json ./packages/core/
+COPY apps/web/package.json ./apps/web/
+RUN pnpm install --frozen-lockfile
 COPY . .
-RUN pnpm build
+# Only the output leaves this stage: node_modules has this platform's binaries.
+RUN pnpm build && rm -rf apps/web/.next/cache \
+  && find . -name node_modules -type d -prune -exec rm -rf {} +
 
 # ---- Runtime ----
 FROM base AS runner
@@ -38,6 +54,7 @@ VOLUME /data
 # Release builds stamp the tag's version; see packages/db/src/version.ts.
 ARG CRM_VERSION=
 ENV CRM_VERSION=$CRM_VERSION
+COPY --from=deps /app ./
 COPY --from=build /app ./
 EXPOSE 3100
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s \

@@ -23,6 +23,7 @@ on:
 permissions:
   contents: write
   actions: write
+  checks: read
 
 concurrency: release
 
@@ -87,3 +88,34 @@ jobs:
           gh workflow run mac-app.yml --ref "v$VERSION"
           gh workflow run release-image.yml --ref "v$VERSION"
           echo "Version $VERSION is building. The release is published when the Mac app is attached." >> "$GITHUB_STEP_SUMMARY"
+
+      # GitHub sometimes has no Mac free for 15 minutes and cancels the job
+      # without starting it. Try again until it gets one. A build that ran and
+      # failed is a real problem, so that stops here.
+      - name: Wait for the Mac app to be attached
+        timeout-minutes: 340
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          api="repos/$GITHUB_REPOSITORY"
+          sleep 30
+          run="$(gh api "$api/actions/workflows/mac-app.yml/runs?branch=v$VERSION&event=workflow_dispatch" \
+            --jq '.workflow_runs[0].id // empty')"
+          [ -n "$run" ] || { echo "::error::The Mac app build didn't start."; exit 1; }
+          for attempt in 1 2 3 4 5 6 7 8; do
+            while [ "$(gh api "$api/actions/runs/$run" --jq .status)" != completed ]; do sleep 60; done
+            [ "$(gh api "$api/actions/runs/$run" --jq .conclusion)" = success ] && exit 0
+            for job in $(gh api "$api/actions/runs/$run/jobs" \
+              --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled") | .id'); do
+              if ! gh api "$api/check-runs/$job/annotations" --jq '.[].message' | grep -q 'not acquired by Runner'; then
+                echo "::error::The Mac app build failed. Fix it, then re-run it: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run"
+                exit 1
+              fi
+            done
+            echo "Try $attempt: GitHub had no Mac free. Trying again in 10 minutes."
+            sleep 600
+            gh api -X POST "$api/actions/runs/$run/rerun-failed-jobs"
+            sleep 60
+          done
+          echo "::error::GitHub had no Mac free after 8 tries. Re-run the Mac app build later: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run"
+          exit 1

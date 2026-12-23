@@ -23,8 +23,7 @@ new migration in it, or a minor with one that can't be undone.
 That's all. The workflow writes the number everywhere, moves the notes under
 it, commits, tags, and starts the Mac app and server image builds. The release
 is a draft until both Mac downloads are attached, then it publishes itself and
-shows up in everyone's **Settings → Updates**. If a Mac build fails, re-run it;
-nobody sees the release until it works.
+shows up in everyone's **Settings → Updates**. If GitHub has no Mac free, the workflow keeps trying for a few hours. If a Mac build really fails, it goes red with a link; nobody sees the release until it works.
 
 - The very first release uses the number already in `package.json`.
 - If nothing is under Unreleased, the titles of the merged pull requests are used.

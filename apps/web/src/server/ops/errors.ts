@@ -17,7 +17,15 @@ export function recentErrors(): LoggedError[] {
   return [...(g.__crmErrors ?? [])].reverse();
 }
 
-export function installErrorHook(): void {
+/** Add one to the list, e.g. from the jobs process. */
+export function recordError(error: LoggedError): void {
+  const list = (g.__crmErrors ??= []);
+  list.push(error);
+  if (list.length > MAX) list.splice(0, list.length - MAX);
+}
+
+/** `forward` also hears about each one, so the jobs process can pass them on. */
+export function installErrorHook(forward?: (error: LoggedError) => void): void {
   if (g.__crmErrorHook) return;
   g.__crmErrorHook = true;
   g.__crmErrors = [];
@@ -30,8 +38,9 @@ export function installErrorHook(): void {
         )
         .join(' ')
         .slice(0, 4000);
-      g.__crmErrors!.push({ at: new Date().toISOString(), message });
-      if (g.__crmErrors!.length > MAX) g.__crmErrors!.splice(0, g.__crmErrors!.length - MAX);
+      const error = { at: new Date().toISOString(), message };
+      recordError(error);
+      forward?.(error);
     } catch {
       /* never let logging break logging */
     }

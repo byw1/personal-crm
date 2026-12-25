@@ -79,7 +79,8 @@ export function GraphView({
       className="h-auto w-full select-none touch-manipulation"
       onMouseLeave={() => setHover(null)}
     >
-      <g>
+      {/* The usual look sits on the group; a line only says how it differs. */}
+      <g className="stroke-neutral-300 dark:stroke-neutral-700">
         {edges.map((e) => {
           const a = byId.get(e.a);
           const b = byId.get(e.b);
@@ -92,12 +93,10 @@ export function GraphView({
               y1={a.y}
               x2={b.x}
               y2={b.y}
-              strokeWidth={lit ? 2.5 : 0.75 + e.strength * 1.5}
-              className={`transition-opacity ${
-                lit
-                  ? 'stroke-accent-600 dark:stroke-accent-400'
-                  : 'stroke-neutral-300 dark:stroke-neutral-700'
-              } ${hover && !lit ? 'opacity-20' : 'opacity-100'}`}
+              strokeWidth={lit ? 2.5 : Math.round(75 + e.strength * 150) / 100}
+              className={
+                lit ? 'stroke-accent-600 dark:stroke-accent-400' : hover ? 'opacity-20' : undefined
+              }
             >
               <title>{e.label}</title>
             </line>

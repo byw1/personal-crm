@@ -10,6 +10,9 @@ import { requireUser } from '@/server/session';
 
 export const metadata = { title: 'Circles' };
 
+/** Cadence suggestions on the page. Using or keeping some brings up the next. */
+const SHOW_FITS = 30;
+
 /** Circles and how often to check in with each. Changing one moves everyone in it. */
 export default async function CirclesPage() {
   await requireUser();
@@ -23,6 +26,7 @@ export default async function CirclesPage() {
       .all()
       .map((r) => [r.circleId, r.n]),
   );
+  const fits = cadenceSuggestions(db(), new Date());
   const unsorted = counts.get(null) ?? 0;
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -62,7 +66,8 @@ export default async function CirclesPage() {
           their cadence asks. Using one sets that person’s own cadence; their circle stays the same.
         </p>
         <CadenceFitList
-          fits={cadenceSuggestions(db(), new Date()).map((f) => ({
+          total={fits.length}
+          fits={fits.slice(0, SHOW_FITS).map((f) => ({
             personId: f.personId,
             name: f.name,
             days: f.days,

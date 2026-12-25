@@ -81,6 +81,13 @@ export function seedDemo(path: string, count: number): void {
     reminder: db.prepare(
       'insert into reminders (id, person_id, title, due_on) values (?, ?, ?, ?)',
     ),
+    email: db.prepare(
+      `insert into email_messages (id, message_id, thread_key, direction, from_email, subject, snippet, sent_at, created_at, updated_at)
+       values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ),
+    emailPerson: db.prepare(
+      'insert into email_people (email_id, person_id, role) values (?, ?, ?)',
+    ),
   };
 
   db.transaction(() => {
@@ -97,6 +104,7 @@ export function seedDemo(path: string, count: number): void {
       return id;
     });
 
+    const withEmail: { id: string; email: string }[] = [];
     for (let i = 0; i < count; i++) {
       const id = genId('per')();
       const first = pick(FIRST);
@@ -155,6 +163,33 @@ export function seedDemo(path: string, count: number): void {
       if (r() < 0.1) {
         const due = new Date(now + Math.floor((r() - 0.3) * 60) * DAY).toISOString().slice(0, 10);
         ins.reminder.run(genId('rem')(), id, `Follow up about ${pick(WORDS)}`, due);
+      }
+      withEmail.push({ id, email });
+    }
+
+    // Two years of email with a third of them. Its own random numbers, so the
+    // people above stay the same as before email was added.
+    const e = rng(7);
+    for (const p of withEmail) {
+      if (e() > 0.33) continue;
+      const messages = 1 + Math.floor(e() * 12);
+      for (let m = 0; m < messages; m++) {
+        const id = genId('em')();
+        const incoming = e() < 0.5;
+        const at = now - Math.floor(e() * 730 * DAY);
+        ins.email.run(
+          id,
+          `${id}@example.test`,
+          `${p.id}-${Math.floor(m / 3)}`,
+          incoming ? 'in' : 'out',
+          incoming ? p.email : 'you@example.test',
+          `About the ${WORDS[Math.floor(e() * WORDS.length)]}`,
+          'Are you free to talk about this next week?',
+          at,
+          at,
+          at,
+        );
+        ins.emailPerson.run(id, p.id, incoming ? 'from' : 'to');
       }
     }
   })();

@@ -7,7 +7,7 @@ Notifications sets the times, quiet hours, time zone and channels.
 ## How it works
 
 - `apps/web/src/server/notify/runner.ts` ticks once a minute (started from
-  `instrumentation.ts`; `CRM_NOTIFICATIONS=0` turns it off).
+  the jobs process, docs/performance.md; `CRM_NOTIFICATIONS=0` turns it off).
 - `engine.ts` queues `notify:digest` / `notify:alerts` jobs in the jobs table
   once their time has come (dedupe keys: once a day), runs them, and writes rows
   to `notifications`. A row made in quiet hours gets `deliver_after` = the end of

@@ -66,7 +66,26 @@ interface TouchRow {
 /** Everyone live (not archived or trashed), with circle and cadence. */
 function livePeople(db: Database): PersonRow[] {
   return db
-    .select({ p: people, c: circles })
+    .select({
+      p: {
+        id: people.id,
+        firstName: people.firstName,
+        lastName: people.lastName,
+        nickname: people.nickname,
+        cadenceDays: people.cadenceDays,
+        lastTouchAt: people.lastTouchAt,
+        createdAt: people.createdAt,
+        snoozedUntil: people.snoozedUntil,
+        introducedById: people.introducedById,
+        metOn: people.metOn,
+      },
+      c: {
+        id: circles.id,
+        name: circles.name,
+        color: circles.color,
+        cadenceDays: circles.cadenceDays,
+      },
+    })
     .from(people)
     .leftJoin(circles, eq(circles.id, people.circleId))
     .where(and(isNull(people.deletedAt), isNull(people.archivedAt)))

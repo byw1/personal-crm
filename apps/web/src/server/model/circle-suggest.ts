@@ -53,6 +53,8 @@ export interface CircleMove {
   why: string;
   score: number;
   activity: Activity;
+  /** Into a closer circle, or into one at all. */
+  up: boolean;
 }
 
 export interface CircleSuggestions {
@@ -212,6 +214,8 @@ export function suggestCircles(
       .all()
       .map((c) => [c.id, c.name]),
   );
+  const order = new Map(tiers.map((t, i) => [t.id, i]));
+  const tierOf = (id: string | null) => (id ? (order.get(id) ?? 99) : 99);
   const moves: CircleMove[] = [];
   let inner = 0;
   let close = 0;
@@ -237,9 +241,55 @@ export function suggestCircles(
       why: why(a),
       score,
       activity: a,
+      up: tier < tierOf(p.circleId),
     });
   }
   return { moves, ranked: ranked.length, usedMessages, tiers };
+}
+
+/** Moves into one circle: the first few by name, and how many more there are. */
+export interface CircleMoveGroup {
+  toId: string;
+  toName: string;
+  total: number;
+  shown: CircleMove[];
+  /** Moves not shown, split by direction, since only moves closer start out ticked. */
+  rest: { up: number; down: number };
+}
+
+/** Group moves by circle, naming at most `limit` in each, so the page stays light. */
+export function groupMoves(moves: CircleMove[], limit: number): CircleMoveGroup[] {
+  const groups = new Map<string, CircleMoveGroup>();
+  for (const m of moves) {
+    let g = groups.get(m.toId);
+    if (!g) {
+      g = { toId: m.toId, toName: m.toName, total: 0, shown: [], rest: { up: 0, down: 0 } };
+      groups.set(m.toId, g);
+    }
+    g.total++;
+    if (g.shown.length < limit) g.shown.push(m);
+    else g.rest[m.up ? 'up' : 'down']++;
+  }
+  return [...groups.values()];
+}
+
+/** "Everyone else" in a group: the moves into `toId` going `up` that weren't shown by name. */
+export interface RestOfGroup {
+  toId: string;
+  up: boolean;
+}
+
+/** The moves behind ticked "and N more" rows, leaving out the people shown by name. */
+export function restMoves(
+  moves: CircleMove[],
+  rest: RestOfGroup[],
+  shown: string[],
+): { personId: string; circleId: string }[] {
+  const want = new Set(rest.map((r) => `${r.toId}:${r.up}`));
+  const named = new Set(shown);
+  return moves
+    .filter((m) => want.has(`${m.toId}:${m.up}`) && !named.has(m.personId))
+    .map((m) => ({ personId: m.personId, circleId: m.toId }));
 }
 
 /** Move people; returns each one's circle before, for Undo. */

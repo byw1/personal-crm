@@ -1,6 +1,7 @@
 # syntax=docker/dockerfile:1
-# One image runs everything: migrate, then serve (single process, no worker,
-# no Redis, no database server: the data is a SQLite file in /data).
+# One image runs everything: migrate, then serve. The server starts its own
+# background process for email sync, backups and nightly jobs; there is no
+# Redis and no database server (the data is a SQLite file in /data).
 # Published as ghcr.io/byw1/personal-crm by release-image.yml.
 
 #

@@ -143,6 +143,31 @@ describe('Today extras', () => {
     expect(recent.map((r) => r.type).sort()).toEqual(['note', 'touch']);
   });
 
+  it('finds dates over New Year and at the end of a short month', () => {
+    const a = add('Ana');
+    for (const [month, day] of [
+      [12, 31],
+      [1, 5],
+      [1, 20],
+      [2, 29],
+      [2, 28],
+      [12, 1],
+    ] as const)
+      m.addImportantDate(db, a, { kind: 'birthday', month, day });
+    const on = (today: string, days: number) =>
+      upcomingDates(db, today, days).map((d) => [d.month, d.day, d.daysAway]);
+    expect(on('2026-12-28', 14)).toEqual([
+      [12, 31, 3],
+      [1, 5, 8],
+    ]);
+    // 2027 has no 29 February: it's kept on the 28th.
+    expect(on('2027-02-20', 8).sort()).toEqual([
+      [2, 28, 8],
+      [2, 29, 8],
+    ]);
+    expect(on('2026-12-15', 365)).toHaveLength(6);
+  });
+
   it('the review queue carries talking points and contact details', () => {
     const a = add('Ana', { circleId: 'cir_inner' });
     m.addContact(db, a, { kind: 'phone', value: '512 555 0100' });

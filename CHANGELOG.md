@@ -6,6 +6,14 @@ gives those lines a version number and shows them in Settings → Updates.
 
 ## Unreleased
 
+- Today opens about ten times faster with a big address book, and long pages
+  (circle suggestions, circles, email, gifts and dates, duplicates) are a
+  fraction of their old size.
+- Email sync, backups and nightly jobs run in the background on their own, so
+  they no longer hold up your taps. Settings → Status shows how they're doing.
+- Sort circles for me names the first 40 people in each circle and moves the
+  rest with one tick.
+
 ## 0.1.1 (2026-12-25)
 
 - Security: pages no longer send any of their contents to a browser that isn't

@@ -60,6 +60,15 @@ export default async function StatusPage() {
             {formatDuration(s.processUptimeSec)}
             <span className="text-neutral-500"> · Mac up {formatDuration(s.machineUptimeSec)}</span>
           </Row>
+          {s.jobs.mode === 'process' ? (
+            <Row label="Background work">
+              <span className="flex items-center gap-2">
+                <Dot tone={s.jobs.running ? 'good' : 'bad'} />
+                {s.jobs.running ? 'running in its own process' : 'restarting'}
+                {s.jobs.restarts ? ` · restarted ${s.jobs.restarts}×` : ''}
+              </span>
+            </Row>
+          ) : null}
           <Row label="Node">
             {s.node} · {s.platform} · {formatBytes(s.memory.rss)} used
           </Row>

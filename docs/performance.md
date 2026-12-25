@@ -3,19 +3,29 @@
 Target: every page answers in well under a second, and stays small enough for
 a phone over Tailscale, with 5,000 people in the CRM.
 
-## Try it with 5,000 people
+## Check every page: `pnpm budget`
 
 ```sh
-pnpm --filter @crm/db build
-export CRM_DATA_DIR=/tmp/crm-perf
-node packages/db/dist/migrate.js
-pnpm seed:demo 5000      # refuses a database that already has people
-pnpm build && pnpm --filter @crm/web start
+pnpm build && pnpm budget           # every page, with 5,000 made-up people
+pnpm budget --only=/,/circles       # just these
 ```
 
-The seed is deterministic: ~5,000 people, ~400 companies, touches, notes,
-tags, birthdays and reminders, with some same-name people for the duplicates
-page.
+It fills `.data/budget-5000` the first time (about half a minute), starts the
+built app, opens every page under `app/(app)` and compares its weight, its
+scripts and its time with `scripts/page-budget.json`. **CI runs it on every
+pull request and fails when a page is over.** A new page is picked up by itself
+and gets the default limits; one with an `[id]` in its address needs an example
+in `scripts/page-budget.mjs`.
+
+Over the limit? Show fewer rows and link to the rest. If the page really needs
+it, raise its limit in the JSON and say why there. The time limit is loose, as
+CI machines vary: it's there to catch a page that got several times slower.
+
+The seed (`pnpm seed:demo 5000`, `packages/db/src/seed-demo.ts`) is
+deterministic: ~5,000 people, ~400 companies, touches, notes, tags, birthdays,
+reminders and email, with some same-name people for the duplicates page. When
+you add a table that a page reads, add rows for it there, or the check measures
+an empty page.
 
 ## Rules that keep pages fast
 
@@ -29,21 +39,31 @@ page.
 - **Cap long backlogs.** Today shows 8 people due and 20 reminders before
   "Show all"; the weekly review takes the 50 most overdue; the duplicates page
   shows 50 pairs.
+- **Ask for columns, not rows, when reading everyone.** `select({ p: people })`
+  over 5,000 people takes three times as long as the handful of columns the
+  page uses. Read once and share the result: Today's list, "coming up" and
+  "even out" all come from one read.
+- **Send the browser what it shows.** Everything passed to a client component is
+  sent twice, as HTML and as data. Pass a few fields, not a whole person.
+- **"And 1,900 more" beats 1,900 rows.** Circle suggestions names 40 people per
+  circle and moves the rest with one tick box: the page sends the choice, and the
+  server works out who that is (`restMoves()`).
 - **No `in (…)` with an unbounded id list.** SQLite caps bound variables;
   group or join instead.
 
-## Measured (5,000 people, `next start`, local)
+## Measured (5,000 people, `next start`, a 4-core cloud machine)
 
-| Page          | Before            | After          |
-| ------------- | ----------------- | -------------- |
-| People        | 873 KB (all 500*) | 224 KB, 0.07 s |
-| Person        | 748 KB            | 90 KB, 0.03 s  |
-| Weekly review | 1.3 MB, 0.66 s    | 47 KB, 0.09 s  |
-| Today         | 345 KB            | 141 KB, 0.13 s |
-| Duplicates    | 716 KB            | 191 KB, 0.06 s |
-| Companies     | 477 KB            | 130 KB, 0.02 s |
+| Page               | Before   | After  |
+| ------------------ | -------- | ------ |
+| Today              | 680 ms   | 68 ms  |
+| Circle suggestions | 1,651 KB | 76 KB  |
+| Email              | 611 KB   | 149 KB |
+| Circles            | 417 KB   | 80 KB  |
+| Gifts & dates      | 266 KB   | 170 KB |
+| Duplicates         | 234 KB   | 137 KB |
 
-\* The People list used to stop at 500 rows without saying so.
+Today's time went into "even out", which walked the calendar again for each of
+2,200 overdue people.
 
 ## Instant, live and offline
 
@@ -80,3 +100,29 @@ every device, and keep working without a connection.
   Signing out deletes every saved page.
 - **Cost.** The change check runs only when SQLite's data version moves:
   about 3 ms with 5,000 people. One stream per visible tab.
+
+## Background work has its own process
+
+Email sync, backups, notifications, the nightly pass, rules and webhooks run in
+a **jobs process**, not in the web server. SQLite and mail parsing work in one go,
+so in the web server every tap waited for them.
+
+- **How it starts.** `instrumentation-node.ts` calls `startJobs()`
+  (`server/jobs/host.ts`), which starts `.next/jobs/jobs.mjs` as a child of the web
+  server. The Mac app, the Mac service, Docker and `pnpm start` all get it with no
+  setup, and it ends when the server does. It restarts by itself if it crashes;
+  Settings → Status shows it. It runs at low priority, so taps go first.
+- **Building it.** `pnpm build` bundles `server/jobs/main.ts` with esbuild after
+  `next build`. Background code can't import page code (`next/headers`,
+  `revalidatePath`); the build stops if it does. Live sync refreshes open tabs.
+- **A new background job** goes in `server/jobs/tasks.ts`: its timer in
+  `startSchedules()`, and a name in `JOBS` if a button can ask for it. Pages call
+  `runJob('email')`, never the runner itself, or two copies could run at once.
+- **Swapping the database file** (a restore) goes inside
+  `withJobsStopped(async () => …)`, which stops the process, runs yours and starts
+  it again.
+- **Two processes write.** `createDb()` makes every transaction take the write lock
+  up front, so they queue rather than fail. Keep background transactions short: a
+  page that saves waits for them.
+- **Switches.** `CRM_JOBS=inline` runs the work in the web server, as `pnpm dev`
+  does. `CRM_JOBS=off` runs no timers.

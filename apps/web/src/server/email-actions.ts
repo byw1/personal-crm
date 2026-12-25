@@ -15,7 +15,7 @@ import {
   type EmailSettingsInput,
 } from './email/settings';
 import { testConnection } from './email/imap';
-import { emailSyncNow } from './email/runner';
+import { runJob } from './jobs/host';
 import { setEmailHandled } from './model/email';
 
 /** Settings → Email, and "No reply needed" on unanswered emails. */
@@ -63,7 +63,7 @@ export async function saveEmailSettingsAction(input: EmailSettingsInput): Promis
     return { ok: false, error: test.error };
   }
   const value = saveEmailSettings(d, { enabled: true }, secret);
-  void emailSyncNow().then(() => refresh());
+  void runJob('email').then(() => refresh());
   refresh();
   return {
     ok: true,
@@ -77,7 +77,7 @@ export async function saveEmailSettingsAction(input: EmailSettingsInput): Promis
 export async function syncEmailNowAction(): Promise<{ ok: boolean; message: string }> {
   await requireUser();
   if (!getEmailSettings(db()).enabled) return { ok: false, message: 'Connect your email first.' };
-  const run = emailSyncNow();
+  const run = runJob('email');
   const done = await Promise.race([
     run,
     new Promise<'slow'>((r) => setTimeout(() => r('slow'), 20_000)),

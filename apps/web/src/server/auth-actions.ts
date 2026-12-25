@@ -106,5 +106,7 @@ export async function login(_prev: FormState, form: FormData): Promise<FormState
 
 export async function logout(): Promise<void> {
   await destroySession();
-  redirect('/login');
+  // `bye` tells the sign-in page to clear unsaved drafts too. A session that
+  // merely ran out keeps them.
+  redirect('/login?bye=1');
 }

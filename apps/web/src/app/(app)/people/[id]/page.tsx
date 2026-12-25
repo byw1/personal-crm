@@ -364,7 +364,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
           ) : null}
 
           <Section title="Notes and timeline">
-            <NoteForm personId={id} />
+            <NoteForm personId={id} about={data.name} />
             <Timeline items={data.timeline} personId={id} />
           </Section>
         </div>

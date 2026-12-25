@@ -26,7 +26,7 @@ import { cleanupFindings, runCleanup, undoCleanup } from './model/cleanup';
 import { loopSettings, saveLoopSettings } from './model/loop-settings';
 import { claudeLoopPass, nightlyPass } from './model/nightly';
 import { actVocabulary, describeAct, resolveTarget, runAct } from './model/act';
-import { pagePeople } from './people';
+import { filterFromQuery, pagePeople } from './people';
 import { parsePeopleQuery } from '@/lib/people-query';
 import { aiFeatures, completerFor } from './ai/runtime';
 import { AiError } from './ai/client';
@@ -239,24 +239,10 @@ export async function clearStaleRemindersAction(ids: string[]): Promise<UndoResu
 // ─── ⌘K commands ──────────────────────────────────────────────────────────────
 
 /** Smart lists resolve through the People screen's own filter. */
-const listIds = (query: string) => {
-  const q = parsePeopleQuery(query);
-  return pagePeople(
-    {
-      q: q.q,
-      circleId: q.circle,
-      tagId: q.tag,
-      city: q.city,
-      companyId: q.company,
-      archived: q.archived === '1',
-      starred: q.starred === '1',
-      health: q.health === 'due' || q.health === 'soon' ? q.health : undefined,
-      touched: q.touched === 'never' ? 'never' : undefined,
-      addedWithinDays: q.added ? Number.parseInt(q.added, 10) || undefined : undefined,
-    },
-    { offset: 0, limit: 5000 },
-  ).people.map((p) => p.id);
-};
+const listIds = (query: string) =>
+  pagePeople(filterFromQuery(parsePeopleQuery(query)), { offset: 0, limit: 5000 }).people.map(
+    (p) => p.id,
+  );
 
 export type ActPreview =
   { kind: 'command'; title: string; count: number; token: string } | { kind: 'none'; ai: boolean };

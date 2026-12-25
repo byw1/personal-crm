@@ -1,3 +1,5 @@
+import { encodeRules, parseRules } from './people-rules';
+
 /**
  * The People list's filters, as they appear in its URL. Smart lists are saved
  * copies of this query string, so this is the one place that says which keys
@@ -15,6 +17,7 @@ export const PEOPLE_QUERY_KEYS = [
   'touched',
   'added',
   'archived',
+  'rules',
   'sort',
 ] as const;
 
@@ -37,7 +40,11 @@ export function cleanPeopleQuery(
           );
   const out = new URLSearchParams();
   for (const key of PEOPLE_QUERY_KEYS) {
-    const v = src.get(key)?.trim();
+    let v = src.get(key)?.trim();
+    if (key === 'rules' && v) {
+      const rules = parseRules(v);
+      v = rules ? encodeRules(rules) : '';
+    }
     if (v) out.set(key, v);
   }
   return out.toString();

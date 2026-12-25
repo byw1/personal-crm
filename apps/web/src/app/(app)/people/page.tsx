@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { LoadSampleButton } from '@/components/onboarding';
-import { allCircles, allTags, cityCounts, pagePeople } from '@/server/people';
+import { allCircles, allTags, cityCounts, filterFromQuery, pagePeople } from '@/server/people';
 import { db } from '@/server/db';
 import { allSmartLists } from '@/server/model/smart-lists';
 import { cleanPeopleQuery, isFiltered, peopleHref, type PeopleQuery } from '@/lib/people-query';
@@ -12,6 +12,8 @@ import {
   inputClass,
   quietButtonClass,
 } from '@/components/ui';
+import { RulesBuilder } from '@/components/people-rules';
+import { describeRules, parseRules } from '@/lib/people-rules';
 import { PeopleList } from '@/components/people-list';
 import { duplicateCount } from '@/server/model/duplicates';
 import { SaveSmartList } from '@/components/smart-list-forms';
@@ -35,22 +37,10 @@ export default async function PeoplePage({ searchParams }: { searchParams: Searc
 
   const pageParam = Array.isArray(raw.page) ? raw.page[0] : raw.page;
   const requestedPage = Math.max(1, Number.parseInt(pageParam ?? '1', 10) || 1);
-  const { people, total } = pagePeople(
-    {
-      q: sp.q,
-      circleId: sp.circle,
-      tagId: sp.tag,
-      city: sp.city,
-      companyId: sp.company,
-      archived: sp.archived === '1',
-      starred: sp.starred === '1',
-      health: sp.health === 'due' || sp.health === 'soon' ? sp.health : undefined,
-      touched: sp.touched === 'never' ? 'never' : undefined,
-      addedWithinDays: sp.added ? Number.parseInt(sp.added, 10) || undefined : undefined,
-      sort: (['recent', 'due', 'added'] as const).find((s) => s === sp.sort),
-    },
-    { offset: (requestedPage - 1) * PAGE_SIZE, limit: PAGE_SIZE },
-  );
+  const { people, total } = pagePeople(filterFromQuery(sp), {
+    offset: (requestedPage - 1) * PAGE_SIZE,
+    limit: PAGE_SIZE,
+  });
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const pageNo = Math.min(requestedPage, pages);
   const pageHref = (n: number) => {
@@ -60,10 +50,18 @@ export default async function PeoplePage({ searchParams }: { searchParams: Searc
   };
   const circles = allCircles();
   const tags = allTags();
-  const cities = cityCounts(12);
+  const allCities = cityCounts(200);
+  const cities = allCities.slice(0, 12);
+  const rules = parseRules(sp.rules);
+  const names = {
+    circles: circles.map((c) => ({ id: c.id, name: c.name })),
+    tags: tags.map((t) => ({ id: t.id, name: t.name })),
+  };
   const lists = allSmartLists(db());
   const dupes = duplicateCount(db());
   const filtered = isFiltered(sp);
+  // A saved list whose rules are being changed (Edit on Smart lists).
+  const editing = lists.find((l) => l.id === raw.list && !l.builtIn);
   const currentList = lists.find((l) => cleanPeopleQuery(l.query) === query);
 
   const href = (patch: Partial<Record<keyof PeopleQuery, string | undefined>>) =>
@@ -92,6 +90,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Searc
     chips.push({ label: HEALTH_LABEL[sp.health] ?? 'Due', href: href({ health: undefined }) });
   if (sp.touched) chips.push({ label: 'Never in touch', href: href({ touched: undefined }) });
   if (sp.added) chips.push({ label: `Added ≤ ${sp.added} days`, href: href({ added: undefined }) });
+  if (rules) chips.push({ label: describeRules(rules, names), href: href({ rules: undefined }) });
   if (sp.archived) chips.push({ label: 'Archived', href: href({ archived: undefined }) });
 
   const suggestion = chips.map((c) => c.label.replace(/[“”#]/g, '')).join(', ');
@@ -278,16 +277,33 @@ export default async function PeoplePage({ searchParams }: { searchParams: Searc
                 key={c.label}
                 href={c.href}
                 aria-label={`Remove filter ${c.label}`}
-                className="inline-flex items-center gap-1 rounded-full bg-neutral-200 py-1 pl-3 pr-2 dark:bg-neutral-800"
+                className="inline-flex items-center gap-1 rounded-2xl bg-neutral-200 py-1 pl-3 pr-2 dark:bg-neutral-800"
               >
                 {c.label} <span className="text-neutral-500">×</span>
               </Link>
             ))}
             {!currentList || !currentList.builtIn ? (
-              <SaveSmartList query={query} suggestion={currentList?.name ?? suggestion} />
+              <SaveSmartList
+                key={query}
+                query={query}
+                suggestion={(currentList ?? editing)?.name ?? suggestion}
+                updating={!!editing && !currentList}
+              />
             ) : null}
           </div>
         ) : null}
+
+        <div className="mb-3 text-sm">
+          <RulesBuilder
+            key={`${query} ${raw.edit === '1'}`}
+            query={query}
+            rules={rules}
+            names={names}
+            cities={allCities.map((c) => c.city)}
+            listId={editing?.id}
+            defaultOpen={raw.edit === '1'}
+          />
+        </div>
 
         {people.length === 0 ? (
           filtered ? (

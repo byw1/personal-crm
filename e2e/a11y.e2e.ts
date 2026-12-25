@@ -13,6 +13,7 @@ const PAGES = [
   '/people/new',
   '/companies',
   '/lists',
+  '/people?edit=1',
   '/circles',
   '/circles/suggest',
   '/waiting',

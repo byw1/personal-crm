@@ -14,6 +14,7 @@ import {
   updateNoteAction,
   type ActionState,
 } from '@/server/actions';
+import { FormDraft } from './drafts';
 import { MentionTextarea } from './mention-textarea';
 import { PersonPicker } from './person-picker';
 import { buttonClass, chipClass, inputClass, linkButtonClass, quietButtonClass } from './ui';
@@ -91,13 +92,27 @@ export function Disclosure({
 
 // ─── Notes ────────────────────────────────────────────────────────────────────
 
-export function NoteForm({ personId, companyId }: { personId?: string; companyId?: string }) {
+export function NoteForm({
+  personId,
+  companyId,
+  about,
+}: {
+  personId?: string;
+  companyId?: string;
+  /** Whose note it is, for the list of unfinished drafts. */
+  about: string;
+}) {
   const { state, run, ref, round } = useResettingAction(createNoteAction);
   return (
     <form ref={ref} action={run} id="note-form" className="space-y-2">
       {personId ? <input type="hidden" name="personId" value={personId} /> : null}
       {companyId ? <input type="hidden" name="companyId" value={companyId} /> : null}
       <MentionTextarea key={round} name="body" placeholder="Add a note…" />
+      <FormDraft
+        id={`note:${personId ?? companyId ?? 'new'}`}
+        label={`Note about ${about}`}
+        state={state}
+      />
       <ErrorText state={state} />
       <div className="flex items-center justify-between">
         <label className="flex items-center gap-2 text-sm text-neutral-600 dark:text-neutral-400">
@@ -126,10 +141,11 @@ export function EditNoteForm({
     <form action={run} className="space-y-2">
       <input type="hidden" name="id" value={id} />
       <MentionTextarea name="body" defaultValue={body} rows={5} autoFocus />
+      <FormDraft id={`note:${id}`} label="An edited note" state={state} />
       <ErrorText state={state} />
       <div className="flex gap-2">
         <SubmitButton>Save</SubmitButton>
-        <button type="button" onClick={onDone} className={quietButtonClass}>
+        <button type="button" data-discard-draft onClick={onDone} className={quietButtonClass}>
           Cancel
         </button>
       </div>
@@ -204,6 +220,7 @@ export function LogTouchForm({
         rows={2}
         placeholder={`What did you and ${firstName} talk about? (optional)`}
       />
+      <FormDraft id={`touch:${personId}`} label={`What you and ${firstName} did`} state={state} />
       <div className="flex flex-wrap items-center gap-3">
         <label className="flex items-center gap-2 text-sm">
           <span className="text-neutral-500">On</span>

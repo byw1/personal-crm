@@ -9,6 +9,7 @@ import { UndoButton } from '@/components/shell/toast';
 import { RenameSmartList } from '@/components/smart-list-forms';
 import { PageCommands } from '@/components/commands/page-commands';
 import { logout } from '@/server/auth-actions';
+import { requireUser } from '@/server/session';
 
 export const metadata = { title: 'Smart lists' };
 
@@ -32,7 +33,8 @@ function countFor(query: string): number {
   ).total;
 }
 
-export default function ListsPage() {
+export default async function ListsPage() {
+  await requireUser();
   const lists = allSmartLists(db());
   const saved = lists.filter((l) => !l.builtIn);
   return (

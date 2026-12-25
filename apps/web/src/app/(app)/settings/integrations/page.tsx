@@ -1,7 +1,7 @@
 import { headers } from 'next/headers';
 import { Integrations } from '@/components/integrations';
 import { db } from '@/server/db';
-import { isHttps } from '@/server/session';
+import { isHttps, requireUser } from '@/server/session';
 import { EVENT_TYPES } from '@/server/platform/events';
 import { listApiKeys } from '@/server/platform/keys';
 import { listWebhooks, recentDeliveries } from '@/server/platform/webhooks';
@@ -11,6 +11,7 @@ export const dynamic = 'force-dynamic';
 
 /** API keys, Claude (MCP), the browser extension, Zapier/n8n and webhooks. */
 export default async function IntegrationsPage() {
+  await requireUser();
   const h = await headers();
   const host = h.get('x-forwarded-host')?.split(',')[0]?.trim() || h.get('host') || 'localhost';
   const origin = `${(await isHttps()) ? 'https' : 'http'}://${host}`;

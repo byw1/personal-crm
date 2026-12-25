@@ -15,6 +15,7 @@ import {
   saveLoopSettingsAction,
   undoCleanupAction,
 } from '@/server/loop-actions';
+import { requireUser } from '@/server/session';
 
 export const metadata = { title: 'Daily loop' };
 export const dynamic = 'force-dynamic';
@@ -22,7 +23,8 @@ export const dynamic = 'force-dynamic';
 const check = 'mt-0.5 h-4 w-4 rounded border-neutral-300 accent-accent-700';
 
 /** Settings → Daily loop: the daily target, the nightly pass and its clean-up. */
-export default function LoopSettingsPage() {
+export default async function LoopSettingsPage() {
+  await requireUser();
   const d = db();
   const s = loopSettings(d);
   const now = new Date();

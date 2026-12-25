@@ -17,6 +17,7 @@ import {
   Section,
   quietButtonClass,
 } from '@/components/ui';
+import { requireUser } from '@/server/session';
 
 export const metadata = { title: 'Insights' };
 
@@ -71,6 +72,7 @@ export default async function InsightsPage({
 }: {
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
+  await requireUser();
   const sp = await searchParams;
   const now = new Date();
   const d = db();

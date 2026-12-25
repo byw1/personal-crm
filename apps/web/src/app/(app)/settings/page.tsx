@@ -4,12 +4,14 @@ import { CopyButton, TailscaleButton } from '@/components/settings-forms';
 import { Dot } from '@/components/settings-ui';
 import { accessUrls } from '@/server/ops/access';
 import { runMode } from '@/server/ops/runtime';
+import { requireUser } from '@/server/session';
 
 export const metadata = { title: 'Access' };
 export const dynamic = 'force-dynamic';
 
 /** How to reach the CRM from a phone or laptop, with QR codes to scan. */
 export default async function AccessPage() {
+  await requireUser();
   const { urls, tailscale } = await accessUrls();
   const host = (await headers()).get('host');
   const mode = runMode();

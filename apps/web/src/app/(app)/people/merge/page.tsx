@@ -6,6 +6,7 @@ import { db } from '@/server/db';
 import { mergeAction } from '@/server/data-actions';
 import { MERGE_FIELDS, type MergeField } from '@/server/model/mutations';
 import { buttonClass, linkButtonClass } from '@/components/ui';
+import { requireUser } from '@/server/session';
 
 export const metadata = { title: 'Merge' };
 
@@ -28,6 +29,7 @@ const LABELS: Record<MergeField, string> = {
 };
 
 export default async function MergePage({ searchParams }: { searchParams: Search }) {
+  await requireUser();
   const sp = await searchParams;
   const load = (id: string | undefined) =>
     id ? db().select().from(people).where(eq(people.id, id)).get() : undefined;

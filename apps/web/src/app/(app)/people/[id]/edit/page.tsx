@@ -6,10 +6,12 @@ import { db } from '@/server/db';
 import { fieldsForPerson } from '@/server/model/fields';
 import { quietButtonClass } from '@/components/ui';
 import { UndoButton } from '@/components/shell/toast';
+import { requireUser } from '@/server/session';
 
 export const metadata = { title: 'Edit' };
 
 export default async function EditPersonPage({ params }: { params: Promise<{ id: string }> }) {
+  await requireUser();
   const { id } = await params;
   const data = getPerson(id);
   if (!data) notFound();

@@ -5,9 +5,19 @@ How to plug a new screen or action into the shell. Everything below lives in
 
 ## A new section (Today, Reminders…)
 
-Add one entry to `NAV_ITEMS` in `nav-items.ts`. That gives it a header link
-(`header: true`), a phone tab (`tab: true`; keep tabs to about four), a
-"Go to" command in the palette and its `g …` shortcut.
+Add one entry to `NAV_ITEMS` in `nav-items.ts`, with the `group` it sits under
+in the More menu. That also gives it a "Go to" command in the palette and its
+`g …` shortcut (a test fails if two sections share one). Draw its icon in
+`brand/icons.tsx`.
+
+The menu shows the sections pinned in **Settings → Menu**, in that order
+(`lib/menu.ts`, stored in `app_settings` under `nav.menu`). A computer shows as
+many as fit, a phone the first three as tabs; the rest are under More. New
+sections start under More, so adding one never crowds anyone's menu. To pin one
+for new installs, add it to `DEFAULT_MENU`.
+
+A new settings page is one entry in the group it fits in
+`app/(app)/settings/settings-tabs.tsx`.
 
 ## Commands (⌘K palette and keyboard shortcuts)
 
@@ -30,7 +40,7 @@ shortcuts never fire while typing in a field; set `whileTyping` only for
 override a global. `?` lists everything registered.
 
 Taken: `mod+k` palette, `/` search, `?` help, `mod+z` undo, `j`/`k` list rows,
-`c` new person, `g p` / `g c` / `g l` / `g x` sections. On a person page:
+`c` new person, the `g …` ones in `nav-items.ts`. On a person page:
 `l` log a touch, `n` note, `t` talk about next time, `e` edit, `s` star.
 On a company page: `e`, `n`.
 

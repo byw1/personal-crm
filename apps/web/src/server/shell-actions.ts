@@ -19,6 +19,7 @@ import {
   restoreSmartList,
   saveSmartList,
 } from './model/smart-lists';
+import { saveMenu } from './model/menu';
 import { rememberUndo, runUndo, type UndoResult } from './undo';
 import type { ActionState } from './actions';
 
@@ -171,4 +172,14 @@ export async function quickAddPerson(name: string): Promise<{ id?: string; error
     if (err instanceof m.InputError) return { error: err.message };
     throw err;
   }
+}
+
+// ─── Menu ─────────────────────────────────────────────────────────────────────
+
+/** Save the pinned sections (Settings → Menu). Returns what was kept. */
+export async function saveMenuAction(menu: string[]): Promise<string[]> {
+  await requireUser();
+  const saved = saveMenu(db(), menu);
+  revalidatePath('/', 'layout');
+  return saved;
 }

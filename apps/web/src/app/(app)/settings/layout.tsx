@@ -6,12 +6,14 @@ export const metadata = { title: 'Settings' };
 
 export default function SettingsLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="mx-auto max-w-3xl md:max-w-5xl">
       <h1 className="mb-4 text-2xl font-semibold tracking-tight">Settings</h1>
-      <SettingsTabs />
-      {children}
-      {/* Phone: what the desktop header has and the tab bar doesn't. */}
-      <div className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-neutral-200 pt-4 text-sm md:hidden dark:border-neutral-800">
+      <div className="md:grid md:grid-cols-[11rem_minmax(0,1fr)] md:gap-8">
+        <SettingsTabs />
+        <div className="min-w-0">{children}</div>
+      </div>
+      {/* The odds and ends people look for here. */}
+      <div className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-neutral-200 pt-4 text-sm dark:border-neutral-800">
         <Link href="/data" className="text-neutral-600 hover:underline dark:text-neutral-400">
           Import & export
         </Link>

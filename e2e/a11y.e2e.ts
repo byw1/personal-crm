@@ -24,6 +24,7 @@ const PAGES = [
   '/import',
   '/trash',
   '/settings',
+  '/settings/menu',
   '/settings/sign-in',
   '/settings/notifications',
   '/settings/texts',

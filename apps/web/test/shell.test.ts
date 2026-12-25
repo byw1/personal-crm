@@ -19,6 +19,9 @@ import * as lists from '../src/server/model/smart-lists';
 import { removeDetail, restoreDetail } from '../src/server/model/detail-rows';
 import { bestScore, fuzzyScore } from '../src/lib/fuzzy';
 import { eventStep, matchSequence, parseShortcut, shortcutLabel } from '../src/lib/shortcuts';
+import { DEFAULT_MENU, MAX_PINNED, cleanMenu, moveItem } from '../src/lib/menu';
+import { menuSetting, saveMenu } from '../src/server/model/menu';
+import { NAV_GROUPS, NAV_ITEMS } from '../src/components/nav-items';
 import { cleanPeopleQuery, isFiltered, parsePeopleQuery } from '../src/lib/people-query';
 
 const migrationsFolder = join(
@@ -193,5 +196,29 @@ describe('detail rows', () => {
     expect(db.select().from(contactMethods).get()).toEqual(row);
     expect(searchIndex(db, 'kat@example.com').map((h) => h.id)).toEqual([id]);
     expect(removeDetail(db, 'contact', 'nope')).toBeNull();
+  });
+});
+
+describe('menu', () => {
+  it('gives every section its own shortcut and a known group', () => {
+    const keys = NAV_ITEMS.flatMap((n) => n.shortcut ?? []);
+    expect(keys.filter((k, i) => keys.indexOf(k) !== i)).toEqual([]);
+    const groups = NAV_GROUPS.map((g) => g.id);
+    expect(NAV_ITEMS.filter((n) => !groups.includes(n.group))).toEqual([]);
+  });
+  it('keeps known sections once each, and falls back to the default', () => {
+    expect(cleanMenu(['/network', '/gone', '/network', 7, '/'])).toEqual(['/network', '/']);
+    expect(cleanMenu([])).toEqual(DEFAULT_MENU);
+    expect(cleanMenu('nope')).toEqual(DEFAULT_MENU);
+    expect(cleanMenu(NAV_ITEMS.map((n) => n.href))).toHaveLength(MAX_PINNED);
+  });
+  it('moves an entry without losing any', () => {
+    expect(moveItem(['a', 'b', 'c'], 0, 2)).toEqual(['b', 'c', 'a']);
+    expect(moveItem(['a', 'b', 'c'], 2, -5)).toEqual(['c', 'a', 'b']);
+  });
+  it('is remembered', () => {
+    expect(menuSetting(db)).toEqual(DEFAULT_MENU);
+    saveMenu(db, ['/plan', '/']);
+    expect(menuSetting(db)).toEqual(['/plan', '/']);
   });
 });

@@ -6,6 +6,12 @@ gives those lines a version number and shows them in Settings → Updates.
 
 ## Unreleased
 
+- A shorter menu that you arrange: pin the sections you use, drag them into
+  order in Settings → Menu, and find the rest under More. The first three are
+  the tabs on your phone. Settings pages are grouped by subject.
+- `g` then `y` opens Waiting on you. It used to share `g w` with Network, so it
+  never opened.
+
 ## 0.1.0 (2026-12-23)
 
 - Versions: Settings → Updates lists every version with what changed, and moves

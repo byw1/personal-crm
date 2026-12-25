@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { listCompanies } from '@/server/companies';
 import { buttonClass, Empty, Tip, inputClass, quietButtonClass } from '@/components/ui';
+import { requireUser } from '@/server/session';
 
 export const metadata = { title: 'Companies' };
 
@@ -11,6 +12,7 @@ export default async function CompaniesPage({
 }: {
   searchParams: Promise<{ q?: string; archived?: string; page?: string }>;
 }) {
+  await requireUser();
   const sp = await searchParams;
   const all = listCompanies({ q: sp.q, archived: sp.archived === '1' });
   const pages = Math.max(1, Math.ceil(all.length / PAGE_SIZE));

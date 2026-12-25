@@ -6,6 +6,7 @@ import { DraftDisclosure } from '@/components/network/draft-box';
 import { GiftReminderButton } from '@/components/network/gift-reminder';
 import { phonesFor } from '@/server/model/network';
 import { EmptyState, PageHeader, PersonLink, Section, Tip, chipClass } from '@/components/ui';
+import { requireUser } from '@/server/session';
 
 export const metadata = { title: 'Gifts & dates' };
 
@@ -37,6 +38,7 @@ export default async function OccasionsPage({
 }: {
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
+  await requireUser();
   const sp = await searchParams;
   const days = WINDOWS.includes(Number(sp.days)) ? Number(sp.days) : 45;
   const d = db();

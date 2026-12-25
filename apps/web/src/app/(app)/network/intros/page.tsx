@@ -14,6 +14,7 @@ import {
   chipClass,
   inputClass,
 } from '@/components/ui';
+import { requireUser } from '@/server/session';
 
 export const metadata = { title: 'Warm intros' };
 
@@ -34,6 +35,7 @@ export default async function IntrosPage({
 }: {
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
+  await requireUser();
   const sp = await searchParams;
   const q = (sp.q ?? '').trim().slice(0, 80);
   const d = db();

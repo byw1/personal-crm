@@ -8,6 +8,7 @@ import { CaptureSetup } from '@/components/capture-setup';
 import { LoadSampleButton, RemoveSampleButton } from '@/components/onboarding';
 import { sampleStatus } from '@/server/model/sample';
 import { Section, buttonClass, quietButtonClass } from '@/components/ui';
+import { requireUser } from '@/server/session';
 
 export const metadata = { title: 'Import and export' };
 
@@ -23,6 +24,7 @@ async function siteUrl(): Promise<string> {
 }
 
 export default async function DataPage() {
+  await requireUser();
   const origin = await siteUrl();
   const dupes = duplicateCount(db());
   const sample = sampleStatus(db());

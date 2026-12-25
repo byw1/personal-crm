@@ -1,10 +1,12 @@
 import Link from 'next/link';
 import { NewPersonForm } from '@/components/person-forms';
 import { allCircles } from '@/server/people';
+import { requireUser } from '@/server/session';
 
 export const metadata = { title: 'New person' };
 
-export default function NewPersonPage() {
+export default async function NewPersonPage() {
+  await requireUser();
   return (
     <div className="mx-auto max-w-2xl">
       <h1 className="mb-1 text-2xl font-semibold tracking-tight">New person</h1>

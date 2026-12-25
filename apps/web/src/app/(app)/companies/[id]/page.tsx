@@ -8,12 +8,15 @@ import { NoteForm } from '@/components/forms';
 import { Markdown } from '@/components/markdown';
 import { NoteCard } from '@/components/note-card';
 import { Empty, PersonLink, Section, Tag, quietButtonClass } from '@/components/ui';
+import { requireUser } from '@/server/session';
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  await requireUser();
   return { title: getCompany((await params).id)?.company.name ?? 'Not found' };
 }
 
 export default async function CompanyPage({ params }: { params: Promise<{ id: string }> }) {
+  await requireUser();
   const { id } = await params;
   const data = getCompany(id);
   if (!data) notFound();

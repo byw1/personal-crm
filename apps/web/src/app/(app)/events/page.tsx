@@ -16,6 +16,7 @@ import {
   StartEventForm,
 } from '@/components/event-mode';
 import { PageHeader, PersonLink, Section, linkButtonClass } from '@/components/ui';
+import { requireUser } from '@/server/session';
 
 export const metadata = { title: 'Event mode' };
 
@@ -24,7 +25,8 @@ export const metadata = { title: 'Event mode' };
  * them. Each one is tagged with the event; the morning after, the
  * Follow-ups page has a thank-you draft ready for each.
  */
-export default function EventsPage() {
+export default async function EventsPage() {
+  await requireUser();
   const d = db();
   const today = todayIn();
   const active = activeEvent(d);

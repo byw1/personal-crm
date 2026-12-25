@@ -2,11 +2,13 @@ import { Section } from '@/components/ui';
 import { AiSettingsForm } from '@/components/ai-settings';
 import { db } from '@/server/db';
 import { AI_FEATURES, AI_MODELS, getAiSettings } from '@/server/ai/settings';
+import { requireUser } from '@/server/session';
 
 export const metadata = { title: 'AI' };
 export const dynamic = 'force-dynamic';
 
-export default function AiSettingsPage() {
+export default async function AiSettingsPage() {
+  await requireUser();
   const s = getAiSettings(db());
   return (
     <div className="space-y-6">

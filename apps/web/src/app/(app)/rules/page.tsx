@@ -4,12 +4,14 @@ import { db } from '@/server/db';
 import { circlesJson } from '@/server/platform/data';
 import { EVENT_TYPES } from '@/server/platform/events';
 import { CONDITIONS_FOR, RULE_TEMPLATES, listRules } from '@/server/platform/rules';
+import { requireUser } from '@/server/session';
 
 export const metadata = { title: 'Rules' };
 export const dynamic = 'force-dynamic';
 
 /** "When … if … then …" automations (docs/rules.md). */
-export default function Rules() {
+export default async function Rules() {
+  await requireUser();
   const rules = listRules(db()).map((r) => ({
     ...r,
     lastRunAt: r.lastRunAt?.toISOString() ?? null,

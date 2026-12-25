@@ -6,6 +6,7 @@ import { emptyTrashAction, purgeItem, restoreItem } from '@/server/shell-actions
 import { Tip, linkButtonClass, quietButtonClass } from '@/components/ui';
 import { UndoButton } from '@/components/shell/toast';
 import { TwoStepButton } from '@/components/shell/two-step-button';
+import { requireUser } from '@/server/session';
 
 export const metadata = { title: 'Trash' };
 
@@ -16,7 +17,8 @@ const KIND_LABEL: Record<TrashKind, string> = {
   touch: 'Touch',
 };
 
-export default function TrashPage() {
+export default async function TrashPage() {
+  await requireUser();
   const items = listTrash(db());
   return (
     <div className="mx-auto max-w-3xl space-y-6">

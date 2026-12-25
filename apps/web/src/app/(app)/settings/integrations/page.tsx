@@ -1,5 +1,6 @@
 import { Integrations } from '@/components/integrations';
 import { db } from '@/server/db';
+import { requireUser } from '@/server/session';
 import { siteOrigin } from '@/server/site-origin';
 import { EVENT_TYPES } from '@/server/platform/events';
 import { listApiKeys } from '@/server/platform/keys';
@@ -10,6 +11,7 @@ export const dynamic = 'force-dynamic';
 
 /** API keys, Claude (MCP), the browser extension, Zapier/n8n and webhooks. */
 export default async function IntegrationsPage() {
+  await requireUser();
   const origin = await siteOrigin();
   const keys = listApiKeys(db()).map((k) => ({
     ...k,

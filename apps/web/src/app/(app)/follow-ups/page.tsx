@@ -13,6 +13,7 @@ import {
   linkButtonClass,
   quietButtonClass,
 } from '@/components/ui';
+import { requireUser } from '@/server/session';
 
 export const metadata = { title: 'Follow-ups' };
 
@@ -25,6 +26,7 @@ export default async function FollowUpsPage({
 }: {
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
+  await requireUser();
   const sp = await searchParams;
   const d = db();
   const today = todayIn();

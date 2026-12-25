@@ -6,6 +6,7 @@ import { claudeReach } from '@/server/claude-reach';
 import { loadMeeting, meetingsToDebrief } from '@/server/model/debrief';
 import { DebriefFlow } from '@/components/debrief';
 import { PageHeader, Section } from '@/components/ui';
+import { requireUser } from '@/server/session';
 
 export const metadata = { title: 'Debrief' };
 export const dynamic = 'force-dynamic';
@@ -31,6 +32,7 @@ function when(d: string | null) {
  * go?" notification lands here); `?person=` starts with someone picked.
  */
 export default async function DebriefPage({ searchParams }: { searchParams: Search }) {
+  await requireUser();
   const sp = await searchParams;
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
   const d = db();

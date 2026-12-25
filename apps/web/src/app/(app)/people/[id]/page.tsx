@@ -72,8 +72,10 @@ import {
   quietButtonClass,
   linkButtonClass,
 } from '@/components/ui';
+import { requireUser } from '@/server/session';
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  await requireUser();
   const data = getPerson((await params).id);
   return { title: data?.name ?? 'Not found' };
 }
@@ -102,6 +104,7 @@ function Remove({ action, label }: { action: () => Promise<UndoResult>; label: s
 }
 
 export default async function PersonPage({ params }: { params: Promise<{ id: string }> }) {
+  await requireUser();
   const { id } = await params;
   const data = getPerson(id);
   if (!data) notFound();

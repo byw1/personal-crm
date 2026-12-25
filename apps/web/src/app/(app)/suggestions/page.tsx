@@ -10,6 +10,7 @@ import {
 } from '@/components/suggestions';
 import { CaptureSuggestion } from '@/components/messages';
 import { Empty, Section } from '@/components/ui';
+import { requireUser } from '@/server/session';
 
 export const metadata = { title: 'Suggestions' };
 export const dynamic = 'force-dynamic';
@@ -23,7 +24,8 @@ function last(run: SyncRun | null, what: string) {
  * The review queue for what the Mac app reads from Apple Contacts and the
  * calendar. Nothing changes in the CRM until you say so here.
  */
-export default function SuggestionsPage() {
+export default async function SuggestionsPage() {
+  await requireUser();
   const d = db();
   const status = syncStatus(d);
   const all: SuggestionView[] = pendingSuggestions(d).filter((s) => s.kind !== 'capture');

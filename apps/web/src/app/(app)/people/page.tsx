@@ -15,6 +15,7 @@ import {
 import { PeopleList } from '@/components/people-list';
 import { duplicateCount } from '@/server/model/duplicates';
 import { SaveSmartList } from '@/components/smart-list-forms';
+import { requireUser } from '@/server/session';
 
 export const metadata = { title: 'People' };
 
@@ -26,6 +27,7 @@ const PAGE_SIZE = 100;
 const HEALTH_LABEL: Record<string, string> = { due: 'Overdue', soon: 'Due soon or overdue' };
 
 export default async function PeoplePage({ searchParams }: { searchParams: Search }) {
+  await requireUser();
   const raw = await searchParams;
   const query = cleanPeopleQuery(raw as Record<string, unknown>);
   const sp = Object.fromEntries(new URLSearchParams(query)) as PeopleQuery;

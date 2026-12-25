@@ -5,6 +5,7 @@ import { recentTexts, sendMode, sendQueue, textSettings } from '@/server/model/o
 import { claudeReach } from '@/server/claude-reach';
 import { SendTexts } from '@/components/send-texts';
 import { PageHeader, linkButtonClass } from '@/components/ui';
+import { requireUser } from '@/server/session';
 
 export const metadata = { title: 'Send texts' };
 
@@ -18,6 +19,7 @@ export default async function SendPage({
 }: {
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
+  await requireUser();
   const sp = await searchParams;
   const d = db();
   const now = new Date();

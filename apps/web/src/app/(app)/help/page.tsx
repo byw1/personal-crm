@@ -5,6 +5,7 @@ import { sampleStatus } from '@/server/model/sample';
 import { HelpShortcuts } from '@/components/help-shortcuts';
 import { LoadSampleButton, RemoveSampleButton } from '@/components/onboarding';
 import { Section, buttonClass } from '@/components/ui';
+import { requireUser } from '@/server/session';
 
 export const metadata = { title: 'Help' };
 
@@ -17,7 +18,8 @@ function P({ children }: { children: React.ReactNode }) {
 }
 
 /** How the app works, every shortcut, and setting up the phone. */
-export default function HelpPage() {
+export default async function HelpPage() {
+  await requireUser();
   const sample = sampleStatus(db());
   return (
     <div className="mx-auto max-w-3xl space-y-6">

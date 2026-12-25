@@ -9,6 +9,8 @@ gives those lines a version number and shows them in Settings → Updates.
 - A shorter menu that you arrange: pin the sections you use, drag them into
   order in Settings → Menu, and find the rest under More. The first three are
   the tabs on your phone. Settings pages are grouped by subject.
+- Smart lists with and/or rules, like “in Austin or Dallas, and not texted in 60
+  days”. Build one from Smart lists or People, with a live count.
 - Half-written notes, touches, debriefs, follow-ups and edits are kept on your
   device until you save them, even if the tab closes. Today lists the unfinished
   ones. Signing out clears them.

@@ -3,6 +3,8 @@
 import { revalidatePath } from 'next/cache';
 import { searchIndex } from '@crm/db';
 import { db } from './db';
+import { filterFromQuery, pagePeople } from './people';
+import { parsePeopleQuery } from '@/lib/people-query';
 import { requireUser } from './session';
 import * as m from './model/mutations';
 import {
@@ -88,6 +90,12 @@ export async function saveSmartListAction(
   revalidatePath('/people');
   revalidatePath('/lists');
   return { ok: true };
+}
+
+/** How many people a /people address matches, for the rules builder. */
+export async function countPeopleAction(query: string): Promise<number> {
+  await requireUser();
+  return pagePeople(filterFromQuery(parsePeopleQuery(query)), { offset: 0, limit: 0 }).total;
 }
 
 export async function renameSmartListAction(id: string, name: string): Promise<ActionState> {

@@ -67,7 +67,14 @@ Tokens live in the server process for ten minutes.
 A smart list is a saved `/people` query string (`server/model/smart-lists.ts`,
 stored in `app_settings` under `smart_lists`). `lib/people-query.ts` is the
 one list of query keys; a new People filter just needs a key there and a
-condition in `listPeople`, and then it can be saved in lists too.
+condition in `pagePeople` (`server/people.ts`, with `filterFromQuery` reading
+it from the address), and then it can be saved in lists too.
+
+And/or rules are the `rules` key: groups of rules, joined one way inside a
+group and the other way between them (`lib/people-rules.ts`). To add a field,
+give it an entry in `RULE_FIELDS`, words in `describeRule`, and a yes/no
+question in SQL in `server/model/people-rules.ts`. "Not" is always the exact
+opposite, so someone with no city counts as not in Austin.
 
 ## Unsaved drafts
 

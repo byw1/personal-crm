@@ -1,10 +1,10 @@
 import Link from 'next/link';
 import { db } from '@/server/db';
 import { allSmartLists } from '@/server/model/smart-lists';
-import { pagePeople } from '@/server/people';
+import { filterFromQuery, pagePeople } from '@/server/people';
 import { deleteSmartListAction } from '@/server/shell-actions';
 import { peopleHref, parsePeopleQuery } from '@/lib/people-query';
-import { Tip, linkButtonClass } from '@/components/ui';
+import { Tip, buttonClass, linkButtonClass } from '@/components/ui';
 import { UndoButton } from '@/components/shell/toast';
 import { RenameSmartList } from '@/components/smart-list-forms';
 import { PageCommands } from '@/components/commands/page-commands';
@@ -14,22 +14,7 @@ export const metadata = { title: 'Smart lists' };
 
 /** Count matches the same way the People screen filters. */
 function countFor(query: string): number {
-  const q = parsePeopleQuery(query);
-  return pagePeople(
-    {
-      q: q.q,
-      circleId: q.circle,
-      tagId: q.tag,
-      city: q.city,
-      companyId: q.company,
-      archived: q.archived === '1',
-      starred: q.starred === '1',
-      health: q.health === 'due' || q.health === 'soon' ? q.health : undefined,
-      touched: q.touched === 'never' ? 'never' : undefined,
-      addedWithinDays: q.added ? Number.parseInt(q.added, 10) || undefined : undefined,
-    },
-    { offset: 0, limit: 0 },
-  ).total;
+  return pagePeople(filterFromQuery(parsePeopleQuery(query)), { offset: 0, limit: 0 }).total;
 }
 
 export default function ListsPage() {
@@ -47,10 +32,15 @@ export default function ListsPage() {
         }))}
       />
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Smart lists</h1>
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="text-2xl font-semibold tracking-tight">Smart lists</h1>
+          <Link href="/people?edit=1" className={buttonClass}>
+            New smart list
+          </Link>
+        </div>
         <p className="mt-1 text-sm text-neutral-500">
-          Saved filters for People. Filter the People list any way you like, then press “Save as a
-          smart list”.
+          Lists that keep themselves up to date, like “in Austin or Dallas, and not texted in 60
+          days”.
         </p>
       </div>
       <ul className="-mx-4 divide-y divide-neutral-200 border-y border-neutral-200 bg-white sm:mx-0 sm:rounded-xl sm:border dark:divide-neutral-800 dark:border-neutral-800 dark:bg-neutral-900">
@@ -64,6 +54,13 @@ export default function ListsPage() {
               <span className="text-xs text-neutral-500 dark:text-neutral-400">Built in</span>
             ) : (
               <div className="flex shrink-0 items-center gap-3">
+                <Link
+                  href={`${peopleHref(l.query)}&list=${l.id}&edit=1`}
+                  aria-label={`Edit the rules of ${l.name}`}
+                  className={linkButtonClass}
+                >
+                  Edit
+                </Link>
                 <RenameSmartList id={l.id} name={l.name} />
                 <UndoButton
                   action={deleteSmartListAction.bind(null, l.id)}
@@ -84,8 +81,7 @@ export default function ListsPage() {
               <Link href="/people" className="underline">
                 People
               </Link>{' '}
-              (by circle, tag, city, who’s due…) and press Save as a smart list; it shows up here
-              and in ⌘K.
+              or press New smart list, then save it; it shows up here and in ⌘K.
             </>
           }
         />

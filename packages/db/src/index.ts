@@ -5,11 +5,23 @@ export {
   createDb,
   nativeBinding,
   openSqliteReadonly,
+  runWithDb,
+  isDemo,
   schema,
   type Database,
 } from './client.js';
 export { dataDir, databasePath, backupDir } from './paths.js';
 export { backupTo, backupFileName, pruneBackups } from './backup.js';
+export {
+  DemoSandboxes,
+  DemoBusyError,
+  demoTemplate,
+  demoRoute,
+  DEMO_COOKIE,
+  DEMO_HEADER,
+  type DemoRoute,
+  type DemoSandbox,
+} from './demo.js';
 export { ensureAppSecret } from './secret.js';
 export { upgradeDatabase, upgradeOpen, UpgradeError, type UpgradeResult } from './upgrade.js';
 export { planDowngrade, allowDowngradeTo, type DowngradePlan } from './downgrade.js';

@@ -54,33 +54,25 @@ jobs:
             echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
           fi
 
-      # Signing is optional: without these secrets the app is signed ad hoc and
-      # people open it the first time with right-click → Open.
+      # Signing needs a paid Apple Developer account (docs/mac-signing.md).
+      # Without the secrets the app is signed ad hoc, and people allow it once
+      # in System Settings. Pull requests are never signed: it takes minutes
+      # and nobody installs them.
       - name: Import signing certificate
         env:
-          CERT_P12: ${{ secrets.MAC_CERT_P12 }}
-          CERT_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
-        if: env.CERT_P12 != ''
-        run: |
-          kc="$RUNNER_TEMP/signing.keychain-db"
-          pw="$(openssl rand -hex 16)"
-          echo "$CERT_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
-          security create-keychain -p "$pw" "$kc"
-          security set-keychain-settings -lut 21600 "$kc"
-          security unlock-keychain -p "$pw" "$kc"
-          security import "$RUNNER_TEMP/cert.p12" -P "$CERT_PASSWORD" -A -t cert -f pkcs12 -k "$kc"
-          security set-key-partition-list -S apple-tool:,apple: -k "$pw" "$kc" >/dev/null
-          security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
-          rm "$RUNNER_TEMP/cert.p12"
+          MAC_CERT_P12: ${{ secrets.MAC_CERT_P12 }}
+          MAC_CERT_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+        if: env.MAC_CERT_P12 != '' && startsWith(github.ref, 'refs/tags/v')
+        run: apps/mac/scripts/signing.sh import
 
       - name: Build the app and disk image
         env:
           VERSION: ${{ steps.version.outputs.version }}
           BUILD_NUMBER: ${{ github.run_number }}
-          CODESIGN_IDENTITY: ${{ secrets.MAC_CODESIGN_IDENTITY }}
-          NOTARY_APPLE_ID: ${{ secrets.MAC_NOTARY_APPLE_ID }}
-          NOTARY_TEAM_ID: ${{ secrets.MAC_NOTARY_TEAM_ID }}
-          NOTARY_PASSWORD: ${{ secrets.MAC_NOTARY_PASSWORD }}
+          # CODESIGN_IDENTITY comes from the step above, when it ran.
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_KEY: ${{ secrets.APP_STORE_CONNECT_KEY }}
         run: apps/mac/scripts/build.sh
 
       - name: Self-test (start the app's server, check it answers, back up)

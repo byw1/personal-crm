@@ -32,7 +32,8 @@ works on its own or next to [Comms](https://github.com/shifulaboratories/comms).
 3. **Bring your people in** from Apple Contacts, Google or LinkedIn, and put
    them in circles.
 4. **Put it on your phone** with Tailscale, add it to the Home Screen, and
-   set up the Siri shortcut. → [Your iPhone](docs/guide/iphone.md)
+   set up the Siri shortcut. → [Your iPhone](docs/guide/iphone.md) or
+   [Android phone](docs/guide/android.md)
 5. **Check backups** go somewhere safe. →
    [Backups and restore](docs/guide/backups.md)
 
@@ -50,6 +51,11 @@ docker compose up -d
 
 Open **http://localhost:3100** and create your account. Your data is in
 `./data` next to `docker-compose.yml`.
+
+### As a public demo
+
+`CRM_DEMO=1` on the same image gives every visitor a private, throwaway copy
+with sample people. → [The public demo](docs/demo.md)
 
 ### From source
 

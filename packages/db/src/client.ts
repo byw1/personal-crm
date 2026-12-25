@@ -1,5 +1,6 @@
 import Sqlite from 'better-sqlite3';
 import { drizzle, type BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { existsSync, mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
@@ -13,7 +14,22 @@ export type Database = BetterSQLite3Database<typeof schema> & { $client: Sqlite.
  * module more than once (instrumentation, route chunks), and a restore must
  * close and reopen the one connection everybody uses.
  */
-const g = globalThis as typeof globalThis & { __crmDb?: Database };
+const g = globalThis as typeof globalThis & {
+  __crmDb?: Database;
+  __crmDbScope?: AsyncLocalStorage<Database>;
+};
+
+/**
+ * The public demo serves many visitors from one process, each with their own
+ * in-memory database (see demo.ts). Everything `fn` does, awaits included,
+ * gets `db` from `getDb()`. Nothing else uses this.
+ */
+export function runWithDb<T>(db: Database, fn: () => T): T {
+  return (g.__crmDbScope ??= new AsyncLocalStorage<Database>()).run(db, fn);
+}
+
+/** Is this process the public demo? It never opens a database file. */
+export const isDemo = (env: NodeJS.ProcessEnv = process.env) => env.CRM_DEMO === '1';
 
 /**
  * better-sqlite3 finds its compiled addon by walking up from the calling
@@ -39,6 +55,7 @@ export function nativeBinding(): string | undefined {
  *   same moment wait for each other instead of failing.
  */
 export function openSqlite(path: string): Sqlite.Database {
+  if (path !== ':memory:' && isDemo()) throw new Error('The demo keeps nothing on disk.');
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
   const sqlite = new Sqlite(path, { nativeBinding: nativeBinding() });
   sqlite.pragma('journal_mode = WAL');
@@ -53,6 +70,7 @@ export function openSqlite(path: string): Sqlite.Database {
  * only look (live sync's change check). Never changes journal settings.
  */
 export function openSqliteReadonly(path: string): Sqlite.Database {
+  if (isDemo()) throw new Error('The demo keeps nothing on disk.');
   return new Sqlite(path, { readonly: true, fileMustExist: true, nativeBinding: nativeBinding() });
 }
 
@@ -63,12 +81,16 @@ export function createDb(sqlite: Sqlite.Database): Database {
 
 /** The process-wide Drizzle client, opened on first use. */
 export function getDb(path = databasePath()): Database {
+  const scoped = g.__crmDbScope?.getStore();
+  if (scoped) return scoped;
   if (g.__crmDb) return g.__crmDb;
   g.__crmDb = createDb(openSqlite(path));
   return g.__crmDb;
 }
 
 export function closeDb(): void {
+  // A demo visitor's database belongs to the demo, which closes it.
+  if (g.__crmDbScope?.getStore()) return;
   g.__crmDb?.$client.close();
   g.__crmDb = undefined;
 }

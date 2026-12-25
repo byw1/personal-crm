@@ -4,7 +4,7 @@ import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { hashPassword, verifyPassword, MIN_PASSWORD_LENGTH } from '@crm/core';
-import { eq, users } from '@crm/db';
+import { eq, isDemo, users } from '@crm/db';
 import { db } from './db';
 import { shouldOfferPasskey } from './passkey-context';
 import { clientKey, signInLimiter, waitMessage } from './rate-limit';
@@ -106,5 +106,5 @@ export async function login(_prev: FormState, form: FormData): Promise<FormState
 
 export async function logout(): Promise<void> {
   await destroySession();
-  redirect('/login');
+  redirect(isDemo() ? '/demo' : '/login');
 }

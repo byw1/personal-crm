@@ -389,7 +389,13 @@ final class Updater: ObservableObject {
             throw UpdateError("The download is version \(version), not \(expectedVersion). Nothing was changed.")
         }
         if let team = await teamIdentifier(of: Bundle.main.bundleURL) {
-            guard await teamIdentifier(of: app) == team else {
+            let theirs = await teamIdentifier(of: app)
+            if theirs == nil, !isNewer(expectedVersion, than: Brand.version) {
+                // From before the app was signed. Swapping a signed app for an
+                // unsigned one is not something to do by itself.
+                throw UpdateError("Version \(expectedVersion) is from before \(Brand.name) was signed with Apple, so it can’t be installed from here. Download it from GitHub and drag it to Applications. Nothing was changed.")
+            }
+            guard theirs == team else {
                 throw UpdateError("The new version isn’t signed by the same developer. Nothing was changed.")
             }
         }

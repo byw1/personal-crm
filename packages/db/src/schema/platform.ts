@@ -19,6 +19,10 @@ export const apiKeys = sqliteTable(
       .notNull()
       .default('write'),
     lastUsedAt: instant('last_used_at'),
+    /** Null: never expires. */
+    expiresAt: instant('expires_at'),
+    /** How long it was made for, so Renew adds the same again. */
+    lifetimeDays: integer('lifetime_days'),
     revokedAt: instant('revoked_at'),
     ...timestamps,
   },

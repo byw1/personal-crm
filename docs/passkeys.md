@@ -18,7 +18,7 @@ Mac mini answers to, with one passkey per name:
 | `http://192.168.x.x:3100`, `100.x.x.x` | No: IP addresses can't be used |
 
 Where they can't work, the sign-in page shows the password form alone and
-Security says why. To use Face ID on the phone, open the Tailscale https
+Settings → Sign-in says why. To use Face ID on the phone, open the Tailscale https
 address, which works both at home and away.
 
 The scheme comes from `X-Forwarded-Proto` (or `APP_URL`). If a proxy passes

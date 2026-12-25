@@ -13,6 +13,7 @@ enum MainMenu {
         app.addItem(.separator())
         app.addItem(item("Check for Updates…", #selector(AppDelegate.menuCheckForUpdates), target: target))
         app.addItem(item("Open \(Brand.name) in Browser", #selector(AppDelegate.menuOpenCRM), key: "o", target: target))
+        app.addItem(item("Reset Password…", #selector(AppDelegate.menuResetPassword), target: target))
         app.addItem(.separator())
         app.addItem(withTitle: "Hide \(Brand.name)", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         let others = app.addItem(withTitle: "Hide Others", action: #selector(NSApplication.hideOtherApplications(_:)), keyEquivalent: "h")

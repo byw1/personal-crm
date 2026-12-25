@@ -110,6 +110,9 @@ export const people = sqliteTable(
     snoozedUntil: instant('snoozed_until'),
     starred: integer('starred', { mode: 'boolean' }).notNull().default(false),
 
+    /** Hidden from everything that uses a key: API, MCP, webhooks, capture key, Comms. */
+    private: integer('private', { mode: 'boolean' }).notNull().default(false),
+
     /** Where the record came from: `manual`, `import:vcard`, `capture`… */
     source: text('source').notNull().default('manual'),
     archivedAt: instant('archived_at'),

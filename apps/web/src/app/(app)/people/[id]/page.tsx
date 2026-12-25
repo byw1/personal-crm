@@ -23,6 +23,7 @@ import {
   removeTalkingPoint,
   restorePerson,
   archivePerson,
+  setPrivate,
   setStarred,
   trashPerson,
 } from '@/server/actions';
@@ -168,6 +169,12 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
             action: setStarred.bind(null, id, !p.starred),
           },
           {
+            id: 'private',
+            title: p.private ? `Stop hiding ${who} from keys` : `Make ${who} private`,
+            keywords: ['hide', 'private', 'api', 'claude', 'key'],
+            action: setPrivate.bind(null, id, !p.private),
+          },
+          {
             id: 'trash',
             title: `Move ${data.name} to the trash`,
             keywords: ['delete', 'remove'],
@@ -205,6 +212,23 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
                 className={`text-lg leading-none ${p.starred ? 'text-amber-500' : 'text-neutral-300 hover:text-amber-500'}`}
               >
                 ★
+              </button>
+            </form>
+            <form action={setPrivate.bind(null, id, !p.private)}>
+              <button
+                aria-pressed={p.private}
+                title={
+                  p.private
+                    ? 'API keys, Claude, webhooks and Comms can’t see them. Click to stop hiding them.'
+                    : 'Hide them from API keys, Claude, webhooks and Comms'
+                }
+                className={`rounded-full border px-2 py-0.5 text-xs ${
+                  p.private
+                    ? 'border-neutral-400 bg-neutral-200 font-medium text-neutral-900 dark:border-neutral-600 dark:bg-neutral-800 dark:text-neutral-100'
+                    : 'border-transparent text-neutral-500 hover:border-neutral-300 dark:text-neutral-400 dark:hover:border-neutral-700'
+                }`}
+              >
+                {p.private ? 'Private' : 'Make private'}
               </button>
             </form>
           </div>

@@ -11,6 +11,9 @@
  *   contacts. Only people already linked to Comms are sent.
  * - In a Comms conversation, the sidebar shows this CRM's card for the
  *   person (`lookupForComms`): circle, last touch, what's due, talking points.
+ *
+ * Private people have no card and their changes aren't sent. Conversations
+ * Comms sends in are still logged on them.
  */
 import {
   and,
@@ -38,6 +41,7 @@ import {
   touchHealth,
 } from '@crm/core';
 import * as m from '../model/mutations';
+import { isVisiblePerson, visiblePerson } from '../platform/private';
 import type {
   CommsAppSettings,
   CommsSubject,
@@ -339,6 +343,7 @@ export function pullCommsContacts(
     .where(
       and(
         isNull(people.deletedAt),
+        visiblePerson,
         sql`exists (select 1 from "external_links" xl where xl."person_id" = "people"."id"
           and xl."source" = ${COMMS_CONTACT_SOURCE})`,
         sql`(${changed}, "people"."id") > (${from.ms}, ${from.id})`,
@@ -417,7 +422,8 @@ export function lookupForComms(
 ): LookupResult {
   if (settings.showCard === false) return { cards: [] };
   const id = findPersonForSubject(db, subject);
-  if (!id) return { cards: [] };
+  // Comms can be a shared inbox, so a private person has no card there.
+  if (!id || !isVisiblePerson(db, id)) return { cards: [] };
   const row = db
     .select({ person: people, circle: circles })
     .from(people)

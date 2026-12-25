@@ -3,6 +3,7 @@ import { addDays, fullName, guessContactKind, parseDay, todayIn } from '@crm/cor
 import * as m from '../model/mutations';
 import { moveToTrash } from '../model/trash';
 import { duePeople, dueReminders } from '../model/today';
+import { isVisiblePerson, isVisibleReminder, visibleHits } from './private';
 import { capturePerson, resolvePerson, TOUCH_KINDS } from '../capture';
 import {
   findCircle,
@@ -47,7 +48,8 @@ const list = (v: unknown): string[] =>
 
 function requirePerson(db: Database, id: string) {
   const p = db.select().from(people).where(eq(people.id, id)).get();
-  if (!p || p.deletedAt) throw new NotFound('No one with that id.');
+  // Someone private answers exactly like someone who isn't here.
+  if (!p || p.deletedAt || p.private) throw new NotFound('No one with that id.');
   return p;
 }
 
@@ -56,7 +58,7 @@ export function whoIs(db: Database, who: string): string {
   const q = who.trim();
   if (!q) throw new m.InputError('Say who: a name, email, phone or person id.');
   if (/^per_/.test(q)) return requirePerson(db, q).id;
-  const found = resolvePerson(q);
+  const found = resolvePerson(q, { byKey: true });
   if ('id' in found) return found.id;
   if (found.candidates.length) {
     throw new Ambiguous(
@@ -96,6 +98,7 @@ export function addPerson(db: Database, b: Body): { id: string; created: boolean
     link: str(b.link) || str(b.linkedin) || str(b.url),
     note: str(b.note),
     text: str(b.text),
+    byKey: true,
   });
   const patch: m.PersonPatch = {};
   if (str(b.city)) patch.city = str(b.city);
@@ -252,27 +255,33 @@ export function today(db: Database, now = new Date()) {
   const day = todayIn(undefined, now);
   return {
     date: day,
-    dueToReachOut: duePeople(db, now).map((p) => ({
-      id: p.id,
-      name: p.name,
-      circle: p.circle?.name ?? null,
-      lastTouchAt: p.lastTouchAt ? p.lastTouchAt.toISOString() : null,
-      daysOverdue: Math.max(0, -p.dueInDays),
-      openTalkingPoints: p.openPoints,
-    })),
-    reminders: dueReminders(db, day).map((r) => ({
-      id: r.id,
-      title: r.title,
-      dueOn: r.dueOn,
-      daysLate: r.lateBy,
-      person: r.person,
-    })),
+    dueToReachOut: duePeople(db, now)
+      .filter((p) => isVisiblePerson(db, p.id))
+      .map((p) => ({
+        id: p.id,
+        name: p.name,
+        circle: p.circle?.name ?? null,
+        lastTouchAt: p.lastTouchAt ? p.lastTouchAt.toISOString() : null,
+        daysOverdue: Math.max(0, -p.dueInDays),
+        openTalkingPoints: p.openPoints,
+      })),
+    reminders: dueReminders(db, day)
+      .filter((r) => isVisibleReminder(db, r.id))
+      .map((r) => ({
+        id: r.id,
+        title: r.title,
+        dueOn: r.dueOn,
+        daysLate: r.lateBy,
+        person: r.person,
+      })),
   };
 }
 
 export function search(db: Database, q: string, limit = 20) {
   if (!q.trim()) throw new m.InputError('Give something to search for (q).');
-  return searchIndex(db, q, { limit: Math.min(Math.max(limit, 1), 50) });
+  const max = Math.min(Math.max(limit, 1), 50);
+  // Look further than asked, so hidden results don't leave a gap that shows.
+  return visibleHits(db, searchIndex(db, q, { limit: max + 200 })).slice(0, max);
 }
 
 /** For the browser extension: is the person on this page already here? */
@@ -285,7 +294,7 @@ export function lookup(db: Database, b: Body) {
   if (id) return { person: personDetail(db, id), candidates: [] };
   const name = str(b.name);
   if (!name) return { person: null, candidates: [] };
-  const found = resolvePerson(name);
+  const found = resolvePerson(name, { byKey: true });
   if ('id' in found) {
     // A name alone is a guess: offer it, don't claim it.
     return { person: null, candidates: [found] };

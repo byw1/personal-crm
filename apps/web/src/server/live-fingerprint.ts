@@ -16,6 +16,9 @@ const IGNORED = new Set([
   'app_settings',
   'users',
   'passkeys',
+  'known_devices',
+  'recovery_codes',
+  'security_events',
   '__drizzle_migrations',
 ]);
 

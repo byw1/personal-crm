@@ -869,6 +869,7 @@ export function mergePeople(
     }
     if (patch.introducedById === keepId) patch.introducedById = null;
     if (drop.starred && !keep.starred) patch.starred = true;
+    if (drop.private && !keep.private) patch.private = true;
     if (drop.createdAt < keep.createdAt) patch.createdAt = drop.createdAt;
     if (!keep.photoPath && drop.photoPath) patch.photoPath = drop.photoPath;
     if (!keep.timeZone && drop.timeZone) patch.timeZone = drop.timeZone;

@@ -2,7 +2,12 @@
 
 Everything here uses **API keys** from Settings → Integrations
 (`/settings/integrations`). Make one per app; a key is shown once, stored
-only as a SHA-256, and can be read-only or read-and-change.
+only as a SHA-256, and can be read-only or read-and-change. A key stops
+working after the time you pick (90 days unless you choose otherwise) and then
+answers 401 saying it has expired; **Renew** brings the same key back.
+
+People marked **private** are hidden from every key, along with the touches,
+notes, reminders and events that involve them. See docs/security.md.
 
 Code: `apps/web/src/server/platform/` (`ops.ts` is the shared set of
 actions; `api.ts` the REST router; `mcp.ts` the MCP server; `webhooks.ts`,

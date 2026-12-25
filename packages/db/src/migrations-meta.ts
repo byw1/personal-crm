@@ -7,4 +7,4 @@
  * package's code, not its files; `migrations-meta.test.ts` fails CI if it
  * drifts from `migrations/meta/_journal.json`.
  */
-export const EXPECTED_MIGRATION_COUNT = 11;
+export const EXPECTED_MIGRATION_COUNT = 12;

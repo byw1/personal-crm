@@ -70,6 +70,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     @objc func menuOpenCRM() { model.openCRM() }
 
+    /// For a forgotten password: whoever can use this Mac can set a new one.
+    @objc func menuResetPassword() {
+        Task {
+            do {
+                try await model.resetPassword()
+            } catch {
+                let alert = NSAlert()
+                alert.messageText = "Couldn't reset the password"
+                alert.informativeText = error.localizedDescription
+                NSApp.activate(ignoringOtherApps: true)
+                alert.runModal()
+            }
+        }
+    }
+
     @objc func menuCheckForUpdates() {
         showMain(.updates)
         Task { await model.updater.check() }

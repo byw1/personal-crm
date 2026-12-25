@@ -18,6 +18,7 @@ import {
   RestoreButton,
 } from '@/components/settings-forms';
 import { ago, Dot, formatBytes, Row, Rows, when } from '@/components/settings-ui';
+import { requireUser } from '@/server/session';
 
 export const metadata = { title: 'Backups' };
 export const dynamic = 'force-dynamic';
@@ -52,6 +53,7 @@ export default async function BackupsPage({
 }: {
   searchParams: Promise<{ restored?: string }>;
 }) {
+  await requireUser();
   const sp = await searchParams;
   const db = getDb();
   const config = backupConfig(db);

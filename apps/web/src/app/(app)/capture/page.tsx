@@ -4,6 +4,7 @@ import { NewPersonForm } from '@/components/person-forms';
 import { allCircles } from '@/server/people';
 import { personWithLink } from '@/server/capture';
 import { buttonClass } from '@/components/ui';
+import { requireUser } from '@/server/session';
 
 export const metadata = { title: 'Add to CRM' };
 
@@ -15,6 +16,7 @@ type Search = Promise<Record<string, string | undefined>>;
  * page is the profile of someone you already have, it says so instead.
  */
 export default async function CapturePage({ searchParams }: { searchParams: Search }) {
+  await requireUser();
   const sp = await searchParams;
   const title = (sp.title ?? '').slice(0, 300);
   const url = (sp.url ?? '').slice(0, 2000);

@@ -37,6 +37,7 @@ import { loopSettings } from '@/server/model/loop-settings';
 import { planEvenOut } from '@/server/model/load';
 import { ClaudeLoopsButton, EvenOutCard, OpenLoops } from '@/components/smart-loop';
 import { IntakeTodayCards } from '@/components/intake-today';
+import { requireUser } from '@/server/session';
 
 export const metadata = { title: 'Today' };
 
@@ -78,6 +79,7 @@ export default async function TodayPage({
 }: {
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
+  await requireUser();
   const sp = await searchParams;
   const now = new Date();
   const today = todayIn();

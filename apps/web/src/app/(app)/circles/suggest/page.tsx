@@ -3,6 +3,7 @@ import { db } from '@/server/db';
 import { suggestCircles } from '@/server/model/circle-suggest';
 import { CircleMoves } from '@/components/messages';
 import { Section, Tip } from '@/components/ui';
+import { requireUser } from '@/server/session';
 
 export const metadata = { title: 'Sort circles for me' };
 export const dynamic = 'force-dynamic';
@@ -12,7 +13,8 @@ export const dynamic = 'force-dynamic';
  * ranked by how often, with moves suggested. Nothing changes until you press
  * Move, and Undo puts everyone back.
  */
-export default function SuggestCirclesPage() {
+export default async function SuggestCirclesPage() {
+  await requireUser();
   const s = suggestCircles(db());
   const order = new Map(s.tiers.map((t, i) => [t.id, i]));
   const tierOf = (id: string | null) => (id ? (order.get(id) ?? 99) : 99);

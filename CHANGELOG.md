@@ -11,6 +11,11 @@ gives those lines a version number and shows them in Settings → Updates.
 - A demo anyone can try without installing: each visitor gets a private copy
   with sample people that is deleted afterwards.
 
+## 0.1.1 (2026-12-25)
+
+- Security: pages no longer send any of their contents to a browser that isn't
+  signed in. Update if other people can reach your CRM's address.
+
 ## 0.1.0 (2026-12-23)
 
 - Versions: Settings → Updates lists every version with what changed, and moves

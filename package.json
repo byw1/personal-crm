@@ -1,6 +1,6 @@
 {
   "name": "personal-crm",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "A self-hostable personal CRM for people and relationships. Works on its own or next to Comms.",
   "license": "AGPL-3.0-only",

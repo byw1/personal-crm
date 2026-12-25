@@ -5,6 +5,11 @@ import { redirect } from 'next/navigation';
 import { STABLE } from '@crm/brand';
 import { and, count, eq, gt, sessions, users } from '@crm/db';
 import { db } from './db';
+import { rememberDevice } from './model/known-devices';
+import { logSecurity } from './model/security-log';
+import { newDeviceAlert } from './notify/security';
+import { notifyNow } from './notify/runner';
+import { requestSource } from './security-context';
 import { sessionExpiry, touchSession } from './model/sessions';
 
 /**
@@ -28,11 +33,18 @@ export async function isHttps(): Promise<boolean> {
 
 export async function createSession(
   userId: string,
-  opts: { remember?: boolean; method?: 'password' | 'passkey' } = {},
+  opts: {
+    remember?: boolean;
+    method?: 'password' | 'passkey';
+    /** The account was just created: the first device is never a surprise. */
+    firstRun?: boolean;
+  } = {},
 ): Promise<void> {
   const remember = opts.remember ?? true;
   const token = randomBytes(32).toString('base64url');
-  const ua = (await headers()).get('user-agent')?.slice(0, 300) ?? null;
+  const { address, userAgent } = await requestSource();
+  const ua = userAgent?.slice(0, 300) ?? null;
+  const method = opts.method ?? 'password';
   await db()
     .insert(sessions)
     .values({
@@ -41,8 +53,26 @@ export async function createSession(
       expiresAt: sessionExpiry(remember),
       userAgent: ua,
       remember,
-      method: opts.method ?? 'password',
+      method,
     });
+  const isNew = (await markDevice(userId, ua)) && !opts.firstRun;
+  logSecurity(db(), {
+    kind: 'signed_in',
+    detail: method,
+    address,
+    userAgent: ua,
+    sessionId: hashToken(token),
+    needsReview: isNew,
+  });
+  if (isNew) {
+    try {
+      newDeviceAlert(db(), { userAgent: ua, address, method });
+      void notifyNow();
+    } catch (err) {
+      // An alert that can't be made mustn't stop you signing in.
+      console.error('[security] new device alert failed:', err);
+    }
+  }
   (await cookies()).set(STABLE.sessionCookie, token, {
     httpOnly: true,
     sameSite: 'lax',
@@ -51,6 +81,24 @@ export async function createSession(
     // Unticked "remember": a browser-session cookie, gone when the browser closes.
     ...(remember ? { maxAge: REMEMBERED_COOKIE_SECONDS } : {}),
   });
+}
+
+/**
+ * Give this browser its device cookie, or recognise the one it has. Returns
+ * whether it's new here. The cookie proves nothing: it only decides whether a
+ * sign-in is worth an alert, and signing out leaves it.
+ */
+async function markDevice(userId: string, userAgent: string | null): Promise<boolean> {
+  const jar = await cookies();
+  const id = jar.get(STABLE.deviceCookie)?.value || randomBytes(32).toString('base64url');
+  jar.set(STABLE.deviceCookie, id, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: await isHttps(),
+    path: '/',
+    maxAge: REMEMBERED_COOKIE_SECONDS,
+  });
+  return rememberDevice(db(), { id: hashToken(id), userId, userAgent });
 }
 
 export async function destroySession(): Promise<void> {

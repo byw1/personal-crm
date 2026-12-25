@@ -37,7 +37,9 @@ import { loopSettings } from '@/server/model/loop-settings';
 import { planEvenOut } from '@/server/model/load';
 import { ClaudeLoopsButton, EvenOutCard, OpenLoops } from '@/components/smart-loop';
 import { IntakeTodayCards } from '@/components/intake-today';
-import { requireUser } from '@/server/session';
+import { NewDeviceCard } from '@/components/security-log';
+import { signInsToReview } from '@/server/model/security-log';
+import { currentSessionId, requireUser } from '@/server/session';
 
 export const metadata = { title: 'Today' };
 
@@ -122,6 +124,7 @@ export default async function TodayPage({
       <Suspense>
         <Tour />
       </Suspense>
+      <NewDeviceCard events={signInsToReview(d, await currentSessionId(), now)} />
       <header data-tour="today" className="flex flex-wrap items-end justify-between gap-3">
         <div>
           {/* Two-tone title: the greeting, then the date in grey. */}

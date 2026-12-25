@@ -14,6 +14,7 @@ import {
 import { db } from './db';
 import * as m from './model/mutations';
 import { planImportContacts } from './model/imports';
+import { isVisiblePerson, visiblePerson } from './platform/private';
 
 /**
  * Quick capture from outside the app: the iOS Shortcut (with a key, since it
@@ -64,6 +65,8 @@ export interface CaptureInput {
   note?: string;
   /** Anything pasted or shared (a signature, a page title): fills what's missing. */
   text?: string;
+  /** Sent with a key, not by you signed in: private people stay unknown to it. */
+  byKey?: boolean;
 }
 
 const s = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
@@ -93,7 +96,10 @@ export function capturePerson(input: CaptureInput): { id: string; name: string; 
     throw new m.InputError('Give at least a name, or text with a name or email in it.');
 
   const [row] = planImportContacts(db(), [c]);
-  const mergeIntoId = row?.match?.why === 'detail' ? row.match.id : null;
+  const mergeIntoId =
+    row?.match?.why === 'detail' && !(input.byKey && !isVisiblePerson(db(), row.match.id))
+      ? row.match.id
+      : null;
   const res = m.importContacts(db(), [{ contact: c, mergeIntoId }], { source: 'capture' });
   const id = res.created[0] ?? res.updated[0]!;
   const p = db().select().from(people).where(eq(people.id, id)).get()!;
@@ -107,13 +113,18 @@ export function capturePerson(input: CaptureInput): { id: string; name: string; 
  */
 export function resolvePerson(
   who: string,
+  opts: { byKey?: boolean } = {},
 ): { id: string; name: string } | { candidates: { id: string; name: string }[] } {
   const q = who.trim();
   if (!q) return { candidates: [] };
-  const live = and(isNull(people.deletedAt), isNull(people.archivedAt));
+  const live = and(
+    isNull(people.deletedAt),
+    isNull(people.archivedAt),
+    opts.byKey ? visiblePerson : undefined,
+  );
   const named = (id: string) => {
     const p = db().select().from(people).where(eq(people.id, id)).get();
-    return p ? { id, name: fullName(p) } : null;
+    return p && !(opts.byKey && p.private) ? { id, name: fullName(p) } : null;
   };
   if (/^per_/.test(q)) {
     const hit = named(q);
@@ -169,8 +180,13 @@ export function resolvePerson(
 export const TOUCH_KINDS = ['call', 'text', 'meet', 'video', 'email', 'social', 'other'] as const;
 
 /** Log a touch with someone, found by name, email, phone or id. */
-export function captureTouch(input: { who: string; kind?: string; note?: string }) {
-  const found = resolvePerson(input.who);
+export function captureTouch(input: {
+  who: string;
+  kind?: string;
+  note?: string;
+  byKey?: boolean;
+}) {
+  const found = resolvePerson(input.who, { byKey: input.byKey });
   if (!('id' in found)) return { ok: false as const, candidates: found.candidates };
   const kind = (TOUCH_KINDS as readonly string[]).includes(s(input.kind).toLowerCase())
     ? (s(input.kind).toLowerCase() as m.TouchKind)

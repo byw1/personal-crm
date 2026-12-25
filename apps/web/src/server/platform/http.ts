@@ -1,6 +1,7 @@
 import { getDb } from '@crm/db';
+import { logSecurity } from '../model/security-log';
 import { apiKeyLimiter, clientKey } from '../rate-limit';
-import { verifyApiKey, type KeyScope } from './keys';
+import { findApiKey, keyState, verifyApiKey, type KeyScope } from './keys';
 
 /** Shared by `/api/v1` and `/api/mcp`: who's calling, and from where. */
 
@@ -20,13 +21,42 @@ export function authenticate(
       ),
     };
   }
-  const key = verifyApiKey(getDb(), req.headers);
+  const db = getDb();
+  const from = { address: client, userAgent: req.headers.get('user-agent') };
+  const key = verifyApiKey(db, req.headers);
   if (key) {
     apiKeyLimiter.succeed(client);
+    logSecurity(db, { kind: 'key_used', detail: key.name, keyId: key.id, ...from });
     return { ok: true, key };
   }
+  // A key that ran out isn't a guess: say so, and don't count it as one, or an
+  // app still using it would lock out the others.
+  const old = findApiKey(db, req.headers);
+  if (old && keyState(old) === 'expired') {
+    logSecurity(db, {
+      kind: 'key_refused',
+      detail: `${old.name} (expired)`,
+      keyId: old.id,
+      ...from,
+    });
+    return {
+      ok: false,
+      response: Response.json(
+        { error: 'That API key has expired. Renew it in Settings → Integrations.' },
+        { status: 401, headers: { 'www-authenticate': 'Bearer realm="crm"' } },
+      ),
+    };
+  }
   const sent = !!(req.headers.get('authorization') || req.headers.get('x-api-key'));
-  if (sent) apiKeyLimiter.fail(client);
+  if (sent) {
+    apiKeyLimiter.fail(client);
+    logSecurity(db, {
+      kind: 'key_refused',
+      detail: old ? `${old.name} (revoked)` : 'Unknown key',
+      keyId: old?.id,
+      ...from,
+    });
+  }
   return {
     ok: false,
     response: Response.json(

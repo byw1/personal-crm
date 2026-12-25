@@ -6,8 +6,6 @@ gives those lines a version number and shows them in Settings → Updates.
 
 ## Unreleased
 
-- Security: pages no longer send any of their contents to a browser that isn't
-  signed in. Update if other people can reach your CRM's address.
 - Change your password in Settings → Sign-in. Forgot it? The sign-in page takes
   a recovery code: from the ten you can save ahead of time, by email, or from
   the Mac app's menu (Reset Password…).
@@ -17,6 +15,11 @@ gives those lines a version number and shows them in Settings → Updates.
   Renew button. Keys you already have keep working and never expire.
 - Make someone private to hide them from every key: the API, Claude, webhooks,
   the browser extension, the iOS Shortcut and Comms.
+
+## 0.1.1 (2026-12-25)
+
+- Security: pages no longer send any of their contents to a browser that isn't
+  signed in. Update if other people can reach your CRM's address.
 
 ## 0.1.0 (2026-12-23)
 

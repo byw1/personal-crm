@@ -11,6 +11,7 @@ import {
   type ActionState,
 } from '@/server/actions';
 import { CADENCE_PRESETS, cadenceLabel } from '@crm/core/shared';
+import { FieldInput, type PersonField } from './fields';
 import { ErrorText, SubmitButton } from './forms';
 import { PersonPicker } from './person-picker';
 import { Label, inputClass, linkButtonClass } from './ui';
@@ -264,11 +265,13 @@ export function EditPersonForm({
   person: p,
   circles,
   introducedBy,
+  fields,
   timeZones,
 }: {
   person: EditablePerson;
   circles: (Opt & { cadenceDays: number | null })[];
   introducedBy: Opt | null;
+  fields: PersonField[];
   timeZones: string[];
 }) {
   const [state, run] = useActionState(updatePersonAction, undefined);
@@ -416,6 +419,21 @@ export function EditPersonForm({
           </Label>
         </div>
       </fieldset>
+
+      {fields.length > 0 ? (
+        <fieldset className="grid gap-4 sm:grid-cols-2">
+          <legend className="mb-2 text-sm font-semibold">Details</legend>
+          {fields.map((f) => (
+            <Label key={f.fieldId} text={f.name}>
+              <FieldInput
+                field={f}
+                name={`field:${f.fieldId}`}
+                defaultValue={v(state, `field:${f.fieldId}`, f.value)}
+              />
+            </Label>
+          ))}
+        </fieldset>
+      ) : null}
 
       <ErrorText state={state} />
       <div className="flex items-center gap-3">

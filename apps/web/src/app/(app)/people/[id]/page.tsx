@@ -54,6 +54,8 @@ import { cadenceSuggestions } from '@/server/model/cadence-fit';
 import { defaultLoopDay, listOpenLoops, scanOpenLoops } from '@/server/model/loops';
 import { loopSettings } from '@/server/model/loop-settings';
 import { CadenceFitNudge, OpenLoops, type CadenceFitView } from '@/components/smart-loop';
+import { PersonFields } from '@/components/fields';
+import { fieldsForPerson } from '@/server/model/fields';
 import { NoteCard } from '@/components/note-card';
 import { JobChangeBanner, PersonEmail } from '@/components/person-email';
 import { commsContactFor } from '@/server/comms/sync';
@@ -420,6 +422,18 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
               </p>
             ) : null}
             <AddContact personId={id} />
+          </Section>
+
+          <Section
+            id="details"
+            title="Details"
+            action={
+              <Link href="/settings/fields" className="text-xs text-neutral-500 hover:underline">
+                Manage fields
+              </Link>
+            }
+          >
+            <PersonFields personId={id} fields={fieldsForPerson(db(), id)} />
           </Section>
 
           <Section title="Work">

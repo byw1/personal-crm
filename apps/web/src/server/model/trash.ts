@@ -1,6 +1,7 @@
 import {
   and,
   companies,
+  customFields,
   desc,
   eq,
   inArray,
@@ -13,17 +14,18 @@ import {
   type Database,
 } from '@crm/db';
 import { fullName } from '@crm/core';
+import { restoreField } from './fields';
 import { refreshLastTouch } from './mutations';
 
 /**
- * The trash. Deleting a person, company, note or touch only stamps
+ * The trash. Deleting a person, company, note, touch or custom field only stamps
  * `deleted_at`; it stays here, restorable, until it's deleted for good or the
  * trash is emptied. This replaces "Are you sure?" dialogs: every delete is
  * instant and can be taken back.
  */
 
-export type TrashKind = 'person' | 'company' | 'note' | 'touch';
-export const TRASH_KINDS: TrashKind[] = ['person', 'company', 'note', 'touch'];
+export type TrashKind = 'person' | 'company' | 'note' | 'touch' | 'field';
+export const TRASH_KINDS: TrashKind[] = ['person', 'company', 'note', 'touch', 'field'];
 
 export interface TrashItem {
   kind: TrashKind;
@@ -107,6 +109,23 @@ export function listTrash(db: Database): TrashItem[] {
       href: with_[0] ? `/people/${with_[0].id}` : null,
     });
   }
+  for (const f of db
+    .select({
+      field: customFields,
+      people: sql<number>`(select count(*) from custom_values v where v.field_id = custom_fields.id)`,
+    })
+    .from(customFields)
+    .where(isNotNull(customFields.deletedAt))
+    .all()) {
+    items.push({
+      kind: 'field',
+      id: f.field.id,
+      title: f.field.name,
+      detail: `Filled in for ${f.people} ${f.people === 1 ? 'person' : 'people'}`,
+      deletedAt: f.field.deletedAt!,
+      href: null,
+    });
+  }
   return items.sort((a, b) => b.deletedAt.getTime() - a.deletedAt.getTime());
 }
 
@@ -116,7 +135,8 @@ export function trashCount(db: Database): number {
       `select (select count(*) from people where deleted_at is not null)
             + (select count(*) from companies where deleted_at is not null)
             + (select count(*) from notes where deleted_at is not null)
-            + (select count(*) from touches where deleted_at is not null) as n`,
+            + (select count(*) from touches where deleted_at is not null)
+            + (select count(*) from custom_fields where deleted_at is not null) as n`,
     )
     .get() as { n: number };
   return row.n;
@@ -157,6 +177,10 @@ function setDeleted(db: Database, kind: TrashKind, id: string, at: Date | null) 
         t.update(touches).set({ deletedAt: at }).where(eq(touches.id, id)).run();
         refreshLastTouch(t, touchPeopleIds(t, id));
         break;
+      case 'field':
+        if (at) t.update(customFields).set({ deletedAt: at }).where(eq(customFields.id, id)).run();
+        else restoreField(t, id);
+        break;
     }
   });
 }
@@ -194,6 +218,11 @@ export function purge(db: Database, kind: TrashKind, id: string): void {
           .where(and(eq(touches.id, id), isNotNull(touches.deletedAt)))
           .run();
         break;
+      case 'field':
+        t.delete(customFields)
+          .where(and(eq(customFields.id, id), isNotNull(customFields.deletedAt)))
+          .run();
+        break;
     }
   });
 }
@@ -216,7 +245,7 @@ export function emptyTrash(db: Database, olderThanDays?: number): number {
   const cutoff = olderThanDays == null ? null : new Date(Date.now() - olderThanDays * 86_400_000);
   const items = listTrash(db).filter((i) => !cutoff || i.deletedAt < cutoff);
   // Notes and touches first, so purging a person doesn't double-count them.
-  const order: TrashKind[] = ['note', 'touch', 'company', 'person'];
+  const order: TrashKind[] = ['note', 'touch', 'field', 'company', 'person'];
   for (const kind of order)
     for (const i of items.filter((x) => x.kind === kind)) purge(db, kind, i.id);
   return items.length;

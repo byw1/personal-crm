@@ -2,6 +2,7 @@ import { BRAND } from '@crm/brand';
 import { Section } from '@/components/ui';
 import { ago, Dot, formatBytes, formatDuration, Rows, Row, when } from '@/components/settings-ui';
 import { systemStatus } from '@/server/ops/status';
+import { requireUser } from '@/server/session';
 
 export const metadata = { title: 'Status' };
 export const dynamic = 'force-dynamic';
@@ -13,7 +14,8 @@ const MODE = {
   source: 'From source',
 } as const;
 
-export default function StatusPage() {
+export default async function StatusPage() {
+  await requireUser();
   const s = systemStatus();
   const sup = s.supervisor;
   const schema = s.database.schema;

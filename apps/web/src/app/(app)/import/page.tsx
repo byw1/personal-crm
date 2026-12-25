@@ -3,12 +3,14 @@ import { allCircles } from '@/server/people';
 import { ImportFlow } from '@/components/import-flow';
 import { LoadSampleButton } from '@/components/onboarding';
 import { linkButtonClass } from '@/components/ui';
+import { requireUser } from '@/server/session';
 
 export const metadata = { title: 'Import contacts' };
 
 type Search = Promise<Record<string, string | undefined>>;
 
 export default async function ImportPage({ searchParams }: { searchParams: Search }) {
+  await requireUser();
   const welcome = (await searchParams).welcome === '1';
   return (
     <div className="mx-auto max-w-4xl">

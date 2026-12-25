@@ -14,6 +14,11 @@ gives those lines a version number and shows them in Settings → Updates.
 - Sort circles for me names the first 40 people in each circle and moves the
   rest with one tick.
 
+## 0.1.1 (2026-12-25)
+
+- Security: pages no longer send any of their contents to a browser that isn't
+  signed in. Update if other people can reach your CRM's address.
+
 ## 0.1.0 (2026-12-23)
 
 - Versions: Settings → Updates lists every version with what changed, and moves

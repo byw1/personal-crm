@@ -17,6 +17,7 @@ import {
   inputClass,
   linkButtonClass,
 } from '@/components/ui';
+import { requireUser } from '@/server/session';
 
 export const metadata = { title: 'Places & travel' };
 
@@ -28,6 +29,7 @@ export default async function PlacesPage({
 }: {
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
+  await requireUser();
   const sp = await searchParams;
   const d = db();
   const now = new Date();

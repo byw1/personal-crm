@@ -6,6 +6,7 @@ import { CircleEditor } from '@/components/circle-editor';
 import { Section, quietButtonClass } from '@/components/ui';
 import { cadenceSuggestions } from '@/server/model/cadence-fit';
 import { CadenceFitList } from '@/components/smart-loop';
+import { requireUser } from '@/server/session';
 
 export const metadata = { title: 'Circles' };
 
@@ -13,7 +14,8 @@ export const metadata = { title: 'Circles' };
 const SHOW_FITS = 30;
 
 /** Circles and how often to check in with each. Changing one moves everyone in it. */
-export default function CirclesPage() {
+export default async function CirclesPage() {
+  await requireUser();
   const circles = allCircles();
   const counts = new Map(
     db()

@@ -74,6 +74,36 @@ const PATHS: Record<string, React.ReactNode> = {
       <circle cx="10" cy="13.9" r=".4" fill="currentColor" />
     </>
   ),
+  // Debrief: a microphone.
+  '/debrief': (
+    <>
+      <rect x="7.5" y="2.75" width="5" height="9" rx="2.5" />
+      <path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.25" />
+    </>
+  ),
+  // Insights: rising bars.
+  '/insights': <path d="M3 16.75h14M5.5 13.5V11M10 13.5v-6M14.5 13.5V4" />,
+  // Suggestions: a tray with something in it.
+  '/suggestions': (
+    <path d="M3 11.5l2.2-6.6c.2-.55.7-.9 1.25-.9h7.1c.55 0 1.05.35 1.25.9L17 11.5v3.25c0 .7-.55 1.25-1.25 1.25H4.25C3.55 16 3 15.45 3 14.75zM3 11.5h4l1 1.75h4l1-1.75h4" />
+  ),
+  // Waiting on you: an arrow back.
+  '/waiting': <path d="M7.5 4.5L3.5 8.5l4 4M3.5 8.5h8a5 5 0 0 1 5 5v2" />,
+  // Rules: a bolt.
+  '/rules': <path d="M11 2.75L4.5 11.5H9.5l-.75 5.75L15.5 8.5h-5z" />,
+  // Follow-ups: round again.
+  '/follow-ups': (
+    <path d="M16.25 8.5a6.5 6.5 0 0 0-12-1.5M3.75 3.5V7h3.5M3.75 11.5a6.5 6.5 0 0 0 12 1.5M16.25 16.5V13h-3.5" />
+  ),
+  // Event mode: a name badge.
+  '/events': (
+    <>
+      <rect x="4" y="5" width="12" height="12" rx="2" />
+      <path d="M8 5V3h4v2M7.25 14.25c.35-1.35 1.4-2 2.75-2s2.4.65 2.75 2" />
+      <circle cx="10" cy="9.5" r="1.4" />
+    </>
+  ),
+  more: <path d="M3.5 5.5h13M3.5 10h13M3.5 14.5h13" />,
   search: (
     <>
       <circle cx="8.75" cy="8.75" r="5.25" />

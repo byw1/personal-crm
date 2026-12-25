@@ -18,6 +18,7 @@ import type {
 } from '@/server/model/debrief';
 import type { TouchKind } from '@/server/model/mutations';
 import { PersonPicker, type PickedPerson } from './person-picker';
+import { useTextDraft } from './drafts';
 import { useToast } from './shell/toast';
 import {
   accentButtonClass,
@@ -217,7 +218,8 @@ export function DebriefFlow({
   const router = useRouter();
   const toast = useToast();
   const [mode, setMode] = useState<DebriefMode>(initialMode);
-  const [text, setText] = useState(meeting?.kind === 'transcript' ? (meeting.text ?? '') : '');
+  const startText = meeting?.kind === 'transcript' ? (meeting.text ?? '') : '';
+  const [text, setText] = useState(startText);
   const [title, setTitle] = useState(meeting?.title ?? '');
   const [draft, setDraft] = useState<DebriefDraft | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -229,6 +231,14 @@ export function DebriefFlow({
   const [pending, startTransition] = useTransition();
   const formRef = useRef<HTMLFormElement>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
+
+  const kept = useTextDraft(
+    `debrief:${meeting?.id ?? 'new'}`,
+    meeting ? `Debrief of ${title || 'a meeting'}` : 'A debrief',
+    startText,
+    text,
+    setText,
+  );
 
   const appendSpoken = useCallback((words: string) => {
     if (!words) return;
@@ -305,6 +315,7 @@ export function DebriefFlow({
         onBack={() => setDraft(null)}
         onSaved={(r) => {
           toast.show({ message: r.message, undo: r.undo });
+          kept.clear();
           setSaved(r);
         }}
       />
@@ -443,6 +454,7 @@ export function DebriefFlow({
               }
             />
           </label>
+          {kept.banner}
 
           <PersonPicker
             name="people"

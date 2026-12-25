@@ -5,9 +5,19 @@ How to plug a new screen or action into the shell. Everything below lives in
 
 ## A new section (Today, Reminders…)
 
-Add one entry to `NAV_ITEMS` in `nav-items.ts`. That gives it a header link
-(`header: true`), a phone tab (`tab: true`; keep tabs to about four), a
-"Go to" command in the palette and its `g …` shortcut.
+Add one entry to `NAV_ITEMS` in `nav-items.ts`, with the `group` it sits under
+in the More menu. That also gives it a "Go to" command in the palette and its
+`g …` shortcut (a test fails if two sections share one). Draw its icon in
+`brand/icons.tsx`.
+
+The menu shows the sections pinned in **Settings → Menu**, in that order
+(`lib/menu.ts`, stored in `app_settings` under `nav.menu`). A computer shows as
+many as fit, a phone the first three as tabs; the rest are under More. New
+sections start under More, so adding one never crowds anyone's menu. To pin one
+for new installs, add it to `DEFAULT_MENU`.
+
+A new settings page is one entry in the group it fits in
+`app/(app)/settings/settings-tabs.tsx`.
 
 ## Commands (⌘K palette and keyboard shortcuts)
 
@@ -30,7 +40,7 @@ shortcuts never fire while typing in a field; set `whileTyping` only for
 override a global. `?` lists everything registered.
 
 Taken: `mod+k` palette, `/` search, `?` help, `mod+z` undo, `j`/`k` list rows,
-`c` new person, `g p` / `g c` / `g l` / `g x` sections. On a person page:
+`c` new person, the `g …` ones in `nav-items.ts`. On a person page:
 `l` log a touch, `n` note, `t` talk about next time, `e` edit, `s` star.
 On a company page: `e`, `n`.
 
@@ -57,7 +67,31 @@ Tokens live in the server process for ten minutes.
 A smart list is a saved `/people` query string (`server/model/smart-lists.ts`,
 stored in `app_settings` under `smart_lists`). `lib/people-query.ts` is the
 one list of query keys; a new People filter just needs a key there and a
-condition in `listPeople`, and then it can be saved in lists too.
+condition in `pagePeople` (`server/people.ts`, with `filterFromQuery` reading
+it from the address), and then it can be saved in lists too.
+
+And/or rules are the `rules` key: groups of rules, joined one way inside a
+group and the other way between them (`lib/people-rules.ts`). To add a field,
+give it an entry in `RULE_FIELDS`, words in `describeRule`, and a yes/no
+question in SQL in `server/model/people-rules.ts`. "Not" is always the exact
+opposite, so someone with no city counts as not in Austin.
+
+## Unsaved drafts
+
+What someone types is kept in `localStorage` until it's saved (`lib/drafts.ts`,
+`components/drafts.tsx`), for 30 days at most.
+
+- A form with an action: put `<FormDraft id="kind:id" label="…" state={state} />`
+  inside it, and `data-discard-draft` on its Cancel. It covers named text boxes,
+  dates and menus, not tick boxes or people pickers.
+- A text box in React state: `useTextDraft(...)`; render its `banner`, call
+  `clear()` after saving.
+- If code fills a box in itself, dispatch an `input` event on it so the draft
+  hears.
+- A draft remembers what each field said before the edit. If the record has
+  changed since, the form offers the draft instead of filling it in.
+- Today lists drafts from other pages. Pressing Sign out clears them all; a
+  session that runs out doesn't.
 
 ## Phone and install
 

@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from 'react';
 import { deleteNote, pinNote } from '@/server/actions';
+import { useHasDraft } from './drafts';
 import { EditNoteForm } from './forms';
 import { UndoButton } from './shell/toast';
 
@@ -21,12 +22,15 @@ export function NoteCard({
 }) {
   const [editing, setEditing] = useState(false);
   const done = useCallback(() => setEditing(false), []);
+  const unsaved = useHasDraft(`note:${id}`, editing);
   return (
     <article className="group">
       <div className="mb-1 flex items-center justify-between gap-2 text-xs text-neutral-500">
         <div className="flex items-center gap-1.5">{meta}</div>
         {!editing ? (
-          <div className="flex gap-3 opacity-100 transition sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">
+          <div
+            className={`flex gap-3 opacity-100 transition ${unsaved ? '' : 'sm:opacity-0'} sm:group-focus-within:opacity-100 sm:group-hover:opacity-100`}
+          >
             <button
               type="button"
               onClick={() => pinNote(id, !pinned)}
@@ -39,7 +43,7 @@ export function NoteCard({
               onClick={() => setEditing(true)}
               className="hover:text-neutral-900 dark:hover:text-neutral-100"
             >
-              Edit
+              {unsaved ? 'Edit (unsaved draft)' : 'Edit'}
             </button>
             <UndoButton action={deleteNote.bind(null, id)} className="hover:text-red-600">
               Delete

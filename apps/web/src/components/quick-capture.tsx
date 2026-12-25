@@ -10,6 +10,7 @@ import type {
   CapturePreview as RulesPreview,
   CaptureResult,
 } from '@/server/model/capture';
+import { useTextDraft } from './drafts';
 import { buttonClass } from './ui';
 
 const KIND_DONE: Record<string, string> = {
@@ -68,6 +69,15 @@ export function QuickCapture({
   const [reading, setReading] = useState(false);
   const seq = useRef(0);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  // Only the box on Today keeps a draft; one opened with text has its own source.
+  const draft = useTextDraft(
+    initialText || onSaved ? null : 'capture',
+    'Quick capture',
+    '',
+    text,
+    setText,
+  );
 
   // Preview as they type (debounced); a stale answer never overwrites a newer one.
   useEffect(() => {
@@ -173,6 +183,7 @@ export function QuickCapture({
             ? () => start(async () => void (await undoTouch(firstId, touchId), setSaved(null)))
             : undefined,
       });
+      draft.clear();
       setText('');
       setPreview(null);
       setPicks({});
@@ -269,6 +280,7 @@ export function QuickCapture({
         </div>
       ) : null}
 
+      {text.trim() ? draft.banner : null}
       {error ? <p className="text-sm text-red-600 dark:text-red-400">{error}</p> : null}
       {saved ? (
         <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">

@@ -12,6 +12,7 @@ import {
 } from '@/server/actions';
 import { CADENCE_PRESETS, cadenceLabel } from '@crm/core/shared';
 import { ErrorText, SubmitButton } from './forms';
+import { FormDraft } from './drafts';
 import { PersonPicker } from './person-picker';
 import { Label, inputClass, linkButtonClass } from './ui';
 
@@ -81,6 +82,7 @@ function PasteToFill({ formRef }: { formRef: React.RefObject<HTMLFormElement | n
         n++;
       }
     }
+    if (n) form.dispatchEvent(new Event('input'));
     setFilled(n);
   };
   if (!open) {
@@ -147,6 +149,10 @@ export function NewPersonForm({
       key={state ? JSON.stringify(state.values) : 'blank'}
     >
       {source ? <input type="hidden" name="source" value={source} /> : null}
+      {/* Filled in from a card or a link, it has its own source to start again from. */}
+      {Object.values(initial).some(Boolean) ? null : (
+        <FormDraft id="person:new" label="A new person" />
+      )}
       <PasteToFill formRef={ref} />
       <div className="grid gap-4 sm:grid-cols-2">
         <Label text="First name">
@@ -234,7 +240,7 @@ export function NewPersonForm({
       <ErrorText state={state} />
       <div className="flex items-center gap-3">
         <SubmitButton>Add person</SubmitButton>
-        <Link href="/people" className={linkButtonClass}>
+        <Link href="/people" data-discard-draft className={linkButtonClass}>
           Cancel
         </Link>
       </div>
@@ -276,6 +282,10 @@ export function EditPersonForm({
   return (
     <form action={run} className="space-y-8" key={state ? JSON.stringify(state.values) : 'saved'}>
       <input type="hidden" name="id" value={p.id} />
+      <FormDraft
+        id={`person:${p.id}`}
+        label={`Changes to ${[p.firstName, p.lastName].filter(Boolean).join(' ')}`}
+      />
       <fieldset className="grid gap-4 sm:grid-cols-3">
         <legend className="mb-2 text-sm font-semibold">Name</legend>
         <Label text="First name">
@@ -420,7 +430,7 @@ export function EditPersonForm({
       <ErrorText state={state} />
       <div className="flex items-center gap-3">
         <SubmitButton>Save</SubmitButton>
-        <Link href={`/people/${p.id}`} className={linkButtonClass}>
+        <Link href={`/people/${p.id}`} data-discard-draft className={linkButtonClass}>
           Cancel
         </Link>
       </div>
@@ -449,6 +459,10 @@ export function CompanyForm({
   return (
     <form action={run} className="space-y-4" key={state ? JSON.stringify(state.values) : 'blank'}>
       {c ? <input type="hidden" name="id" value={c.id} /> : null}
+      <FormDraft
+        id={`company:${c?.id ?? 'new'}`}
+        label={c ? `Changes to ${c.name}` : 'A new company'}
+      />
       <div className="grid gap-4 sm:grid-cols-2">
         <Label text="Name">
           <input
@@ -498,7 +512,11 @@ export function CompanyForm({
       <ErrorText state={state} />
       <div className="flex items-center gap-3">
         <SubmitButton>{c ? 'Save' : 'Add company'}</SubmitButton>
-        <Link href={c ? `/companies/${c.id}` : '/companies'} className={linkButtonClass}>
+        <Link
+          href={c ? `/companies/${c.id}` : '/companies'}
+          data-discard-draft
+          className={linkButtonClass}
+        >
           Cancel
         </Link>
       </div>

@@ -19,6 +19,7 @@ import { WaitingList } from '@/components/messages';
 import { unansweredEmails } from '@/server/model/email';
 import { savedPlan } from '@/server/model/plan';
 import { AddReminderForm, DueList, ReminderList } from '@/components/check-in';
+import { UnfinishedDrafts } from '@/components/drafts';
 import { QuickCapture } from '@/components/quick-capture';
 import { aiFeatures } from '@/server/ai/runtime';
 import {
@@ -177,6 +178,8 @@ export default async function TodayPage({
           <span aria-hidden>🎙</span> Just saw someone? Talk it through
         </Link>
       </div>
+
+      <UnfinishedDrafts />
 
       {toDebrief.length ? (
         <Section title="How did it go?">

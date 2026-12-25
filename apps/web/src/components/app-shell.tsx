@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import { logout } from '@/server/auth-actions';
 import { NavLinks, TabBar } from './nav-links';
 import { ShellProviders } from './shell/providers';
 import { OpenPaletteButton } from './commands/provider';
@@ -13,9 +12,10 @@ import { NavIcon } from './brand/icons';
 /**
  * The frame around every signed-in page. On a phone: a slim top bar and a
  * tab bar at the bottom, in thumb reach. On a computer: one header with the
- * sections and a search button that opens the ⌘K palette.
+ * pinned sections, More for the rest, and a search button that opens the ⌘K
+ * palette. `menu` is what's pinned (Settings → Menu).
  */
-export function AppShell({ children }: { children: React.ReactNode }) {
+export function AppShell({ menu, children }: { menu: string[]; children: React.ReactNode }) {
   return (
     <ShellProviders>
       <div className="min-h-screen pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
@@ -33,13 +33,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Link href="/" className="shrink-0 rounded-md transition-opacity hover:opacity-80">
               <Logo />
             </Link>
-            <div className="hidden md:block">
-              <NavLinks />
+            <div className="hidden min-w-0 flex-1 md:flex">
+              <NavLinks menu={menu} />
             </div>
             <OpenPaletteButton
               label="Search or jump to… ⌘K"
               tour="palette"
-              className="ml-auto hidden shrink-0 items-center justify-between gap-3 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-sm text-neutral-500 shadow-card transition-colors hover:border-neutral-300 hover:text-neutral-600 md:flex 2xl:w-64 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-400 dark:hover:border-neutral-700"
+              className="hidden shrink-0 items-center justify-between gap-3 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-sm text-neutral-500 shadow-card transition-colors hover:border-neutral-300 hover:text-neutral-600 md:flex 2xl:w-64 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-400 dark:hover:border-neutral-700"
             >
               <NavIcon href="search" className="h-4 w-4 2xl:hidden" />
               <span className="hidden 2xl:inline">Search or jump to…</span>
@@ -51,19 +51,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </kbd>
             </OpenPaletteButton>
             <ThemeToggle className="ml-auto md:ml-0" />
-            {/* Phone: the tab bar has no room for Settings, so it sits up here. */}
             <Link
               href="/settings"
               aria-label="Settings"
-              className="flex h-8 w-8 items-center justify-center rounded-md text-neutral-500 transition-colors hover:bg-neutral-200/60 hover:text-neutral-900 md:hidden dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+              className="flex h-8 w-8 items-center justify-center rounded-md text-neutral-500 transition-colors hover:bg-neutral-200/60 hover:text-neutral-900 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
             >
               <NavIcon href="/settings" className="h-[18px] w-[18px]" />
             </Link>
-            <form action={logout} className="hidden md:block">
-              <button className="whitespace-nowrap text-sm text-neutral-500 transition-colors hover:text-neutral-900 dark:hover:text-neutral-100">
-                Sign out
-              </button>
-            </form>
           </div>
         </header>
         <main
@@ -73,7 +67,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         >
           {children}
         </main>
-        <TabBar />
+        <TabBar menu={menu} />
       </div>
       <ServiceWorker />
       <Connection />

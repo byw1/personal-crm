@@ -3,6 +3,8 @@
 import { revalidatePath } from 'next/cache';
 import { searchIndex } from '@crm/db';
 import { db } from './db';
+import { filterFromQuery, pagePeople } from './people';
+import { parsePeopleQuery } from '@/lib/people-query';
 import { requireUser } from './session';
 import * as m from './model/mutations';
 import {
@@ -19,6 +21,7 @@ import {
   restoreSmartList,
   saveSmartList,
 } from './model/smart-lists';
+import { saveMenu } from './model/menu';
 import { rememberUndo, runUndo, type UndoResult } from './undo';
 import type { ActionState } from './actions';
 
@@ -87,6 +90,12 @@ export async function saveSmartListAction(
   revalidatePath('/people');
   revalidatePath('/lists');
   return { ok: true };
+}
+
+/** How many people a /people address matches, for the rules builder. */
+export async function countPeopleAction(query: string): Promise<number> {
+  await requireUser();
+  return pagePeople(filterFromQuery(parsePeopleQuery(query)), { offset: 0, limit: 0 }).total;
 }
 
 export async function renameSmartListAction(id: string, name: string): Promise<ActionState> {
@@ -171,4 +180,14 @@ export async function quickAddPerson(name: string): Promise<{ id?: string; error
     if (err instanceof m.InputError) return { error: err.message };
     throw err;
   }
+}
+
+// ─── Menu ─────────────────────────────────────────────────────────────────────
+
+/** Save the pinned sections (Settings → Menu). Returns what was kept. */
+export async function saveMenuAction(menu: string[]): Promise<string[]> {
+  await requireUser();
+  const saved = saveMenu(db(), menu);
+  revalidatePath('/', 'layout');
+  return saved;
 }

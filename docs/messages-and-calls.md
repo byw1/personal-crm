@@ -14,7 +14,7 @@ For people: open the Mac app, **Messages & Calls**, turn on Full Disk Access
 | -------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | Texts become touches | Person timelines, Today                | One "Texted" touch per person per day you sent them a message. Days only they wrote don't count (they're in Waiting on you).              |
 | Calls become touches | Person timelines                       | Each call or FaceTime that connected, with its length.                                                                                    |
-| Waiting on you       | Today (top 5), `/waiting` (`g w`)      | People whose last message or missed call, in the last 30 days, came after anything you sent, any touch you logged, and your last "Done".  |
+| Waiting on you       | Today (top 5), `/waiting` (`g y`)      | People whose last message or missed call, in the last 30 days, came after anything you sent, any touch you logged, and your last "Done".  |
 | Sort circles for me  | `/circles/suggest` (button on Circles) | Ranks everyone by days in touch (90 days and a year), message counts and call minutes, then suggests moves. Works from touches alone too. |
 | Text your CRM        | Suggestions → Texts to your CRM        | Notes you send yourself in Messages (after turning it on) arrive in the capture box, prefilled, to check and save.                        |
 

@@ -7,7 +7,7 @@ import { Empty, buttonClass, linkButtonClass } from '@/components/ui';
 export const metadata = { title: 'Duplicates' };
 
 /** Pairs shown at once; merging or dismissing brings up the next ones. */
-const SHOW = 50;
+const SHOW = 25;
 
 export default function DuplicatesPage() {
   const all = duplicateCandidates(db());

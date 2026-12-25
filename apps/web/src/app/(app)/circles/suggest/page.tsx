@@ -1,11 +1,14 @@
 import Link from 'next/link';
 import { db } from '@/server/db';
-import { suggestCircles } from '@/server/model/circle-suggest';
+import { groupMoves, suggestCircles } from '@/server/model/circle-suggest';
 import { CircleMoves } from '@/components/messages';
 import { Section, Tip } from '@/components/ui';
 
 export const metadata = { title: 'Sort circles for me' };
 export const dynamic = 'force-dynamic';
+
+/** People named in each circle's list; the rest move together as "and N more". */
+const SHOW = 40;
 
 /**
  * Circles from real behaviour: everyone you were in touch with this year,
@@ -14,16 +17,15 @@ export const dynamic = 'force-dynamic';
  */
 export default function SuggestCirclesPage() {
   const s = suggestCircles(db());
-  const order = new Map(s.tiers.map((t, i) => [t.id, i]));
-  const tierOf = (id: string | null) => (id ? (order.get(id) ?? 99) : 99);
-  const moves = s.moves.map((m) => ({
-    personId: m.personId,
-    name: m.name,
-    fromName: m.fromName,
-    toId: m.toId,
-    toName: m.toName,
-    why: m.why,
-    up: tierOf(m.toId) < tierOf(m.fromId),
+  const groups = groupMoves(s.moves, SHOW).map((g) => ({
+    ...g,
+    shown: g.shown.map(({ personId, name, fromName, why, up }) => ({
+      personId,
+      name,
+      fromName,
+      why,
+      up,
+    })),
   }));
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -53,7 +55,7 @@ export default function SuggestCirclesPage() {
           }
         />
       ) : null}
-      {moves.length === 0 ? (
+      {groups.length === 0 ? (
         <Section title="Nothing to move">
           <p className="text-sm text-neutral-500">
             {s.ranked
@@ -62,7 +64,7 @@ export default function SuggestCirclesPage() {
           </p>
         </Section>
       ) : (
-        <CircleMoves moves={moves} />
+        <CircleMoves groups={groups} />
       )}
     </div>
   );

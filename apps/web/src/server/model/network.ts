@@ -155,7 +155,32 @@ function addLink(
 /** Everything the network screens start from, in a handful of queries. */
 export function loadNetwork(db: Database, now = new Date()): NetworkBase {
   const rows = db
-    .select({ p: people, c: circles })
+    .select({
+      // Only what the network needs: whole rows take twice as long for everyone.
+      p: {
+        id: people.id,
+        firstName: people.firstName,
+        lastName: people.lastName,
+        nickname: people.nickname,
+        city: people.city,
+        region: people.region,
+        country: people.country,
+        latitude: people.latitude,
+        longitude: people.longitude,
+        cadenceDays: people.cadenceDays,
+        lastTouchAt: people.lastTouchAt,
+        snoozedUntil: people.snoozedUntil,
+        createdAt: people.createdAt,
+        starred: people.starred,
+        introducedById: people.introducedById,
+      },
+      c: {
+        id: circles.id,
+        name: circles.name,
+        color: circles.color,
+        cadenceDays: circles.cadenceDays,
+      },
+    })
     .from(people)
     .leftJoin(circles, eq(circles.id, people.circleId))
     .where(and(isNull(people.deletedAt), isNull(people.archivedAt)))
@@ -1032,7 +1057,13 @@ export function giftSources(db: Database, personId: string) {
 }
 
 /** Birthdays and anniversaries coming up, each with ideas from your notes. */
-export function occasions(db: Database, today: string, days = 45): Occasion[] {
+export function occasions(
+  db: Database,
+  today: string,
+  days = 45,
+  /** Which ones need gift ideas (each reads that person's notes): the ones on screen. */
+  withIdeas = { from: 0, count: OCCASION_IDEAS_CAP },
+): Occasion[] {
   const dates = upcomingDates(db, today, days).filter((d) => d.daysAway <= days);
   return dates.map((d, i) => {
     const age = d.kind === 'other' ? null : ageOn(d.year, d.nextYear);
@@ -1040,7 +1071,10 @@ export function occasions(db: Database, today: string, days = 45): Occasion[] {
       ...d,
       age,
       milestone: milestone(d.kind, age),
-      ideas: i < OCCASION_IDEAS_CAP ? giftIdeas(giftSources(db, d.person.id)) : [],
+      ideas:
+        i >= withIdeas.from && i < withIdeas.from + withIdeas.count
+          ? giftIdeas(giftSources(db, d.person.id))
+          : [],
     };
   });
 }

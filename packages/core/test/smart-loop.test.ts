@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  addDays,
   findLoops,
   fitCadence,
   isOverloaded,
@@ -86,6 +87,25 @@ describe('even out the load', () => {
       { id: 'c', from: '2026-12-17', to: '2026-12-18' },
       { id: 'd', from: '2026-12-17', to: '2026-12-19' },
     ]);
+  });
+
+  it('fills each day from the first with room, however many people there are', () => {
+    // The obvious (slow) way, to compare with: walk from each due day.
+    const days = Array.from({ length: 200 }, (_, i) => addDays(TODAY, i));
+    const items = Array.from({ length: 400 }, (_, i) => ({
+      id: `p${i}`,
+      dueOn: days[(i * 7) % 12 === 5 ? 0 : (i * i) % 14]!,
+    }));
+    const taken = new Map<string, number>();
+    const expected = items
+      .map((it, i) => ({ ...it, i }))
+      .sort((a, b) => a.dueOn.localeCompare(b.dueOn) || a.i - b.i)
+      .flatMap((it) => {
+        const to = days.slice(days.indexOf(it.dueOn)).find((d) => (taken.get(d) ?? 0) < 4)!;
+        taken.set(to, (taken.get(to) ?? 0) + 1);
+        return to === it.dueOn ? [] : [{ id: it.id, from: it.dueOn, to }];
+      });
+    expect(planLoad(items, TODAY, 4).moves).toEqual(expected);
   });
 
   it('only offers when today is well over', () => {

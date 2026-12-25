@@ -5,7 +5,13 @@ import { db } from './db';
 import { requireUser } from './session';
 import { rememberUndo, type UndoResult } from './undo';
 import { dismissWaiting, finishCapture, restoreWaiting } from './model/messages';
-import { applyCircleMoves, restoreCircles } from './model/circle-suggest';
+import {
+  applyCircleMoves,
+  restMoves,
+  restoreCircles,
+  suggestCircles,
+  type RestOfGroup,
+} from './model/circle-suggest';
 
 /** Waiting on you, circle suggestions, and texts to yourself. */
 
@@ -23,15 +29,24 @@ export async function dismissWaitingAction(personId: string): Promise<UndoResult
 
 const CIRCLE_PATHS = ['/circles', '/circles/suggest', '/people', '/'];
 
+/**
+ * Move the people ticked by name, and everyone behind a ticked "and N more"
+ * row (`rest`; `shown` is who was on screen, ticked or not).
+ */
 export async function applyCirclesAction(
   moves: { personId: string; circleId: string }[],
+  rest: RestOfGroup[] = [],
+  shown: string[] = [],
 ): Promise<UndoResult> {
   await requireUser();
-  if (!Array.isArray(moves) || moves.length === 0)
+  if (!Array.isArray(moves) || !Array.isArray(rest) || !Array.isArray(shown))
     return { message: 'Pick someone to move first.', undo: null };
   const clean = moves
     .filter((m) => m && typeof m.personId === 'string' && typeof m.circleId === 'string')
     .slice(0, 5000);
+  const others = rest.filter((r) => r && typeof r.toId === 'string' && typeof r.up === 'boolean');
+  if (others.length) clean.push(...restMoves(suggestCircles(db()).moves, others, shown));
+  if (!clean.length) return { message: 'Pick someone to move first.', undo: null };
   const before = applyCircleMoves(db(), clean);
   for (const p of CIRCLE_PATHS) revalidatePath(p);
   const n = before.length;

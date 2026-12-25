@@ -58,7 +58,14 @@ export function openSqliteReadonly(path: string): Sqlite.Database {
 
 /** Wrap an open SQLite connection in the typed Drizzle client. */
 export function createDb(sqlite: Sqlite.Database): Database {
-  return drizzle(sqlite, { schema, casing: 'snake_case' }) as Database;
+  const db = drizzle(sqlite, { schema, casing: 'snake_case' }) as Database;
+  // Take the write lock when a transaction starts, not at its first write. The
+  // web server and the jobs process both write: one that has already read when
+  // the other commits can't go on to write, and SQLite refuses it at once
+  // (SQLITE_BUSY_SNAPSHOT) instead of waiting for the busy timeout.
+  const transaction = db.transaction.bind(db);
+  db.transaction = (fn, config) => transaction(fn, { behavior: 'immediate', ...config });
+  return db;
 }
 
 /** The process-wide Drizzle client, opened on first use. */

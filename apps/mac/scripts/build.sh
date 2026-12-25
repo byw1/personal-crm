@@ -87,6 +87,7 @@ bundle_server() {
   trim_server "$OUT/server"
   test -f "$OUT/server/packages/db/dist/migrate.js"
   test -d "$OUT/server/apps/web/.next"
+  test -f "$OUT/server/apps/web/.next/jobs/jobs.mjs"
   test -f "$OUT/server/apps/web/node_modules/next/dist/bin/next"
 }
 

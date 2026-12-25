@@ -9,6 +9,7 @@ import {
   upgradeStatus,
   type BackupRun,
 } from '@crm/db';
+import { jobsStatus } from '../jobs/host';
 import { recentErrors, type LoggedError } from './errors';
 import {
   appCommit,
@@ -106,6 +107,7 @@ export function systemStatus() {
     previous: previousRelease(),
     supervisor: supervisorState(),
     update: updateStatus(),
+    jobs: jobsStatus(),
     node: process.version,
     platform: `${process.platform} ${process.arch}`,
     processUptimeSec: Math.round(process.uptime()),

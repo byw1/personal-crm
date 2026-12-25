@@ -8,8 +8,9 @@ import {
 } from '@crm/db';
 
 /**
- * Runs backups one at a time (the nightly timer, "Back up now" and restores
- * share this lock), and the nightly timer itself. State lives on globalThis
+ * Runs backups one at a time (the nightly timer and "Back up now" share this
+ * lock), and the nightly timer itself. Restores run in the web server with the
+ * jobs process stopped (server/jobs/host.ts), and take turns the same way. State lives on globalThis
  * because instrumentation and the app's routes load separate copies of this
  * module.
  */

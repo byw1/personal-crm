@@ -12,12 +12,16 @@ export const dynamic = 'force-dynamic';
 
 const small = `${quietButtonClass} !px-2.5 !py-1 !text-xs`;
 
+/** Emails on the page at once. */
+const SHOW = 40;
+
 /** Emails from people here that you haven't answered, newest first. */
 export default function EmailPage() {
   const d = db();
   const settings = getEmailSettings(d);
   const total = emailCount(d);
   const waiting = unansweredEmails(d, { days: 30 });
+  const shown = waiting.slice(0, SHOW);
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <header>
@@ -46,7 +50,7 @@ export default function EmailPage() {
       ) : (
         <Section title={`Waiting on your reply · ${waiting.length}`}>
           <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
-            {waiting.map((u) => (
+            {shown.map((u) => (
               <li key={u.id} data-nav-item className="flex items-start justify-between gap-3 py-3">
                 <div className="min-w-0 text-sm">
                   <p>
@@ -77,6 +81,12 @@ export default function EmailPage() {
               </li>
             ))}
           </ul>
+          {waiting.length > SHOW ? (
+            <p className="mt-3 text-xs text-neutral-500">
+              Showing the newest {SHOW} of {waiting.length}. The next ones come up as you clear
+              these.
+            </p>
+          ) : null}
         </Section>
       )}
     </div>

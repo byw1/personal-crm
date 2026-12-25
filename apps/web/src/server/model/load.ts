@@ -9,7 +9,7 @@ import { duePeople } from './today';
 import { startOfDay } from './mutations';
 
 /** How far ahead the plan looks, and so how far anyone can be pushed by people due later. */
-const HORIZON = 14;
+export const HORIZON = 14;
 
 export interface EvenOutPlan extends LoadPlan {
   dueToday: number;
@@ -17,9 +17,17 @@ export interface EvenOutPlan extends LoadPlan {
   names: Map<string, string>;
 }
 
-/** Who'd move where, most overdue (and starred) kept first. Changes nothing. */
-export function planEvenOut(db: Database, now: Date, today: string, perDay: number): EvenOutPlan {
-  const list = duePeople(db, now, { withinDays: HORIZON });
+/**
+ * Who'd move where, most overdue (and starred) kept first. Changes nothing.
+ * Pass `list` when the caller already has everyone due within `HORIZON` days.
+ */
+export function planEvenOut(
+  db: Database,
+  now: Date,
+  today: string,
+  perDay: number,
+  list = duePeople(db, now, { withinDays: HORIZON }),
+): EvenOutPlan {
   const items = list.map((p) => ({
     id: p.id,
     dueOn: p.dueInDays <= 0 ? today : addDays(today, p.dueInDays),

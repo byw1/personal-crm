@@ -22,7 +22,8 @@ import {
 import type { ActionState } from '@/server/actions';
 import { createSession, requireUser } from '@/server/session';
 import { enableTailscaleServe } from './access';
-import { backupNow, exclusive } from './backup-runner';
+import { runJob, withJobsStopped } from '../jobs/host';
+import { exclusive } from './backup-runner';
 import { runMode, runPaths } from './runtime';
 import { canUpdateInPlace, checkForUpdate, startUpdate } from './updates';
 import { listVersions, switchVersion } from './versions';
@@ -88,7 +89,7 @@ export async function setBackupPassphraseAction(
 
 export async function backupNowAction(): Promise<ActionState> {
   await requireUser();
-  const run = await backupNow('manual');
+  const run = await runJob('backup');
   revalidatePath('/settings', 'layout');
   return run.ok ? { ok: true } : { error: run.error ?? 'The backup failed.' };
 }
@@ -105,7 +106,7 @@ export async function restoreBackupAction(
   if (!found) return { error: 'That backup isn’t there any more.' };
   try {
     const passphrase = String(form.get('passphrase') ?? '') || undefined;
-    await exclusive(() => restoreFromBackup(found.file, { passphrase }));
+    await exclusive(() => withJobsStopped(() => restoreFromBackup(found.file, { passphrase })));
   } catch (err) {
     // A BackupPassphraseError's message asks for the passphrase; the form then shows a field.
     return { error: (err as Error).message };

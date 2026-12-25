@@ -23,7 +23,7 @@ function last(run: SyncRun | null, what: string) {
 
 /**
  * The review queue for what the Mac app reads from Apple Contacts and the
- * calendar. Nothing changes in the CRM until you say so here.
+ * calendar, and what comes in from Google Contacts. Nothing changes in the CRM until you say so here.
  */
 export default async function SuggestionsPage() {
   await requireUser();
@@ -50,22 +50,25 @@ export default async function SuggestionsPage() {
     {
       kind: 'contact_update',
       title: 'Details from Contacts',
-      hint: 'What Apple Contacts has that the CRM doesn’t. Filling in only adds; it never replaces.',
+      hint: 'What your address book has that the CRM doesn’t. Filling in only adds; it never replaces.',
     },
     {
       kind: 'contact_new',
       title: 'New from Contacts',
-      hint: 'People in Apple Contacts who aren’t here yet.',
+      hint: 'People in Apple or Google Contacts who aren’t here yet.',
     },
   ];
-  const neverSynced = !status.contacts && !status.calendar && all.length === 0 && !captures.length;
+  const neverSynced =
+    !status.contacts && !status.google && !status.calendar && all.length === 0 && !captures.length;
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <header>
         <h1 className="text-2xl font-semibold tracking-tight">Suggestions</h1>
         <p className="text-sm text-neutral-500">
-          {last(status.contacts, 'Contacts')} · {last(status.calendar, 'Calendar')}
+          {status.google && !status.contacts ? null : `${last(status.contacts, 'Contacts')} · `}
+          {status.google ? `${last(status.google, 'Google Contacts')} · ` : null}{' '}
+          {last(status.calendar, 'Calendar')}
         </p>
       </header>
 
@@ -76,6 +79,13 @@ export default async function SuggestionsPage() {
             Exchange: whatever you’ve added to Calendar) and suggest people to add, details to fill
             in, and meetings to log. Open the app, go to <strong>Contacts &amp; Calendar</strong>,
             and turn them on. Everything stays on your Mac.
+          </p>
+          <p className="mt-2 text-sm">
+            No Mac app? Connect{' '}
+            <Link href="/settings/google" className="underline">
+              Google Contacts
+            </Link>{' '}
+            directly.
           </p>
           <p className="mt-2 text-sm">
             To spot job changes and log emails, connect your mailbox in{' '}

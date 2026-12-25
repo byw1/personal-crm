@@ -82,3 +82,18 @@ again. The mailbox is opened read-only over TLS. Only emails with people in
 the CRM are kept, and only their headers, subject and a 200-character
 snippet; bodies are read in memory for the snippet and the job-change radar,
 then dropped. Disconnecting deletes the password and keeps what was logged.
+
+## Google Contacts
+
+Settings → Google Contacts signs in with OAuth (PKCE and a one-time `state`)
+through a client the owner makes in their own Google account, and asks only for
+`contacts.readonly`. The client secret and refresh token are encrypted like the
+email password and never sent back to the browser. The callback needs a signed-in
+session and a `state` this process handed out in the last ten minutes, so another
+site can't attach its own account. Disconnecting deletes the sign-in and asks
+Google to revoke it.
+
+## Imported files
+
+CSV, Excel, zip and WhatsApp files are opened in the browser. Zip entries are
+capped at 200 MB unpacked, and only the entry that's needed is read.

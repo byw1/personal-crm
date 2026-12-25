@@ -173,6 +173,13 @@ until a suggestion is accepted.
   `contact_new` links the card to null so it never comes back; a dismissed
   update comes back only when the card gains something new. Cards that leave
   Contacts drop their pending suggestions; nothing is ever deleted here.
+- **Google Contacts** (`server/google/`) goes through the same matching with
+  source `google-contacts`. The People API is read in full every hour (a page per
+  1,000 people), so there's no sync token to expire. Settings and the encrypted
+  sign-in live in app_settings `google`; after each read, `applyGoogleBook` accepts
+  what the owner said not to ask about. Accepting a `contact_new` first looks for
+  someone with the same email, phone or profile, so a person in both address books
+  is made once.
 - **Calendar.** A past, timed event whose guests include people here (by
   email), that you didn't decline and that has at most `maxAttendees` guests,
   becomes a `meeting` (accepting logs a `meet` or `video` touch at its start
@@ -182,6 +189,21 @@ until a suggestion is accepted.
   `<calendar id>@<start epoch>`, so each repeat of a repeating event counts.
 - Last-run summaries live in app_settings `sync.contacts.last` and
   `sync.calendar.last`. Merging people moves their links and suggestions.
+
+## Imported history
+
+`server/model/history-import.ts` logs WhatsApp chats and another CRM's activity
+file. Files are read in the browser (`whatsapp.ts`, `columns.ts`, `xlsx.ts` and
+`unzip.ts` in `@crm/core`); only the result is posted.
+
+- WhatsApp: one `text` touch per person per day you wrote something, one `call` or
+  `video` touch per call that connected. In a group, a day counts for each person
+  who wrote on a day you did.
+- Every touch has a key in `auto_touches` (source `whatsapp` or `history`), so the
+  same file twice adds nothing and a deleted touch stays deleted. Undo removes the
+  keys too.
+- `dropEvents` takes these touches and notes out of `events` in the same
+  transaction: rules and webhooks are about what happens now.
 
 ## Network
 

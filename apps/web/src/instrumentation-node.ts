@@ -8,6 +8,7 @@ import { startBackupSchedule } from './server/ops/backup-runner';
 import { startNotifySchedule } from './server/notify/runner';
 import { startNightlySchedule } from './server/ops/nightly-runner';
 import { startEmailSchedule } from './server/email/runner';
+import { startGoogleSchedule } from './server/google/runner';
 
 // Keep recent errors for Settings → Status.
 installErrorHook();
@@ -38,3 +39,6 @@ startPlatformSchedule();
 
 // Email auto-log, when a mailbox is connected (Settings → Email).
 startEmailSchedule();
+
+// Google Contacts, when it's connected (Settings → Google Contacts).
+startGoogleSchedule();

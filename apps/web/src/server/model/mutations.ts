@@ -12,6 +12,7 @@ import {
   contactMethods,
   emailPeople,
   eq,
+  events,
   externalLinks,
   importantDates,
   inArray,
@@ -768,6 +769,50 @@ function fillFromImport(db: Database, personId: string, c: ImportedContact, isNe
     if (!same) createNote(db, { body: c.note, personId });
   }
   if (c.groups.length) addPersonTags(db, [personId], c.groups);
+
+  const circleName = clean(c.circle);
+  if (circleName) {
+    const circle = db
+      .select({ id: circles.id })
+      .from(circles)
+      .where(sql`${circles.name} = ${circleName} collate nocase`)
+      .get();
+    if (!circle) addPersonTags(db, [personId], [circleName]);
+    else if (!person.circleId) setPersonCircle(db, personId, circle.id);
+  }
+  if (c.lastContact && parseDay(c.lastContact)) {
+    // Noon, so it's that day wherever it's read. Only if it's news.
+    const at = new Date(`${c.lastContact}T12:00:00`);
+    if (
+      at.getTime() <= Date.now() &&
+      !(person.lastTouchAt && +person.lastTouchAt >= +startOfDay(c.lastContact))
+    )
+      dropEvents(db, 'touch.logged', [
+        logTouch(db, {
+          personIds: [personId],
+          kind: 'other',
+          occurredAt: at,
+          body: 'Last in touch, from an import.',
+        }),
+      ]);
+  }
+}
+
+/**
+ * Keep imported history away from rules and webhooks: "when I log a touch"
+ * is about today, not a thousand conversations from last year. Call it in
+ * the transaction that logged them, before the rules can see them.
+ */
+export function dropEvents(
+  db: Database,
+  type: 'touch.logged' | 'note.created',
+  ids: string[],
+): void {
+  if (!ids.length || !db.select({ seq: events.seq }).from(events).limit(1).get()) return;
+  for (let i = 0; i < ids.length; i += 500)
+    db.delete(events)
+      .where(and(eq(events.type, type), inArray(events.subjectId, ids.slice(i, i + 500))))
+      .run();
 }
 
 /**

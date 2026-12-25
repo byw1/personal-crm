@@ -34,6 +34,10 @@ export interface ImportedContact {
   metOn: string | null;
   /** Labels or groups from the source app, kept as tags. */
   groups: string[];
+  /** A circle by name, from a matched-up column. No such circle: kept as a tag. */
+  circle?: string | null;
+  /** `YYYY-MM-DD` you were last in touch, from a matched-up column. */
+  lastContact?: string | null;
 }
 
 export type ImportFormat = 'vcard' | 'google' | 'linkedin' | 'csv';
@@ -42,7 +46,7 @@ export const IMPORT_FORMAT_LABELS: Record<ImportFormat, string> = {
   vcard: 'Apple Contacts (vCard)',
   google: 'Google Contacts (CSV)',
   linkedin: 'LinkedIn connections (CSV)',
-  csv: 'Spreadsheet (CSV)',
+  csv: 'Spreadsheet',
 };
 
 export const emptyContact = (): ImportedContact => ({
@@ -295,7 +299,7 @@ function fromGenericCsv(header: string[], rows: string[][]): ImportedContact[] {
 // ─── Detect and parse ─────────────────────────────────────────────────────────
 
 /** Find the header row (LinkedIn puts a few lines of notes above it). */
-function findHeader(rows: string[][]): number {
+export function findHeader(rows: string[][]): number {
   for (let i = 0; i < Math.min(rows.length, 15); i++) {
     const cells = rows[i]!.map((c) => c.trim().toLowerCase());
     const hasName = cells.some((c) =>

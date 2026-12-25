@@ -14,6 +14,7 @@ const TABS = [
   { href: '/settings/backups', label: 'Backups' },
   { href: '/settings/updates', label: 'Updates' },
   { href: '/settings/email', label: 'Email' },
+  { href: '/settings/google', label: 'Google Contacts' },
   { href: '/settings/ai', label: 'AI' },
   { href: '/settings/integrations', label: 'Integrations' },
   { href: '/settings/comms', label: 'Comms' },

@@ -22,6 +22,7 @@ const PAGES = [
   '/plan',
   '/data',
   '/import',
+  '/import/whatsapp',
   '/trash',
   '/settings',
   '/settings/sign-in',
@@ -46,6 +47,7 @@ const PAGES = [
   '/events',
   '/follow-ups',
   '/settings/email',
+  '/settings/google',
   '/email',
   '/settings/comms',
 ];

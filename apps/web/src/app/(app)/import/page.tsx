@@ -4,6 +4,7 @@ import { ImportFlow } from '@/components/import-flow';
 import { LoadSampleButton } from '@/components/onboarding';
 import { linkButtonClass } from '@/components/ui';
 import { requireUser } from '@/server/session';
+import { ImportTabs } from './import-tabs';
 
 export const metadata = { title: 'Import contacts' };
 
@@ -18,8 +19,8 @@ export default async function ImportPage({ searchParams }: { searchParams: Searc
         {welcome ? 'Bring in the people you already know' : 'Import contacts'}
       </h1>
       <p className="mb-6 mt-1 text-sm text-neutral-500">
-        From Apple Contacts, Google Contacts or LinkedIn. You’ll see everyone before anything is
-        saved, and people you already have are filled in, not copied.
+        From Apple Contacts, Google Contacts, LinkedIn, another CRM or any spreadsheet. You’ll see
+        everyone before anything is saved, and people you already have are filled in, not copied.
         {welcome ? (
           <>
             {' '}
@@ -37,6 +38,7 @@ export default async function ImportPage({ searchParams }: { searchParams: Searc
           </LoadSampleButton>
         </p>
       ) : null}
+      {welcome ? null : <ImportTabs active="/import" />}
       <ImportFlow circles={allCircles().map((c) => ({ id: c.id, name: c.name }))} />
     </div>
   );

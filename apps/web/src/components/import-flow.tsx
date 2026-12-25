@@ -4,12 +4,16 @@ import { useMemo, useState, useTransition } from 'react';
 import Link from 'next/link';
 import {
   IMPORT_FORMAT_LABELS,
-  parseContactsFile,
   combineContacts,
+  ZipError,
   type ImportFormat,
+  type ImportedContact,
+  type Sheet,
 } from '@crm/core/shared';
 import { previewImportAction, runImportAction, type ImportOutcome } from '@/server/data-actions';
 import type { ImportRow } from '@/server/model/imports';
+import { readImportFile } from '@/lib/import-file';
+import { ColumnMatcher } from './column-matcher';
 import { buttonClass, inputClass, linkButtonClass, quietButtonClass } from './ui';
 
 type Opt = { id: string; name: string };
@@ -19,22 +23,27 @@ const HOW_TO: { title: string; steps: string }[] = [
   {
     title: 'Apple Contacts (Mac)',
     steps:
-      'Open Contacts, click All Contacts, press ⌘A to select everyone, then File → Export → Export vCard… Choose the .vcf file below.',
+      'Open Contacts, click All Contacts, press ⌘A to select everyone, then File → Export → Export vCard… Choose the .vcf file above.',
   },
   {
     title: 'Apple Contacts (iCloud)',
     steps:
-      'On icloud.com/contacts, select all, click the share button, then Export vCard. Choose the .vcf file below.',
+      'On icloud.com/contacts, select all, click the share button, then Export vCard. Choose the .vcf file above.',
   },
   {
     title: 'Google Contacts',
     steps:
-      'On contacts.google.com, click Export in the sidebar, pick “Google CSV”, and choose the .csv file below.',
+      'On contacts.google.com, click Export in the sidebar, pick “Google CSV”, and choose the .csv file above.',
   },
   {
     title: 'LinkedIn',
     steps:
-      'LinkedIn → Settings → Data privacy → Get a copy of your data → Connections. LinkedIn emails a link; unzip it and choose Connections.csv below. LinkedIn only includes emails people chose to share.',
+      'LinkedIn → Settings → Data privacy → Get a copy of your data → Connections. LinkedIn emails a link; choose the .zip (or the Connections.csv in it) above. LinkedIn only includes emails people chose to share.',
+  },
+  {
+    title: 'Another CRM or a spreadsheet',
+    steps:
+      'Export your contacts as CSV or Excel from HubSpot, Pipedrive, Airtable, Notion or anything else. You’ll match its columns to ours next. A second file with your calls, meetings and notes works too: import the people first.',
   },
 ];
 
@@ -51,6 +60,8 @@ const PAGE = 200;
 export function ImportFlow({ circles }: { circles: Opt[] }) {
   const [fileName, setFileName] = useState<string | null>(null);
   const [format, setFormat] = useState<ImportFormat | null>(null);
+  const [sheets, setSheets] = useState<Sheet[] | null>(null);
+  const [matching, setMatching] = useState(false);
   const [rows, setRows] = useState<ImportRow[] | null>(null);
   const [actions, setActions] = useState<Action[]>([]);
   const [notes, setNotes] = useState<{ skipped: number; combined: number }>({
@@ -66,6 +77,8 @@ export function ImportFlow({ circles }: { circles: Opt[] }) {
   const [pending, start] = useTransition();
 
   const reset = () => {
+    setSheets(null);
+    setMatching(false);
     setRows(null);
     setFileName(null);
     setFormat(null);
@@ -74,17 +87,29 @@ export function ImportFlow({ circles }: { circles: Opt[] }) {
   };
 
   async function onFile(file: File) {
-    setError(null);
-    setDone(null);
-    const text = await file.text();
-    let parsed;
+    reset();
+    setFileName(file.name);
     try {
-      parsed = parseContactsFile(text);
-    } catch {
-      setError('That file couldn’t be read. Export a .vcf or .csv and try again.');
-      return;
+      const read = await readImportFile(file);
+      if (read.kind === 'whatsapp') {
+        setError('That’s a WhatsApp chat. Import it on the WhatsApp tab above.');
+        return;
+      }
+      setSheets(read.sheets);
+      if (read.kind === 'table') setMatching(true);
+      else preview(read.parsed.contacts, read.parsed.format, read.parsed.skipped);
+    } catch (err) {
+      setError(
+        err instanceof ZipError
+          ? err.message
+          : 'That file couldn’t be read. Export a .vcf, .csv or .xlsx and try again.',
+      );
     }
-    const contacts = combineContacts(parsed.contacts);
+  }
+
+  function preview(found: ImportedContact[], as: ImportFormat, skipped: number) {
+    setError(null);
+    const contacts = combineContacts(found);
     if (contacts.length === 0) {
       setError('No contacts with a name or email were found in that file.');
       return;
@@ -92,12 +117,13 @@ export function ImportFlow({ circles }: { circles: Opt[] }) {
     start(async () => {
       try {
         const plan = await previewImportAction(contacts);
-        setFileName(file.name);
-        setFormat(parsed.format);
+        setFormat(as);
         setRows(plan);
+        setMatching(false);
         setActions(plan.map((r) => r.action));
-        setNotes({ skipped: parsed.skipped, combined: parsed.contacts.length - contacts.length });
-        setTag(DEFAULT_TAG[parsed.format]);
+        setNotes({ skipped, combined: found.length - contacts.length });
+        setTag(DEFAULT_TAG[as]);
+        setFilter('all');
         setShown(PAGE);
       } catch (e) {
         setError((e as Error).message || 'Something went wrong reading that file.');
@@ -174,6 +200,25 @@ export function ImportFlow({ circles }: { circles: Opt[] }) {
     );
   }
 
+  if (matching && sheets) {
+    return (
+      <div className="space-y-4">
+        <ColumnMatcher
+          fileName={fileName ?? ''}
+          sheets={sheets}
+          pending={pending}
+          onContacts={(contacts, skipped) => preview(contacts, 'csv', skipped)}
+          onReset={reset}
+        />
+        {error ? (
+          <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+            {error}
+          </p>
+        ) : null}
+      </div>
+    );
+  }
+
   if (!rows) {
     return (
       <div className="space-y-6">
@@ -186,11 +231,13 @@ export function ImportFlow({ circles }: { circles: Opt[] }) {
             if (f) void onFile(f);
           }}
         >
-          <span className="font-medium">{pending ? 'Reading…' : 'Choose a .vcf or .csv file'}</span>
+          <span className="font-medium">
+            {pending ? 'Reading…' : 'Choose a .vcf, .csv or .xlsx file'}
+          </span>
           <span className="mt-1 text-sm text-neutral-500">or drop it here</span>
           <input
             type="file"
-            accept=".vcf,.vcard,.csv,text/vcard,text/csv"
+            accept=".vcf,.vcard,.csv,.tsv,.xlsx,.zip,text/vcard,text/csv"
             className="sr-only"
             disabled={pending}
             onChange={(e) => {
@@ -236,9 +283,23 @@ export function ImportFlow({ circles }: { circles: Opt[] }) {
             {notes.skipped ? ` · ${notes.skipped} with no name skipped` : ''}
           </span>
         </p>
-        <button type="button" onClick={reset} className={linkButtonClass}>
-          Choose a different file
-        </button>
+        <span className="flex gap-3">
+          {sheets?.length ? (
+            <button
+              type="button"
+              onClick={() => {
+                setRows(null);
+                setMatching(true);
+              }}
+              className={linkButtonClass}
+            >
+              Match the columns
+            </button>
+          ) : null}
+          <button type="button" onClick={reset} className={linkButtonClass}>
+            Choose a different file
+          </button>
+        </span>
       </div>
 
       <div className="flex flex-wrap gap-1 text-xs">

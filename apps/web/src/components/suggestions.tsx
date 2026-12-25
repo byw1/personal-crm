@@ -19,6 +19,7 @@ import { buttonClass, inputClass, quietButtonClass } from './ui';
 
 export interface SuggestionView {
   id: string;
+  source: string;
   kind: SuggestionKind;
   personId: string | null;
   personName: string | null;
@@ -187,6 +188,9 @@ export function SuggestionCard({ s }: { s: SuggestionView }) {
           </p>
         )}
         <Details c={p} />
+        {s.source === 'google-contacts' ? (
+          <p className="mt-1 text-xs text-neutral-500">From Google Contacts</p>
+        ) : null}
       </div>
       <div className="flex shrink-0 gap-2">
         <UndoButton action={() => acceptSuggestionAction(s.id)} className={primary}>

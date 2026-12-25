@@ -44,7 +44,7 @@ import { upcomingDates } from '../model/today';
 import { canUndo, rememberUndo, runUndo } from '../undo';
 import { peopleJson, remindersJson } from './data';
 import * as ops from './ops';
-import { isVisiblePerson } from './private';
+import { isVisibleNote, isVisiblePerson, isVisibleTouch } from './private';
 
 /**
  * The tools that let Claude do the daily work, not just look things up: plan
@@ -145,13 +145,20 @@ export function filteredIds(db: Database, a: Args): string[] | null {
 
 // ─── The week plan ───────────────────────────────────────────────────────────
 
+/** Someone Claude may be told about: not private, and not in the trash. */
+const canShow = (db: Database, id: string) =>
+  isVisiblePerson(db, id) &&
+  !!db
+    .select({ id: people.id })
+    .from(people)
+    .where(and(eq(people.id, id), isNull(people.deletedAt)))
+    .get();
+
 /** The plan as a key may see it. */
 function planJson(db: Database, plan: WeekPlan) {
-  const items = plan.items.filter((i) => isVisiblePerson(db, i.personId));
+  const items = plan.items.filter((i) => canShow(db, i.personId));
   const dinner =
-    plan.dinner && plan.dinner.people.every((p) => isVisiblePerson(db, p.personId))
-      ? plan.dinner
-      : null;
+    plan.dinner && plan.dinner.people.every((p) => canShow(db, p.personId)) ? plan.dinner : null;
   return {
     days: plan.days.map((day) => ({ day, name: dayName(day) })),
     approved: !!plan.approvedAt,
@@ -241,7 +248,7 @@ const PLAN_TOOLS: Tool[] = [
         if (typeof raw.included === 'boolean') it.include = raw.included;
       }
       let dinner = plan.dinner;
-      if (dinner && dinner.people.every((p) => isVisiblePerson(db, p.personId))) {
+      if (dinner && dinner.people.every((p) => canShow(db, p.personId))) {
         dinner = {
           ...dinner,
           invite: ops.str(a.dinner_invite) ? clip(ops.str(a.dinner_invite), 2000) : dinner.invite,
@@ -271,7 +278,13 @@ const PLAN_TOOLS: Tool[] = [
       const today = todayIn();
       const plan = currentPlan(db, today);
       if (plan.approvedAt) throw new m.InputError('This week’s plan is already approved.');
-      const res = approvePlan(db, plan, today);
+      // Only what get_week_plan shows. Anyone left out stays due on Today.
+      const seen = {
+        ...plan,
+        items: plan.items.map((i) => ({ ...i, include: i.include && canShow(db, i.personId) })),
+        dinner: plan.dinner?.people.every((p) => canShow(db, p.personId)) ? plan.dinner : null,
+      };
+      const res = approvePlan(db, seen, today);
       return { textsSavedAsDrafts: res.drafts, dinnerReminder: res.dinner, sent: 0, page: '/send' };
     },
   },
@@ -294,7 +307,7 @@ const TEXT_TOOLS: Tool[] = [
         .where(eq(outbox.status, 'draft'))
         .orderBy(outbox.planDay)
         .all()
-        .filter(({ p }) => isVisiblePerson(db, p.id))
+        .filter(({ p }) => canShow(db, p.id))
         .map(({ o, p }) => ({
           id: o.id,
           person: { id: p.id, name: fullName(p) },
@@ -366,8 +379,7 @@ const TEXT_TOOLS: Tool[] = [
         .from(outbox)
         .where(and(eq(outbox.id, ops.str(a.id)), eq(outbox.status, 'draft')))
         .get();
-      if (!row || !isVisiblePerson(db, row.personId))
-        throw new ops.NotFound('No draft with that id.');
+      if (!row || !canShow(db, row.personId)) throw new ops.NotFound('No draft with that id.');
       db.update(outbox).set({ status: 'cancelled' }).where(eq(outbox.id, row.id)).run();
       return { discarded: true };
     },
@@ -376,8 +388,13 @@ const TEXT_TOOLS: Tool[] = [
 
 // ─── Notes and open loops ────────────────────────────────────────────────────
 
-/** Everyone a note or touch is about, so one hidden person hides it all. */
-const allVisible = (db: Database, ids: string[]) => ids.every((id) => isVisiblePerson(db, id));
+const allShown = (db: Database, ids: string[]) => ids.every((id) => canShow(db, id));
+
+const noteShown = (db: Database, id: string, personId: string | null) =>
+  isVisibleNote(db, id) && (!personId || canShow(db, personId));
+
+const touchShown = (db: Database, id: string) =>
+  isVisibleTouch(db, id) && peopleOnTouch(db, id).some((p) => canShow(db, p));
 
 const peopleOnNote = (db: Database, id: string, personId: string | null): string[] => [
   ...(personId ? [personId] : []),
@@ -400,7 +417,7 @@ const peopleOnTouch = (db: Database, id: string): string[] =>
 
 function loopJson(db: Database) {
   return listOpenLoops(db)
-    .filter((l) => !l.person || isVisiblePerson(db, l.person.id))
+    .filter((l) => !l.person || canShow(db, l.person.id))
     .filter((l) => sourceVisible(db, l.id))
     .map((l) => ({
       id: l.id,
@@ -417,8 +434,7 @@ function sourceVisible(db: Database, loopId: string): boolean {
     .prepare('select source_kind as kind, source_id as id from open_loops where id = ?')
     .get(loopId) as { kind: 'note' | 'touch'; id: string } | undefined;
   if (!l) return false;
-  const ids = l.kind === 'note' ? peopleOnNote(db, l.id, null) : peopleOnTouch(db, l.id);
-  return allVisible(db, ids);
+  return l.kind === 'note' ? noteShown(db, l.id, null) : touchShown(db, l.id);
 }
 
 const LOOP_TOOLS: Tool[] = [
@@ -452,6 +468,7 @@ const LOOP_TOOLS: Tool[] = [
           kind: 'note',
           at: x.createdAt,
           body: x.body,
+          personId: x.personId,
           ids: [...new Set(peopleOnNote(db, x.id, x.personId))],
         }));
       const fromTouches = db
@@ -467,11 +484,14 @@ const LOOP_TOOLS: Tool[] = [
           kind: x.kind as string,
           at: x.occurredAt,
           body: x.body!,
+          personId: null,
           ids: peopleOnTouch(db, x.id),
         }));
       return {
         entries: [...fromNotes, ...fromTouches]
-          .filter((e) => allVisible(db, e.ids))
+          .filter((e) =>
+            e.kind === 'note' ? noteShown(db, e.id, e.personId) : touchShown(db, e.id),
+          )
           .sort((x, y) => +y.at - +x.at)
           .slice(0, limit)
           .map((e) => ({
@@ -506,12 +526,7 @@ const LOOP_TOOLS: Tool[] = [
       const limit = Math.min(Math.max(Number(a.limit) || 30, 1), 60);
       return {
         results: searchByTerms(db, terms.slice(0, 40), limit)
-          .filter((h) =>
-            allVisible(
-              db,
-              h.people.map((p) => p.id),
-            ),
-          )
+          .filter((h) => (h.kind === 'note' ? noteShown(db, h.id, null) : touchShown(db, h.id)))
           .map((h) => ({
             id: h.id,
             kind: h.kind,
@@ -564,7 +579,8 @@ const LOOP_TOOLS: Tool[] = [
             .where(and(eq(touches.id, id), isNull(touches.deletedAt)))
             .get();
       const ids = note ? peopleOnNote(db, id, note.personId) : touch ? peopleOnTouch(db, id) : [];
-      if ((!note && !touch) || !allVisible(db, ids)) {
+      const shown = note ? noteShown(db, id, note.personId) : !!touch && touchShown(db, id);
+      if (!shown) {
         throw new ops.NotFound('No note or touch with that id.');
       }
       const added = saveLoops(db, [
@@ -641,7 +657,7 @@ const ATTENTION_TOOLS: Tool[] = [
     inputSchema: { type: 'object', properties: {} },
     run: (db) => ({
       waiting: waitingOnYou(db, new Date(), { limit: 100 })
-        .filter((w) => isVisiblePerson(db, w.personId))
+        .filter((w) => canShow(db, w.personId))
         .map((w) => ({
           person: { id: w.personId, name: w.name },
           at: w.at.toISOString(),
@@ -658,7 +674,7 @@ const ATTENTION_TOOLS: Tool[] = [
     inputSchema: { type: 'object', properties: { days: n('How far ahead. Default 30.') } },
     run: (db, a) => ({
       dates: upcomingDates(db, todayIn(), Math.min(Math.max(Number(a.days) || 30, 0), 366))
-        .filter((d) => isVisiblePerson(db, d.person.id))
+        .filter((d) => canShow(db, d.person.id))
         .map((d) => ({
           person: { id: d.person.id, name: d.person.name },
           kind: d.kind,
@@ -678,7 +694,7 @@ const ATTENTION_TOOLS: Tool[] = [
     run: (db) => ({
       meetings: meetingsToDebrief(db)
         .filter((x) =>
-          allVisible(
+          allShown(
             db,
             x.people.map((p) => p.id),
           ),
@@ -706,7 +722,7 @@ const ATTENTION_TOOLS: Tool[] = [
     },
     run: (db, a) => ({
       followUps: followUpQueue(db, todayIn(), { aheadDays: Math.max(Number(a.ahead_days ?? 3), 0) })
-        .filter((f) => isVisiblePerson(db, f.person.id))
+        .filter((f) => canShow(db, f.person.id))
         .map((f) => ({
           reminderId: f.reminderId,
           person: { id: f.person.id, name: f.person.name },
@@ -733,7 +749,7 @@ const TIDY_TOOLS: Tool[] = [
       const found = cleanupFindings(db, new Date(), todayIn());
       return {
         duplicates: duplicateCandidates(db)
-          .filter((d) => allVisible(db, [d.a, d.b]))
+          .filter((d) => allShown(db, [d.a, d.b]))
           .slice(0, 100)
           .map((d) => ({
             keep: { id: d.people[0].id, name: d.people[0].name, details: d.people[0].details },
@@ -743,7 +759,7 @@ const TIDY_TOOLS: Tool[] = [
                 (x.keepId === d.a && x.dropId === d.b) || (x.keepId === d.b && x.dropId === d.a),
             ),
           })),
-        neverInTouch: found.stalePeople.filter((p) => isVisiblePerson(db, p.id)).slice(0, 200),
+        neverInTouch: found.stalePeople.filter((p) => canShow(db, p.id)).slice(0, 200),
         oldReminders: remindersJson(db, { ids: found.staleReminders.map((r) => r.id) }),
       };
     },
@@ -883,7 +899,7 @@ const BULK_TOOLS: Tool[] = [
         picked.length
           ? [...new Set(picked.map((p) => ops.whoIs(db, p)))]
           : resolveTarget(db, cmd.target, new Date(), { archived: cmd.verb === 'unarchive' })
-      ).filter((id) => isVisiblePerson(db, id));
+      ).filter((id) => canShow(db, id));
       const names = peopleJson(db, ids.slice(0, 50)).map((p) => ({ id: p.id, name: p.name }));
       if (a.apply !== true) {
         return {

@@ -231,6 +231,19 @@ describe('tokens', () => {
     const old = connect();
     expect(() => refresh(old.tokens.refresh_token, Date.now() + 91 * 864e5)).toThrow();
   });
+
+  it('moves its end date each time it is used, and obeys it', () => {
+    const { tokens } = connect();
+    const day60 = Date.now() + 60 * 864e5;
+    const next = refresh(tokens.refresh_token, day60);
+    expect(+listConnections(db)[0]!.expiresAt!).toBeGreaterThan(day60 + 89 * 864e5);
+    // Still good for the hour, but the connection itself has run out.
+    db.update(apiKeys)
+      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .run();
+    expect(authenticate(mcpRequest(next.access_token), { mcp: true }).ok).toBe(false);
+    expect(() => refresh(next.refresh_token)).toThrow(/ended/);
+  });
 });
 
 describe('the MCP address', () => {

@@ -7,8 +7,10 @@ import {
   backupDir,
   backupHistory,
   checkBackupDir,
+  createShortCode,
   getDb,
   listBackups,
+  ownerAccount,
   restoreFromBackup,
   saveBackupConfig,
 } from '@crm/db';
@@ -48,6 +50,7 @@ export const dynamic = 'force-dynamic';
  *   GET  status            version, service, database, disks, backups, errors
  *   GET  access            addresses (LAN, crm.local, Tailscale)
  *   POST tailscale         `tailscale serve --bg <port>`
+ *   POST password/code     a 15-minute code for setting a new password at /recover
  *   GET  backups           settings, history and the list of backups
  *   PUT  backups           { dir, keep, hour, enabled }
  *   POST backups/run       back up now
@@ -163,6 +166,11 @@ export async function POST(req: Request, { params }: Ctx) {
     case 'tailscale': {
       const error = await enableTailscaleServe();
       return error ? fail(error) : Response.json({ ok: true });
+    }
+    case 'password/code': {
+      const owner = ownerAccount(getDb());
+      if (!owner) return fail('There is no account yet. Open the CRM to create one.');
+      return Response.json({ code: createShortCode(getDb(), owner.id, 'machine') });
     }
     case 'versions/switch': {
       const { version } = (await req.json().catch(() => ({}))) as { version?: unknown };

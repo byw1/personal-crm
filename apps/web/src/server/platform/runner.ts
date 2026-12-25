@@ -1,5 +1,7 @@
-import { getDb, getSetting, setSetting, type Database } from '@crm/db';
+import { getDb, getSetting, pruneRecoveryCodes, setSetting, type Database } from '@crm/db';
+import { pruneSecurity } from '../model/security-log';
 import { eventJson, eventsAfter, latestEventSeq, pruneEvents } from './events';
+import { isVisibleEvent } from './private';
 import { runRulesForEvent } from './rules';
 import { enqueueEvent, pruneDeliveries, sendDueDeliveries, type Fetch } from './webhooks';
 
@@ -35,7 +37,7 @@ export function processEvents(db: Database, now = new Date(), batch = 200): numb
         console.error('[rules] failed on event', e.seq, err);
       }
       try {
-        enqueueEvent(db, eventJson(db, e), now);
+        if (isVisibleEvent(db, e)) enqueueEvent(db, eventJson(db, e), now);
       } catch (err) {
         console.error('[webhooks] could not queue event', e.seq, err);
       }
@@ -55,6 +57,8 @@ export async function platformTick(db: Database, fetchFn: Fetch, now = new Date(
   if (now.getTime() - last > 3_600_000) {
     pruneEvents(db, now.getTime());
     pruneDeliveries(db, now.getTime());
+    pruneSecurity(db, now.getTime());
+    pruneRecoveryCodes(db, now);
     setSetting(db, PRUNE_KEY, now.getTime());
   }
 }

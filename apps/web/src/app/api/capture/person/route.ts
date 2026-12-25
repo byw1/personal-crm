@@ -12,10 +12,11 @@ export const dynamic = 'force-dynamic';
  * Someone you already have (same email, phone or profile) is filled in, not copied.
  */
 export async function POST(req: Request) {
-  if (!(await captureAllowed(req))) return unauthorized();
+  const caller = await captureAllowed(req);
+  if (!caller) return unauthorized();
   const body = await readBody(req);
   try {
-    const res = capturePerson(body);
+    const res = capturePerson({ ...body, byKey: caller === 'key' });
     const url = new URL(`/people/${res.id}`, req.url).toString();
     return Response.json(
       { ...res, url, message: res.created ? `Added ${res.name}.` : `Updated ${res.name}.` },

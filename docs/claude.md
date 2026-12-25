@@ -64,11 +64,12 @@ it stays off otherwise.
 - Text in the CRM (notes, transcripts) can come from other people, so tools
   return it as data and prompts never ask Claude to follow it.
 - **Sign-in** is OAuth with PKCE (`server/platform/oauth.ts`). A connection is an
-  ordinary `api_keys` row. Access tokens last an hour and refresh tokens 90 days
-  from last use; using an old one again disconnects it. Answers only go to
+  ordinary `api_keys` row. Access tokens last an hour. The connection's `expires_at`
+  moves to 90 days ahead each time it's used, so an unused one ends by itself; using an old one again disconnects it. Answers only go to
   Claude's own address or to an app on this computer.
 - **The Desktop file** (`server/platform/desktop.ts`) is an `.mcpb` with a small
   dependency-free proxy and a one-time code. The code is swapped for a key on
-  first start, so the download itself holds no key.
+  first start, so the download itself holds no key. That key lasts 90 days;
+  the CRM warns you a week before and **Renew** keeps it going.
 
 Tests: `apps/web/test/claude-tools.test.ts`, `connect.test.ts`, `e2e/claude.e2e.ts`.

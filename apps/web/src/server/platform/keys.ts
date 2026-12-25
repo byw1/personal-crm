@@ -18,6 +18,9 @@ export interface ApiKeyInfo {
   prefix: string;
   scope: KeyScope;
   lastUsedAt: Date | null;
+  /** Null: never expires. */
+  expiresAt: Date | null;
+  lifetimeDays: number | null;
   createdAt: Date;
 }
 
@@ -30,11 +33,34 @@ function newPrefix(): string {
   return [...bytes].map((b) => PREFIX_ALPHABET[b % PREFIX_ALPHABET.length]).join('');
 }
 
-/** Make a key. The full key is returned once and never again. */
+/** What the form offers; null is "never". */
+export const KEY_LIFETIMES = [30, 90, 365, null] as const;
+export const DEFAULT_KEY_DAYS = 90;
+const DAY = 86_400_000;
+
+function checkLifetime(days: number | null): number | null {
+  if (days === null) return null;
+  if (!Number.isInteger(days) || days < 1 || days > 3650) {
+    throw new InputError('A key lasts between 1 day and 10 years.');
+  }
+  return days;
+}
+
+const expiryFrom = (days: number | null, now: Date) =>
+  days === null ? null : new Date(now.getTime() + days * DAY);
+
+/**
+ * Make a key. The full key is returned once and never again. It lasts 90
+ * days unless told otherwise; `expiresInDays: null` never expires.
+ */
 export function createApiKey(
   db: Database,
-  input: { name: string; scope?: KeyScope },
+  input: { name: string; scope?: KeyScope; expiresInDays?: number | null },
+  now = new Date(),
 ): { id: string; key: string; prefix: string } {
+  const lifetimeDays = checkLifetime(
+    input.expiresInDays === undefined ? DEFAULT_KEY_DAYS : input.expiresInDays,
+  );
   const name = input.name.trim().slice(0, 80);
   if (!name) throw new InputError('Give the key a name, like “Zapier” or “Claude”.');
   const scope: KeyScope = input.scope === 'read' ? 'read' : 'write';
@@ -42,7 +68,14 @@ export function createApiKey(
   const key = `crm_${prefix}_${randomBytes(24).toString('base64url')}`;
   const id = db
     .insert(apiKeys)
-    .values({ name, prefix, scope, keyHash: hashKey(key) })
+    .values({
+      name,
+      prefix,
+      scope,
+      keyHash: hashKey(key),
+      lifetimeDays,
+      expiresAt: expiryFrom(lifetimeDays, now),
+    })
     .returning({ id: apiKeys.id })
     .get().id;
   return { id, key, prefix };
@@ -56,6 +89,8 @@ export function listApiKeys(db: Database): ApiKeyInfo[] {
       prefix: apiKeys.prefix,
       scope: apiKeys.scope,
       lastUsedAt: apiKeys.lastUsedAt,
+      expiresAt: apiKeys.expiresAt,
+      lifetimeDays: apiKeys.lifetimeDays,
       createdAt: apiKeys.createdAt,
     })
     .from(apiKeys)
@@ -64,15 +99,49 @@ export function listApiKeys(db: Database): ApiKeyInfo[] {
     .all();
 }
 
-export function revokeApiKey(db: Database, id: string): void {
-  db.update(apiKeys).set({ revokedAt: new Date() }).where(eq(apiKeys.id, id)).run();
+/** Turn a key off for good. Returns its name. */
+export function revokeApiKey(db: Database, id: string): string | null {
+  return (
+    db
+      .update(apiKeys)
+      .set({ revokedAt: new Date() })
+      .where(and(eq(apiKeys.id, id), isNull(apiKeys.revokedAt)))
+      .returning({ name: apiKeys.name })
+      .get()?.name ?? null
+  );
 }
 
-/** The key in `Authorization: Bearer …` (or `X-API-Key`), if it's live. */
-export function verifyApiKey(
-  db: Database,
-  headers: Headers,
-): { id: string; name: string; scope: KeyScope } | null {
+/**
+ * Give a key its full time again, counted from now. The key itself stays the
+ * same, so whatever uses it carries on (or starts working again).
+ */
+export function renewApiKey(db: Database, id: string, now = new Date()): string {
+  const row = db
+    .select()
+    .from(apiKeys)
+    .where(and(eq(apiKeys.id, id), isNull(apiKeys.revokedAt)))
+    .get();
+  if (!row) throw new InputError('That key was revoked. Make a new one.');
+  if (row.expiresAt) {
+    db.update(apiKeys)
+      .set({ expiresAt: expiryFrom(row.lifetimeDays ?? DEFAULT_KEY_DAYS, now) })
+      .where(eq(apiKeys.id, id))
+      .run();
+  }
+  return row.name;
+}
+
+/** Does this key still work? Every way of signing in with a key must ask. */
+export function keyState(
+  row: Pick<typeof apiKeys.$inferSelect, 'revokedAt' | 'expiresAt'>,
+  now = new Date(),
+): 'live' | 'expired' | 'revoked' {
+  if (row.revokedAt) return 'revoked';
+  return row.expiresAt && row.expiresAt <= now ? 'expired' : 'live';
+}
+
+/** The `api_keys` row for `Authorization: Bearer …` (or `X-API-Key`), whatever its state. */
+export function findApiKey(db: Database, headers: Headers): typeof apiKeys.$inferSelect | null {
   const raw =
     headers.get('authorization')?.match(/^Bearer\s+(\S+)$/i)?.[1] ??
     headers.get('x-api-key')?.trim() ??
@@ -81,12 +150,16 @@ export function verifyApiKey(
   const granted = raw.startsWith('crmat_') ? keyIdForAccessToken(db, raw) : null;
   if (!granted && !/^crm_[a-z0-9]{8}_[A-Za-z0-9_-]{20,}$/.test(raw)) return null;
   const match = granted ? eq(apiKeys.id, granted) : eq(apiKeys.keyHash, hashKey(raw));
-  const row = db
-    .select()
-    .from(apiKeys)
-    .where(and(match, isNull(apiKeys.revokedAt)))
-    .get();
-  if (!row) return null;
+  return db.select().from(apiKeys).where(match).get() ?? null;
+}
+
+/** The key sent with a request, if it's live. */
+export function verifyApiKey(
+  db: Database,
+  headers: Headers,
+): { id: string; name: string; scope: KeyScope } | null {
+  const row = findApiKey(db, headers);
+  if (!row || keyState(row) !== 'live') return null;
   // "Last used" to the minute is plenty; don't write on every call.
   if (!row.lastUsedAt || Date.now() - row.lastUsedAt.getTime() > 60_000) {
     db.update(apiKeys).set({ lastUsedAt: new Date() }).where(eq(apiKeys.id, row.id)).run();

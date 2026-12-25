@@ -1,7 +1,9 @@
+import { fullName } from '@crm/core/shared';
 import { Integrations } from '@/components/integrations';
 import { db } from '@/server/db';
 import { requireUser } from '@/server/session';
 import { siteOrigin } from '@/server/site-origin';
+import { privatePeople } from '@/server/platform/private';
 import { EVENT_TYPES } from '@/server/platform/events';
 import { listApiKeys } from '@/server/platform/keys';
 import { listWebhooks, recentDeliveries } from '@/server/platform/webhooks';
@@ -16,6 +18,7 @@ export default async function IntegrationsPage() {
   const keys = listApiKeys(db()).map((k) => ({
     ...k,
     lastUsedAt: k.lastUsedAt?.toISOString() ?? null,
+    expiresAt: k.expiresAt?.toISOString() ?? null,
     createdAt: k.createdAt.toISOString(),
   }));
   const hooks = listWebhooks(db()).map((w) => ({
@@ -34,6 +37,7 @@ export default async function IntegrationsPage() {
       origin={origin}
       keys={keys}
       hooks={hooks}
+      privatePeople={privatePeople(db()).map((p) => ({ id: p.id, name: fullName(p) }))}
       eventTypes={EVENT_TYPES.map((e) => ({ type: e.type, label: e.label }))}
     />
   );

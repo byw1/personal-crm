@@ -21,12 +21,14 @@ import {
   touches,
   type Database,
 } from '@crm/db';
+import { visibleNote, visiblePerson, visibleReminder, visibleTouch } from './private';
 import { effectiveCadence, fullName, normalizeContact, touchHealth } from '@crm/core/shared';
 
 /**
  * Read side of the public API, the MCP server and webhooks: plain JSON shapes
  * that stay stable, whatever the pages do. Every function takes the database,
- * so tests run them against an in-memory one.
+ * so tests run them against an in-memory one. Private people, and whatever
+ * involves them, never come out of here (see ./private.ts).
  */
 
 export interface PersonJson {
@@ -60,7 +62,7 @@ export interface PersonJson {
 
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
 
-/** Full JSON for these people, in the order given. Trashed people are left out. */
+/** Full JSON for these people, in the order given. Trashed and private people are left out. */
 export function peopleJson(db: Database, ids: string[]): PersonJson[] {
   if (ids.length === 0) return [];
   const out: PersonJson[] = [];
@@ -76,7 +78,7 @@ function peopleChunk(db: Database, ids: string[]): PersonJson[] {
     .select({ p: people, c: circles })
     .from(people)
     .leftJoin(circles, eq(circles.id, people.circleId))
-    .where(and(inArray(people.id, ids), isNull(people.deletedAt)))
+    .where(and(inArray(people.id, ids), isNull(people.deletedAt), visiblePerson))
     .all();
   const contactRows = db
     .select()
@@ -161,7 +163,7 @@ export function listPeopleJson(
 ): { people: PersonJson[]; total: number } {
   const limit = Math.min(Math.max(q.limit ?? 50, 1), 200);
   const offset = Math.max(q.offset ?? 0, 0);
-  const conds = [isNull(people.deletedAt)];
+  const conds = [isNull(people.deletedAt), visiblePerson];
   if (!q.includeArchived) conds.push(isNull(people.archivedAt));
   let order: string[] | null = null;
   if (q.q?.trim()) {
@@ -228,6 +230,7 @@ export function findPersonByContact(
       .where(
         and(
           isNull(people.deletedAt),
+          visiblePerson,
           inArray(contactMethods.kind, kinds as ('url' | 'social' | 'email' | 'phone')[]),
           eq(contactMethods.normalized, want),
         ),
@@ -250,7 +253,7 @@ export function touchesJson(
   db: Database,
   q: { personId?: string; since?: Date; ids?: string[]; limit?: number },
 ): TouchJson[] {
-  const conds = [isNull(touches.deletedAt)];
+  const conds = [isNull(touches.deletedAt), visibleTouch];
   if (q.since) conds.push(sql`${touches.occurredAt} >= ${q.since.getTime()}`);
   if (q.ids) {
     if (!q.ids.length) return [];
@@ -306,7 +309,7 @@ export function notesJson(
   db: Database,
   q: { personId?: string; ids?: string[]; limit?: number },
 ): NoteJson[] {
-  const conds = [isNull(notes.deletedAt)];
+  const conds = [isNull(notes.deletedAt), visibleNote];
   if (q.personId) conds.push(eq(notes.personId, q.personId));
   if (q.ids) {
     if (!q.ids.length) return [];
@@ -341,7 +344,7 @@ export function remindersJson(
   db: Database,
   q: { personId?: string; ids?: string[]; open?: boolean; dueBy?: string; limit?: number },
 ): ReminderJson[] {
-  const conds = [isNull(reminders.deletedAt)];
+  const conds = [isNull(reminders.deletedAt), visibleReminder];
   if (q.open !== false && !q.ids) conds.push(isNull(reminders.doneAt));
   if (q.personId) conds.push(eq(reminders.personId, q.personId));
   if (q.dueBy) conds.push(sql`${reminders.dueOn} <= ${q.dueBy}`);
@@ -382,7 +385,8 @@ export function tagsJson(db: Database) {
     .select({
       id: tags.id,
       name: tags.name,
-      people: sql<number>`(select count(*) from ${personTags} where ${personTags.tagId} = ${tags.id})`,
+      people: sql<number>`(select count(*) from person_tags pt join people p on p.id = pt.person_id
+        where pt.tag_id = "tags"."id" and p.private = 0)`,
     })
     .from(tags)
     .orderBy(sql`${tags.name} collate nocase`)

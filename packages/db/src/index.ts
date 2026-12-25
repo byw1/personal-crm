@@ -11,6 +11,16 @@ export {
 export { dataDir, databasePath, backupDir } from './paths.js';
 export { backupTo, backupFileName, pruneBackups } from './backup.js';
 export { ensureAppSecret } from './secret.js';
+export {
+  createSavedCodes,
+  createShortCode,
+  redeemRecoveryCode,
+  pruneRecoveryCodes,
+  savedCodesStatus,
+  ownerAccount,
+  SAVED_CODES,
+  type RecoveryKind,
+} from './recovery.js';
 export { upgradeDatabase, upgradeOpen, UpgradeError, type UpgradeResult } from './upgrade.js';
 export { planDowngrade, allowDowngradeTo, type DowngradePlan } from './downgrade.js';
 export { APP_VERSION, PACKAGE_VERSION, compareVersions } from './version.js';

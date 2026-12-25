@@ -24,6 +24,7 @@ export default async function ClaudeSettingsPage() {
       connections={listConnections(db()).map((c) => ({
         ...c,
         lastUsedAt: c.lastUsedAt?.toISOString() ?? null,
+        expiresAt: c.expiresAt?.toISOString() ?? null,
       }))}
       web={{ on: webAccessOn(db()), funnel: ts.funnel, tailscale: ts.running, url: ts.url }}
       oldKey={hasOldAiKey()}

@@ -6,7 +6,6 @@ CREATE TABLE `oauth_grants` (
 	`access_expires_at` integer NOT NULL,
 	`refresh_hash` text NOT NULL,
 	`prev_refresh_hash` text,
-	`refresh_expires_at` integer NOT NULL,
 	`rotated_at` integer NOT NULL,
 	`created_at` integer DEFAULT (cast(unixepoch('subsec') * 1000 as integer)) NOT NULL,
 	`updated_at` integer DEFAULT (cast(unixepoch('subsec') * 1000 as integer)) NOT NULL,

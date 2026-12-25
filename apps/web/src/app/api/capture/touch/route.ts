@@ -11,13 +11,15 @@ export const dynamic = 'force-dynamic';
  * If "who" could be several people, answers 409 with the names to pick from.
  */
 export async function POST(req: Request) {
-  if (!(await captureAllowed(req))) return unauthorized();
+  const caller = await captureAllowed(req);
+  if (!caller) return unauthorized();
   const body = await readBody(req);
   try {
     const res = captureTouch({
       who: body.who ?? body.name ?? '',
       kind: body.kind,
       note: body.note,
+      byKey: caller === 'key',
     });
     if (!res.ok) {
       const names = res.candidates.map((c) => c.name);

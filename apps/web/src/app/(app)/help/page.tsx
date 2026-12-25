@@ -231,6 +231,14 @@ export default async function HelpPage() {
             </Link>{' '}
             first; ⌘Z undoes the last one.
           </P>
+          <P>
+            <Link href="/settings/sign-in" className={linkClass}>
+              Settings → Sign-in
+            </Link>{' '}
+            changes your password, makes recovery codes in case you forget it, and logs who signed
+            in and which keys were used. To hide someone from Claude and every other key, choose
+            “Make private” on their page.
+          </P>
         </div>
       </Section>
     </div>

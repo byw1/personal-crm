@@ -6,6 +6,7 @@ export interface Connection {
   name: string;
   scope: KeyScope;
   lastUsedAt: Date | null;
+  expiresAt: Date | null;
 }
 
 /** Claude's own keys: apps connected with one click, Claude Desktop, and pasted keys named for it. */
@@ -16,6 +17,7 @@ export function listConnections(db: Database): Connection[] {
       name: apiKeys.name,
       scope: apiKeys.scope,
       lastUsedAt: apiKeys.lastUsedAt,
+      expiresAt: apiKeys.expiresAt,
       grant: oauthGrants.id,
     })
     .from(apiKeys)

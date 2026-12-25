@@ -19,6 +19,35 @@ Tailscale. These are the protections in place and where they live.
 - Wrong capture keys (iOS Shortcut) have their own limit: 10 per 15 minutes per
   address, 50 per hour overall.
 
+- Changing the password asks for the current one, or a passkey, and signs every
+  other device out. Setting it lives in one place, `server/password.ts`.
+
+### A forgotten password
+
+`/recover` sets a new password with a one-time code (`packages/db/src/recovery.ts`)
+and signs every device out. Codes are 12 characters from a 32-letter alphabet
+(60 bits), stored only as SHA-256, and share the sign-in limit. They come from:
+
+- the ten saved codes made in Settings → Sign-in, which don't expire;
+- email, if email is set up in Settings → Notifications (15 minutes, at most 3
+  an hour). It's a code, not a link, because the request's host can be faked;
+- the machine itself (15 minutes): Reset Password… in the Mac app's menu, or
+  `docker compose exec app node packages/db/dist/reset-password.js`. Whoever can
+  run that can already read the database.
+
+### Security log and new devices
+
+`security_events` (`server/model/security-log.ts`) records sign-ins, wrong
+passwords, password and passkey changes, keys made, used, refused and revoked,
+phones paired and exports, with the address and browser. Repeats share a row,
+so a busy key adds one row a day. Kept a year. Log new kinds of access with
+`noteSecurity()`; never put a password, key or code in `detail`.
+
+A browser is recognised by the `crm_device` cookie, stored as SHA-256 in
+`known_devices`. A sign-in without a known one sends a notification that
+ignores quiet hours, and Today asks "Was this you?" on every device but the
+new one. "No" ends that session and forgets the other known devices.
+
 ## API keys
 
 The public API, the MCP server and the browser extension use API keys from
@@ -29,6 +58,26 @@ routes take no cookies, so they aren't open to CSRF, and they send no CORS
 headers, so web pages can't call them from a browser (the extension can,
 because it holds host permission for the CRM's address). Webhook bodies are
 signed with a per-hook secret (`CRM-Signature`).
+
+New keys stop working after 90 days unless another time (or never) is chosen;
+Renew starts the same time again. Keys made before expiry existed never expire. Check a
+key's state with `keyState()` in `platform/keys.ts`. A webhook keeps sending
+after the key that made it expires; delete it in Settings → Integrations.
+
+## Private people
+
+`people.private` hides someone from everything that uses a key: the API, MCP,
+the extension, webhooks, polled events, the capture key and Comms. Anything
+that involves them (a touch, a reminder, a note that @mentions them) is hidden
+whole, and asking for them by id answers exactly as if they didn't exist. Only
+a signed-in person can turn it on or off. They still show in the CRM itself,
+notifications, the Mac app and your own paired iPhone.
+
+Any new query that answers a key must go through `platform/private.ts`
+(`visiblePerson` and friends in SQL, `isVisiblePerson` for one id).
+`test/private.test.ts` calls every read route in the OpenAPI description and
+every MCP tool, and fails if a private person shows up. Not caught: their name
+typed as plain text in someone else's note.
 
 ## Claude
 

@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useActionState, useCallback, useRef } from 'react';
 import { MIN_PASSWORD_LENGTH_UI } from './constants';
 import { login, setupOwner, type FormState } from '@/server/auth-actions';
@@ -100,6 +101,11 @@ export function LoginForm({ passkeys, next = '/' }: { passkeys: boolean; next?: 
         <ErrorLine state={state} />
         <Submit pending={pending}>{pending ? 'Signing in…' : 'Sign in'}</Submit>
       </form>
+      <p className="text-center text-sm">
+        <Link href="/recover" className="text-neutral-500 hover:underline">
+          Forgot your password?
+        </Link>
+      </p>
     </div>
   );
 }

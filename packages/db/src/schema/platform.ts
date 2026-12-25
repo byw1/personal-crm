@@ -19,6 +19,10 @@ export const apiKeys = sqliteTable(
       .notNull()
       .default('write'),
     lastUsedAt: instant('last_used_at'),
+    /** Null: never expires. */
+    expiresAt: instant('expires_at'),
+    /** How long it was made for, so Renew adds the same again. */
+    lifetimeDays: integer('lifetime_days'),
     revokedAt: instant('revoked_at'),
     ...timestamps,
   },
@@ -44,7 +48,6 @@ export const oauthGrants = sqliteTable(
     refreshHash: text('refresh_hash').notNull().unique(),
     /** The refresh token before this one: seeing it again late means it was copied. */
     prevRefreshHash: text('prev_refresh_hash'),
-    refreshExpiresAt: instant('refresh_expires_at').notNull(),
     rotatedAt: instant('rotated_at').notNull(),
     ...timestamps,
   },

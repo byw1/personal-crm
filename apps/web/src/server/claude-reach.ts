@@ -7,6 +7,7 @@ import {
   gt,
   isNull,
   oauthGrants,
+  or,
   setSetting,
   type Database,
 } from '@crm/db';
@@ -22,7 +23,7 @@ export function claudeReach(d: Database = db()): ClaudeReach {
     .select({ redirectUri: oauthGrants.redirectUri })
     .from(oauthGrants)
     .innerJoin(apiKeys, eq(apiKeys.id, oauthGrants.keyId))
-    .where(and(isNull(apiKeys.revokedAt), gt(oauthGrants.refreshExpiresAt, new Date())))
+    .where(and(isNull(apiKeys.revokedAt), gt(apiKeys.expiresAt, new Date())))
     .all();
   if (webAccessOn(d) && grants.some((g) => redirectKind(g.redirectUri) === 'web'))
     return 'anywhere';
@@ -32,7 +33,12 @@ export function claudeReach(d: Database = db()): ClaudeReach {
   const key = d
     .select({ id: apiKeys.id })
     .from(apiKeys)
-    .where(isNull(apiKeys.revokedAt))
+    .where(
+      and(
+        isNull(apiKeys.revokedAt),
+        or(isNull(apiKeys.expiresAt), gt(apiKeys.expiresAt, new Date())),
+      ),
+    )
     .limit(1)
     .get();
   return key ? 'computer' : null;

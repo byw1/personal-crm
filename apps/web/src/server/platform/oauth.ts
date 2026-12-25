@@ -1,7 +1,7 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { apiKeys, and, eq, gt, isNull, lt, oauthGrants, type Database } from '@crm/db';
+import { apiKeys, and, eq, gt, isNull, oauthGrants, type Database } from '@crm/db';
 import { appSecret } from '../secret-box';
-import { createApiKey, hashKey, type KeyScope } from './keys';
+import { createApiKey, hashKey, keyState, renewApiKey, type KeyScope } from './keys';
 import { webAccessOn } from './web-access';
 
 /**
@@ -18,7 +18,8 @@ import { webAccessOn } from './web-access';
  */
 
 export const ACCESS_TTL_MS = 60 * 60_000;
-export const REFRESH_TTL_MS = 90 * 864e5;
+/** A connection ends this long after it was last used, like a key that ran out. */
+export const CONNECTION_DAYS = 90;
 /** A client may lose the answer to a refresh; the old token works again for this long. */
 export const REFRESH_GRACE_MS = 60_000;
 const CODE_TTL_MS = 5 * 60_000;
@@ -284,16 +285,16 @@ function swapCode(db: Database, str: (k: string) => string, now: number): TokenA
   ) {
     throw invalid('That code belongs to another request.');
   }
-  prune(db, now);
   const refreshToken = `crmrt_${randomBytes(32).toString('base64url')}`;
   const access = `crmat_${randomBytes(32).toString('base64url')}`;
   const expires = now + ACCESS_TTL_MS;
   pending.keyId = db.transaction((tx) => {
     // The row's own key is thrown away: only the tokens below can use it.
-    const { id } = createApiKey(tx as unknown as Database, {
-      name: pending.name,
-      scope: pending.scope,
-    });
+    const { id } = createApiKey(
+      tx as unknown as Database,
+      { name: pending.name, scope: pending.scope, expiresInDays: CONNECTION_DAYS },
+      new Date(now),
+    );
     tx.insert(oauthGrants)
       .values({
         keyId: id,
@@ -301,7 +302,6 @@ function swapCode(db: Database, str: (k: string) => string, now: number): TokenA
         accessHash: hashKey(access),
         accessExpiresAt: new Date(expires),
         refreshHash: hashKey(refreshToken),
-        refreshExpiresAt: new Date(now + REFRESH_TTL_MS),
         rotatedAt: new Date(now),
       })
       .run();
@@ -319,24 +319,22 @@ const next = (token: string) => ({
 function refresh(db: Database, token: string, now: number): TokenAnswer {
   const hash = hashKey(token);
   const gone = () => invalid('This connection ended. Connect again.');
-  const live = (row: { keyId: string }) =>
-    db
-      .select({ id: apiKeys.id })
-      .from(apiKeys)
-      .where(and(eq(apiKeys.id, row.keyId), isNull(apiKeys.revokedAt)))
-      .get();
+  const live = (row: { keyId: string }) => {
+    const key = db.select().from(apiKeys).where(eq(apiKeys.id, row.keyId)).get();
+    return !!key && keyState(key, new Date(now)) === 'live';
+  };
   const row = db.select().from(oauthGrants).where(eq(oauthGrants.refreshHash, hash)).get();
   const after = next(token);
   if (row) {
-    if (!live(row) || row.refreshExpiresAt.getTime() < now) throw gone();
+    if (!live(row)) throw gone();
     const expires = now + ACCESS_TTL_MS;
+    renewApiKey(db, row.keyId, new Date(now));
     db.update(oauthGrants)
       .set({
         accessHash: hashKey(after.access),
         accessExpiresAt: new Date(expires),
         refreshHash: hashKey(after.refresh),
         prevRefreshHash: hash,
-        refreshExpiresAt: new Date(now + REFRESH_TTL_MS),
         rotatedAt: new Date(now),
       })
       .where(eq(oauthGrants.id, row.id))
@@ -351,17 +349,6 @@ function refresh(db: Database, token: string, now: number): TokenAnswer {
   // An old token long after it was replaced was copied from somewhere.
   revoke(db, old.keyId, now);
   throw gone();
-}
-
-/** Connections nobody has used for 90 days can't come back, so take them off the list. */
-function prune(db: Database, now: number) {
-  for (const r of db
-    .select({ keyId: oauthGrants.keyId })
-    .from(oauthGrants)
-    .where(lt(oauthGrants.refreshExpiresAt, new Date(now)))
-    .all()) {
-    revoke(db, r.keyId, now);
-  }
 }
 
 /** The key row behind an access token, if the token is still good. */

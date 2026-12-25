@@ -5,8 +5,9 @@ import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { BRAND } from '@crm/brand';
 import type { ClaudeReach } from '@/lib/claude-reach';
+import { expiry } from '@/lib/key-expiry';
 import { deleteOldAiKeyAction, setWebAccessAction } from '@/server/claude-actions';
-import { revokeApiKeyAction } from '@/server/platform-actions';
+import { renewApiKeyAction, revokeApiKeyAction } from '@/server/platform-actions';
 import { ago } from './settings-ui';
 import { Section, Spinner, accentButtonClass, linkButtonClass, quietButtonClass } from './ui';
 
@@ -54,7 +55,13 @@ export function ClaudeSettings({
   /** The private https address, when Tailscale gives one. */
   secureOrigin: string | null;
   reach: ClaudeReach;
-  connections: { id: string; name: string; scope: string; lastUsedAt: string | null }[];
+  connections: {
+    id: string;
+    name: string;
+    scope: string;
+    lastUsedAt: string | null;
+    expiresAt: string | null;
+  }[];
   web: { on: boolean; funnel: boolean; tailscale: boolean; url: string | null };
   oldKey: boolean;
   prompts: { title: string; description: string }[];
@@ -113,7 +120,21 @@ export function ClaudeSettings({
                 <span className="text-xs text-neutral-500">
                   {c.scope === 'write' ? 'Read and change' : 'Read only'} ·{' '}
                   {c.lastUsedAt ? `used ${ago(c.lastUsedAt)}` : 'never used'}
+                  {expiry(c.expiresAt).tone === 'none' ? '' : ` · ${expiry(c.expiresAt).text}`}
                 </span>
+                {expiry(c.expiresAt).tone === 'none' ? null : (
+                  <button
+                    type="button"
+                    className={linkButtonClass}
+                    disabled={pending}
+                    aria-label={`Renew ${c.name}`}
+                    onClick={() =>
+                      start(async () => void (await renewApiKeyAction(c.id), router.refresh()))
+                    }
+                  >
+                    Renew
+                  </button>
+                )}
                 <button
                   type="button"
                   className={`${linkButtonClass} ml-auto`}

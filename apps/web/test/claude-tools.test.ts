@@ -19,9 +19,10 @@ let db: Database;
 vi.mock('../src/server/db', () => ({ db: () => db }));
 
 const m = await import('../src/server/model/mutations');
-const { handleMcpBody } = await import('../src/server/platform/mcp');
+const { handleMcpBody, MCP_TOOL_NAMES } = await import('../src/server/platform/mcp');
 const { PROMPTS, promptText } = await import('../src/lib/claude-prompts');
 const { filterPeople } = await import('../src/server/model/people-filter');
+const { setPersonPrivate } = await import('../src/server/platform/private');
 const { moveToTrash } = await import('../src/server/model/trash');
 
 const migrationsFolder = join(
@@ -207,6 +208,39 @@ describe('finding people', () => {
 });
 
 describe('what every tool must do', () => {
+  it('never shows someone private, or plans anything for them unseen', async () => {
+    const id = person('Zebulon', { circleId: 'cir_inner', phone: '+14155550109' });
+    const ana = person('Ana', { circleId: 'cir_inner', phone: '+14155550110' });
+    m.createNote(db, { personId: id, body: 'I will send Zebulon the deck on Friday' });
+    for (const p of [id, ana]) {
+      m.logTouch(db, {
+        personIds: [p],
+        kind: 'call',
+        occurredAt: new Date(Date.now() - 400 * DAY),
+      });
+    }
+    m.createNote(db, { personId: ana, body: `I will bring wine for @[Zebulon](${id})` });
+    await tool('scan_open_loops');
+    await tool('save_text_draft', { person: id, text: 'Hi Zebulon' });
+    // The plan was made before they became private.
+    expect(JSON.stringify(await tool('update_week_plan', {}))).toContain('Zebulon');
+    setPersonPrivate(db, id, true);
+    for (const name of MCP_TOOL_NAMES.filter((n) => !/week_plan/.test(n))) {
+      const said = await tool(name, {
+        words: ['deck', 'wine'],
+        change: 'star',
+        where: { circle: 'Inner circle' },
+      }).catch(String);
+      expect(JSON.stringify(said), name).not.toMatch(new RegExp(`Zebulon|${id}`));
+    }
+    expect(JSON.stringify(await tool('get_week_plan'))).not.toMatch(new RegExp(`Zebulon|${id}`));
+    await tool('approve_week_plan');
+    const drafts = db.select().from(outbox).where(eq(outbox.status, 'draft')).all();
+    expect(drafts.filter((d) => d.personId === id && d.source !== 'claude')).toEqual([]);
+    expect(drafts.some((d) => d.personId === ana)).toBe(true);
+    expect(db.select().from(people).where(eq(people.id, id)).get()!.snoozedUntil).toBeNull();
+  });
+
   it('never shows someone in the trash, whichever tool is asked', async () => {
     const id = person('Zebulon', { circleId: 'cir_inner', phone: '+14155550109' });
     person('Ana', { circleId: 'cir_inner' });

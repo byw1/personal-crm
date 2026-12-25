@@ -6,6 +6,9 @@ gives those lines a version number and shows them in Settings → Updates.
 
 ## Unreleased
 
+- Safer packages: every package with a known security hole is updated, including
+  the ones that read incoming email. GitHub now checks for new ones every week.
+
 ## 0.1.0 (2026-12-23)
 
 - Versions: Settings → Updates lists every version with what changed, and moves

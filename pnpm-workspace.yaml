@@ -1,8 +1,16 @@
 packages:
-  - "apps/*"
-  - "packages/*"
+  - 'apps/*'
+  - 'packages/*'
 
 onlyBuiltDependencies:
   - better-sqlite3
   - esbuild
   - sharp
+
+# Fixed versions of packages that arrive through other packages, where the
+# package in between still asks for one with a known hole. Delete a line once
+# `pnpm audit` stays clean without it.
+overrides:
+  'next>postcss': ^8.5.35
+  'smtp-server>nodemailer': ^11.2.1
+  '@esbuild-kit/core-utils>esbuild': ^0.25.0

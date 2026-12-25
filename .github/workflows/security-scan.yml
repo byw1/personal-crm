@@ -1,0 +1,56 @@
+name: Security scan
+
+# Checks every package the CRM uses against the published list of known holes.
+#
+# - Every Monday, and whenever someone presses Run workflow: anything found is
+#   written to one GitHub issue, which closes itself once it's fixed. A new hole
+#   in an old package shows up here without anyone having to look.
+# - On a pull request that changes packages: fails if it brings in a high or
+#   critical one. Other pull requests aren't held up by news they didn't cause.
+
+on:
+  schedule:
+    - cron: '17 14 * * 1'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - '**/package.json'
+      - .github/workflows/security-scan.yml
+      - scripts/audit-report.mjs
+
+permissions:
+  contents: read
+
+jobs:
+  packages:
+    name: Known holes in packages
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Reads the lockfile only, so nothing is installed or run.
+      - name: Check
+        run: node scripts/audit-report.mjs audit.md
+      - name: Keep the issue up to date
+        if: always() && github.event_name != 'pull_request' && hashFiles('audit.md') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          title="Packages with known security holes"
+          number="$(gh issue list --state open --author 'app/github-actions' --search "in:title \"$title\"" --json number --jq '.[0].number // empty')"
+          if grep -q '^No known holes' audit.md; then
+            [ -z "$number" ] || gh issue close "$number" --comment "Fixed: the latest scan found nothing."
+          elif [ -n "$number" ]; then
+            gh issue edit "$number" --body-file audit.md
+          else
+            gh issue create --title "$title" --body-file audit.md
+          fi

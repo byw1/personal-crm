@@ -30,6 +30,14 @@ headers, so web pages can't call them from a browser (the extension can,
 because it holds host permission for the CRM's address). Webhook bodies are
 signed with a per-hook secret (`CRM-Signature`).
 
+## Claude
+
+[claude.md](claude.md) has the details. In short: connecting uses OAuth with
+PKCE, tokens are stored only as SHA-256, and answers go only to Claude or to an
+app on this computer. Claude on the web needs an internet address, which is off
+by default; while it's on, only the MCP and sign-in routes answer from the
+internet, and only connections you allowed get in.
+
 ## Cross-site requests
 
 - Server actions: Next.js refuses a POST whose `Origin` doesn't match the host.

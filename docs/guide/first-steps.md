@@ -102,8 +102,8 @@ The box at the top of Today takes one line:
 
 It finds the people you name (or offers to add them, with their company), logs
 how you were in touch, and sets the reminder. It shows what it understood
-before you press Enter. With AI assist turned on (Settings → AI, your own
-Anthropic key), it reads looser sentences too.
+before you press Enter. For anything longer, connect
+your own Claude in Settings → Claude and tell it what happened.
 
 ## Debrief: say how it went
 

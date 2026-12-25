@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -22,7 +22,10 @@ vi.mock('@crm/db', async (original) => ({
 
 const { apiKeys, createDb, eq, oauthGrants, openSqlite, setSetting, upgradeOpen } = dbPackage;
 const oauth = await import('../src/server/platform/oauth');
-const { setWebAccess, FUNNEL_HEADER } = await import('../src/server/platform/web-access');
+const { setWebAccess, webAccessOn, FUNNEL_HEADER } =
+  await import('../src/server/platform/web-access');
+const { turnOnWebAccess } = await import('../src/server/ops/web-access');
+const { marksInternetRequests } = await import('../src/server/ops/access');
 const { createApiKey, revokeApiKey } = await import('../src/server/platform/keys');
 const { authenticate } = await import('../src/server/platform/http');
 const { apiKeyLimiter } = await import('../src/server/rate-limit');
@@ -251,6 +254,48 @@ describe('the MCP address', () => {
   it('never counts an out-of-date token as a wrong key', () => {
     for (let i = 0; i < 60; i++) authenticate(mcpRequest('crmat_old'), { mcp: true });
     expect(apiKeyLimiter.retryAfter('direct')).toBe(0);
+  });
+});
+
+describe('turning on web access', () => {
+  it('refuses a Tailscale that doesn’t mark internet requests', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'crm-ts-'));
+    const bin = join(dir, 'tailscale');
+    const log = join(dir, 'log');
+    const install = (version: string) => {
+      const status = {
+        Version: version,
+        BackendState: 'Running',
+        Self: { DNSName: 'm.t.ts.net.' },
+      };
+      writeFileSync(
+        bin,
+        `#!/bin/sh\necho "$*" >> '${log}'\n[ "$1" = status ] && echo '${JSON.stringify(status)}'\nexit 0\n`,
+        { mode: 0o755 },
+      );
+    };
+    vi.stubEnv('CRM_TAILSCALE_BIN', bin);
+    try {
+      install('1.72.1-tabc');
+      expect(await turnOnWebAccess()).toMatch(/Update Tailscale/);
+      expect(readFileSync(log, 'utf8')).not.toContain('funnel');
+      expect(webAccessOn(db)).toBe(false);
+      install('1.74.0-tabc');
+      expect(await turnOnWebAccess()).toBeNull();
+      expect(readFileSync(log, 'utf8')).toContain('funnel --bg');
+      expect(webAccessOn(db)).toBe(true);
+    } finally {
+      vi.unstubAllEnvs();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('counts a version it can’t read as too old', () => {
+    expect(marksInternetRequests(undefined)).toBe(false);
+    expect(marksInternetRequests('dev')).toBe(false);
+    expect(marksInternetRequests('1.9.0')).toBe(false);
+    expect(marksInternetRequests('1.100.2')).toBe(true);
+    expect(marksInternetRequests('2.0.0')).toBe(true);
   });
 });
 

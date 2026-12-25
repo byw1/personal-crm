@@ -6,6 +6,16 @@ gives those lines a version number and shows them in Settings → Updates.
 
 ## Unreleased
 
+- Claude can now do nearly everything in the CRM: plan your week, draft texts,
+  close open loops, sort a debrief, tidy duplicates and change many people at
+  once. It can't send anything; you still tap Send.
+- Connect Claude in one click in Settings → Claude, with no key to paste. Works
+  with Claude Desktop and Claude Code, and with Claude on the web and your phone
+  if you turn that on.
+- ✨ buttons open your own Claude with the question filled in. The AI features
+  that needed a paid Anthropic API key are gone, and so is the key: Settings →
+  Claude offers to delete a saved one.
+
 ## 0.1.1 (2026-12-25)
 
 - Security: pages no longer send any of their contents to a browser that isn't

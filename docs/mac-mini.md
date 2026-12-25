@@ -116,7 +116,8 @@ never touches your data.
   address that works anywhere your phone has Tailscale, with nothing open to
   the internet. Install Tailscale on the Mac and the phone, sign in to the same
   account, enable HTTPS certificates in the Tailscale admin's DNS page, then
-  press “Turn on https with Tailscale”.
+  press “Turn on https with Tailscale”. (Only Claude on the web needs more than
+  this, and it's off unless you turn it on: [claude.md](claude.md).)
 - **`http://crm.local:3100`**: announced over Bonjour by the app or the service, for
   devices on the same Wi-Fi.
 - **The LAN address** (`http://192.168.x.x:3100`), which can change when the

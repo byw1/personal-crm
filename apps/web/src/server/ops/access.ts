@@ -28,8 +28,22 @@ export interface TailscaleInfo {
   serving: boolean;
   /** Shared with the internet through Funnel (for Claude on the web and phone). */
   funnel: boolean;
+  /** New enough to mark requests from the internet, which `middleware.ts` relies on. */
+  marksInternet: boolean;
   url: string | null;
   error: string | null;
+}
+
+/**
+ * Tailscale adds `Tailscale-Funnel-Request` from 1.74. Before that, internet
+ * requests look like ones from your own network, so Funnel would open every
+ * page. A version we can't read counts as too old.
+ */
+export function marksInternetRequests(version: string | undefined): boolean {
+  const m = /^(\d+)\.(\d+)\./.exec(version ?? '');
+  if (!m) return false;
+  const [major, minor] = [Number(m[1]), Number(m[2])];
+  return major > 1 || (major === 1 && minor >= 74);
 }
 
 export function port(): number {
@@ -88,13 +102,18 @@ export async function tailscaleInfo(): Promise<TailscaleInfo> {
     dnsName: null,
     serving: false,
     funnel: false,
+    marksInternet: false,
     url: null,
     error: null,
   };
   if (!bin) return none;
   try {
     const { stdout } = await run(bin, ['status', '--json'], { timeout: 5000 });
-    const status = JSON.parse(stdout) as { BackendState?: string; Self?: { DNSName?: string } };
+    const status = JSON.parse(stdout) as {
+      Version?: string;
+      BackendState?: string;
+      Self?: { DNSName?: string };
+    };
     const dnsName = status.Self?.DNSName?.replace(/\.$/, '') || null;
     if (status.BackendState !== 'Running' || !dnsName) {
       return { ...none, error: `Tailscale is ${status.BackendState ?? 'not connected'}.` };
@@ -120,6 +139,7 @@ export async function tailscaleInfo(): Promise<TailscaleInfo> {
       dnsName,
       serving,
       funnel,
+      marksInternet: marksInternetRequests(status.Version),
       url: `https://${dnsName}`,
       error: null,
     };

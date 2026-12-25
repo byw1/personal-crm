@@ -41,6 +41,7 @@ const PAGES = [
   '/settings/photos',
   '/settings/iphone',
   '/settings/integrations',
+  '/settings/claude',
   '/rules',
   '/scan',
   '/events',

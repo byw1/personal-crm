@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { formatCount } from '@crm/core';
 import { LoadSampleButton } from '@/components/onboarding';
 import { allCircles, allTags, cityCounts, pagePeople } from '@/server/people';
 import { db } from '@/server/db';
@@ -343,7 +344,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Searc
         ) : null}
         <p className="mt-3 text-xs text-neutral-500">
           {pages > 1
-            ? `${(pageNo - 1) * PAGE_SIZE + 1}–${(pageNo - 1) * PAGE_SIZE + people.length} of ${total.toLocaleString('en-US')} people`
+            ? `${(pageNo - 1) * PAGE_SIZE + 1}–${(pageNo - 1) * PAGE_SIZE + people.length} of ${formatCount(total)} people`
             : `${total} ${total === 1 ? 'person' : 'people'}`}
           {sp.sort === 'due' ? ' · most overdue first' : ''}
           <span className="hidden md:inline"> · j / k to move, ↵ to open</span>

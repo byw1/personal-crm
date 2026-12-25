@@ -92,6 +92,13 @@ export const GLOBAL_COMMANDS: Command[] = [
     keywords: ['tidy', 'clean', 'nightly', 'duplicates', 'stale'],
   },
   {
+    id: 'settings:region',
+    title: 'Region, text size and spacing',
+    group: 'Settings',
+    href: '/settings/region',
+    keywords: ['country', 'date', 'time', '24 hour', 'phone', 'week', 'font', 'compact', 'display'],
+  },
+  {
     id: 'network:intros',
     title: 'Find a warm intro',
     group: 'Network',

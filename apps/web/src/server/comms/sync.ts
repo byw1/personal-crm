@@ -115,7 +115,9 @@ export function findPersonForSubject(db: Database, subject: CommsSubject): strin
     if (row) return row.personId;
   }
 
-  const keys = new Set((subject.phones ?? []).map(phoneKey).filter((k): k is string => Boolean(k)));
+  const keys = new Set(
+    (subject.phones ?? []).map((p) => phoneKey(p)).filter((k): k is string => Boolean(k)),
+  );
   if (keys.size) {
     // Phones are stored as typed, so compare on the last 10 digits in code.
     // Only rows whose digits end the same way are read.

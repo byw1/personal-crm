@@ -25,9 +25,10 @@ import {
   nameKey,
   normalizeContact,
   tidyEmail,
+  phoneKey,
   tidyPhone,
   tidyText,
-} from '@crm/core/shared';
+} from '@crm/core';
 import { dismissedDuplicatePairs } from './mutations';
 
 const LAST_KEY = 'cleanup.last';
@@ -218,7 +219,7 @@ export function cleanupFindings(db: Database, now: Date, today: string): Cleanup
     if ((c.kind !== 'email' && c.kind !== 'phone') || !c.normalized || !byId.has(c.personId)) {
       continue;
     }
-    const k = `${c.kind}:${c.kind === 'phone' ? c.normalized.replace(/\D/g, '').slice(-10) : c.normalized}`;
+    const k = `${c.kind}:${c.kind === 'phone' ? (phoneKey(c.value) ?? c.normalized) : c.normalized}`;
     const set = byDetail.get(k) ?? new Set();
     set.add(c.personId);
     byDetail.set(k, set);

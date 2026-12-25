@@ -27,11 +27,14 @@ import {
 } from '@crm/db';
 import {
   dateAlert,
+  dayText,
   deliveryTime,
   digestText,
   localClock,
+  parseDay,
   parseTime,
   reminderAlert,
+  weekday,
   type DigestInput,
   type DigestText,
   type NotificationSettings,
@@ -155,12 +158,11 @@ export function digestInput(db: Database, day: string, now: Date): DigestInput {
 }
 
 export function dayLabel(day: string): string {
-  return new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', {
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric',
-    timeZone: 'UTC',
-  });
+  const p = parseDay(day)!;
+  return dayText(
+    { month: p.month, day: p.day, weekday: weekday(day) },
+    { weekday: 'long', month: 'long' },
+  );
 }
 
 /** Make the digest row (unless nothing is due) and queue its email. */

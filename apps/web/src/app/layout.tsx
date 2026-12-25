@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { BRAND, SURFACE } from '@crm/brand';
+import { ComfortScript } from '@/components/brand/comfort';
 import { ThemeScript } from '@/components/brand/theme';
 import '@fontsource-variable/inter/opsz.css';
 import './globals.css';
@@ -36,6 +37,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" suppressHydrationWarning>
       <head>
         <ThemeScript />
+        <ComfortScript />
       </head>
       <body className="min-h-screen bg-neutral-50 text-neutral-900 antialiased dark:bg-neutral-950 dark:text-neutral-100">
         {children}

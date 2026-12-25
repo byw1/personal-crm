@@ -12,6 +12,37 @@
   color-scheme: dark;
 }
 
+/* Settings → Region & display (components/brand/comfort.tsx). Percentages, so
+   a size set in the browser still counts. */
+:root[data-text='small'] {
+  font-size: 93.75%;
+}
+:root[data-text='large'] {
+  font-size: 112.5%;
+}
+:root[data-text='larger'] {
+  font-size: 125%;
+}
+:root[data-spacing='compact'] {
+  --space: 0.75;
+}
+:root[data-spacing='roomy'] {
+  --space: 1.25;
+}
+/* Sizes written in px follow the text size too. */
+:root .text-\[10px\] {
+  font-size: 0.625rem;
+}
+:root .text-\[11px\] {
+  font-size: 0.6875rem;
+}
+:root .text-\[13px\] {
+  font-size: 0.8125rem;
+}
+:root .text-\[15px\] {
+  font-size: 0.9375rem;
+}
+
 /* Brand basics: type rendering, selection, focus. */
 @layer base {
   html {

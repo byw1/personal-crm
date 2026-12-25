@@ -4,6 +4,7 @@
  */
 
 import { parseDay } from './dates.js';
+import { dayText } from './region.js';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const fmt = (d: Date) => `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
@@ -67,26 +68,10 @@ export interface SnoozePreset {
   until: string;
 }
 
-const SHORT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const SHORT_MONTHS = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
-
-/** "Mon, Dec 21". */
+/** "Mon, Dec 21", or "Mon, 21 Dec" where the day goes first. */
 export function shortDay(day: string): string {
   const p = parseDay(day)!;
-  return `${SHORT_DAYS[weekday(day)]}, ${SHORT_MONTHS[p.month - 1]} ${p.day}`;
+  return dayText({ month: p.month, day: p.day, weekday: weekday(day) }, { weekday: 'short' });
 }
 
 /**

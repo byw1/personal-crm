@@ -23,6 +23,18 @@ if (!process.env.APP_SECRET) {
   }
 }
 
+// The country's dates and phone numbers (Settings → Region & display), before
+// any schedule below writes one.
+try {
+  const [{ getDb }, { loadRegion }] = await Promise.all([
+    import('@crm/db'),
+    import('./server/model/region'),
+  ]);
+  loadRegion(getDb());
+} catch (err) {
+  console.error('[crm] could not read the region setting:', err);
+}
+
 // Nightly backups to the folder picked in Settings → Backups.
 startBackupSchedule();
 

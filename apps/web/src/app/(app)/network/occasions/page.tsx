@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { addDays, formatDaysAway, formatMonthDay, todayIn } from '@crm/core/shared';
+import { addDays, formatDate, formatDaysAway, formatMonthDay, todayIn } from '@crm/core/shared';
 import { db } from '@/server/db';
 import { countDates, occasions, type Occasion } from '@/server/model/network';
 import { DraftDisclosure } from '@/components/network/draft-box';
@@ -29,8 +29,7 @@ function greeting(o: Occasion): string {
   return `Thinking of you today, ${first}! Hope it's a good one.`;
 }
 
-const fmtAt = (d: Date | null) =>
-  d ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : null;
+const fmtAt = (d: Date | null) => (d ? formatDate(d) : null);
 
 /** Birthdays and anniversaries coming up, with gift ideas from your own notes. */
 export default async function OccasionsPage({

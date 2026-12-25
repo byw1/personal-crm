@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { formatCount } from '@crm/core';
 import { db } from '@/server/db';
 import { duplicateCandidates } from '@/server/model/duplicates';
 import { dismissDuplicateAction } from '@/server/data-actions';
@@ -23,7 +24,7 @@ export default async function DuplicatesPage() {
       <p className="mb-6 mt-1 text-sm text-neutral-500">
         People who share an email, phone or profile, or have the same full name. Merging keeps
         everything from both: details, notes, touches, dates and tags.
-        {all.length > SHOW ? ` Showing ${SHOW} of ${all.length.toLocaleString('en-US')}.` : ''}
+        {all.length > SHOW ? ` Showing ${SHOW} of ${formatCount(all.length)}.` : ''}
       </p>
       {pairs.length === 0 ? (
         <Empty>No duplicates. Everyone is in here once.</Empty>

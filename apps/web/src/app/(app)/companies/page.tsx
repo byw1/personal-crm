@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { formatCount } from '@crm/core';
 import { listCompanies } from '@/server/companies';
 import { buttonClass, Empty, Tip, inputClass, quietButtonClass } from '@/components/ui';
 import { requireUser } from '@/server/session';
@@ -82,7 +83,7 @@ export default async function CompaniesPage({
             </Link>
           ) : null}
           <span className="text-neutral-500" aria-current="page">
-            Page {pageNo} of {pages} · {all.length.toLocaleString('en-US')} companies
+            Page {pageNo} of {pages} · {formatCount(all.length)} companies
           </span>
           {pageNo < pages ? (
             <Link href={pageHref(pageNo + 1)} rel="next" className={quietButtonClass}>

@@ -12,8 +12,9 @@ export function AuthCard({
   children: React.ReactNode;
 }) {
   return (
-    <main className="relative flex min-h-screen items-center justify-center overflow-hidden p-6">
-      {/* A soft ember glow behind the card. */}
+    <main className="relative flex min-h-screen items-center justify-center overflow-clip p-6">
+      {/* A soft ember glow behind the card. It is wider than a phone, so the page
+          clips it: overflow-hidden would still let focus scroll sideways. */}
       <div
         aria-hidden
         className="pointer-events-none absolute left-1/2 top-[-20%] h-[520px] w-[720px] -translate-x-1/2 rounded-full bg-accent-400/20 blur-3xl dark:bg-accent-600/10"

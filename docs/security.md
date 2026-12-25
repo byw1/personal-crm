@@ -82,3 +82,15 @@ again. The mailbox is opened read-only over TLS. Only emails with people in
 the CRM are kept, and only their headers, subject and a 200-character
 snippet; bodies are read in memory for the snippet and the job-change radar,
 then dropped. Disconnecting deletes the password and keeps what was logged.
+
+## Packages
+
+`.github/workflows/security-scan.yml` checks the lockfile against the npm
+advisory list every Monday and on any pull request that changes packages. What
+it finds goes into one GitHub issue that closes itself when fixed; a high or
+critical hole also fails the run. `node scripts/audit-report.mjs` prints the
+same report. Dependabot (`.github/dependabot.yml`) opens the updates.
+
+Packages that arrive through another package and are stuck on an old version
+there are pinned under `overrides` in `pnpm-workspace.yaml`. Remove a pin once
+the scan stays clean without it.

@@ -33,7 +33,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Link href="/" className="shrink-0 rounded-md transition-opacity hover:opacity-80">
               <Logo />
             </Link>
-            <div className="hidden md:block">
+            {/* Scrolls sideways if larger text (Settings → Region & display) needs more room. */}
+            <div className="hidden min-w-0 overflow-x-auto [scrollbar-width:none] md:block">
               <NavLinks />
             </div>
             <OpenPaletteButton

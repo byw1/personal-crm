@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
+import { weekdaysInOrder } from '@crm/core/shared';
 import type { PlanSettings } from '@/server/model/plan';
 import type { TextSettings } from '@/server/model/outbox';
 import type { ReplyOutcome, ReplySettings } from '@/server/notify/reply';
@@ -74,8 +75,6 @@ export function TextSendingForm({ initial }: { initial: TextSettings }) {
   );
 }
 
-const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-
 export function PlanSettingsForm({ initial }: { initial: PlanSettings }) {
   const [s, setS] = useState(initial);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -107,9 +106,9 @@ export function PlanSettingsForm({ initial }: { initial: PlanSettings }) {
             value={s.day}
             onChange={(e) => setS({ ...s, day: Number(e.target.value) })}
           >
-            {DAYS.map((d, i) => (
-              <option key={d} value={i}>
-                {d}
+            {weekdaysInOrder().map((d) => (
+              <option key={d.value} value={d.value}>
+                {d.label}
               </option>
             ))}
           </select>

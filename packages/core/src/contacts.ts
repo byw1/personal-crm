@@ -7,6 +7,7 @@
 import { parseCsv } from './csv.js';
 import { parseVCards } from './vcard.js';
 import { normalizeContact } from './people.js';
+import { currentRegion, phoneKey } from './region.js';
 
 export interface ContactDetail {
   value: string;
@@ -67,7 +68,9 @@ export const emptyContact = (): ImportedContact => ({
 
 /**
  * Birthdays as apps write them: `1990-04-12`, `19900412`, `--04-12`,
- * `--0412`, Apple's `1604-04-12` for "no year", `04/12/1990`.
+ * `--0412`, Apple's `1604-04-12` for "no year", `04/12/1990`. Which half of
+ * the last one is the month follows your region, unless only one fits;
+ * `12.04.1990` is always day first.
  */
 export function parseBirthday(raw: string): ImportedContact['birthday'] {
   const v = raw.trim().replace(/T.*$/, '');
@@ -82,10 +85,13 @@ export function parseBirthday(raw: string): ImportedContact['birthday'] {
   } else if ((match = v.match(/^--(\d{2})-?(\d{2})$/))) {
     m = Number(match[1]);
     d = Number(match[2]);
-  } else if ((match = v.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?$/))) {
-    m = Number(match[1]);
-    d = Number(match[2]);
-    y = match[3] ? Number(match[3]) : null;
+  } else if ((match = v.match(/^(\d{1,2})([/.-])(\d{1,2})(?:\2(\d{4}))?\.?$/))) {
+    const [a, b] = [Number(match[1]), Number(match[3])];
+    // Dots are only used day first ("15.04.1990").
+    const usual = match[2] === '.' || currentRegion().dateOrder === 'dmy';
+    const dayFirst = a > 12 || (usual && b <= 12);
+    [m, d] = dayFirst ? [b, a] : [a, b];
+    y = match[4] ? Number(match[4]) : null;
   } else return null;
   if (y !== null && (y <= 1604 || y < 1800)) y = null;
   if (m < 1 || m > 12 || d < 1 || d > 31) return null;
@@ -410,12 +416,6 @@ export function contactKeys(c: Pick<ImportedContact, 'emails' | 'phones' | 'link
   }
   for (const l of c.links) keys.push(`url:${normalizeContact('url', l.value)}`);
   return keys;
-}
-
-/** The last 10 digits, so "+1 (512) 555-0100" and "512.555.0100" match. Null if too short to trust. */
-export function phoneKey(value: string): string | null {
-  const digits = value.replace(/\D/g, '');
-  return digits.length >= 7 ? digits.slice(-10) : null;
 }
 
 /**

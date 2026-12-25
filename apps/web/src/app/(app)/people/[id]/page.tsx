@@ -3,7 +3,11 @@ import { notFound } from 'next/navigation';
 import {
   ageOn,
   contactHref,
+  dayText,
+  formatDate,
   formatDaysAway,
+  formatPhone,
+  formatTime,
   formatMonthDay,
   formatPartialDate,
   initials,
@@ -393,7 +397,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
                           target={c.kind === 'url' || c.kind === 'social' ? '_blank' : undefined}
                           rel="noreferrer"
                         >
-                          {c.value}
+                          {c.kind === 'phone' ? formatPhone(c.value) : c.value}
                         </a>
                       ) : (
                         <span className="min-w-0 flex-1 truncate">{c.value}</span>
@@ -649,12 +653,7 @@ function Timeline({ items, personId }: { items: TimelineItem[]; personId: string
                     ))}
                   </>
                 ) : null}{' '}
-                ·{' '}
-                {item.at.toLocaleDateString('en-US', {
-                  month: 'short',
-                  day: 'numeric',
-                  year: 'numeric',
-                })}
+                · {formatDate(item.at)}
               </span>
               <UndoButton
                 action={deleteTouch.bind(null, personId, item.id)}
@@ -678,11 +677,7 @@ function dayOf(d: Date): string {
 
 function safeLocalTime(timeZone: string): string | null {
   try {
-    return new Intl.DateTimeFormat('en-US', {
-      timeZone,
-      hour: 'numeric',
-      minute: '2-digit',
-    }).format(new Date());
+    return formatTime(new Date(), timeZone);
   } catch {
     return null;
   }
@@ -773,7 +768,7 @@ function TouchStats({
           <div className="flex gap-2">
             <dt className="text-neutral-500">Since</dt>
             <dd className="ml-auto text-right">
-              {s.firstAt.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
+              {dayText({ year: s.firstAt.getFullYear(), month: s.firstAt.getMonth() + 1 })}
               {s.topKind ? (
                 <span className="text-neutral-500">
                   {' '}
@@ -791,8 +786,7 @@ function TouchStats({
 
 /** From Apple Photos (linked on Settings → Photos): how many photos, and the last one. */
 function PhotosCard({ photos, who }: { photos: PersonPhotos; who: string }) {
-  const day = (iso: string) =>
-    new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  const day = (iso: string) => formatDate(iso);
   const last = photos.together?.last ?? photos.last;
   return (
     <Section

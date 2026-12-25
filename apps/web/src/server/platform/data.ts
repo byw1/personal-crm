@@ -21,7 +21,13 @@ import {
   touches,
   type Database,
 } from '@crm/db';
-import { effectiveCadence, fullName, normalizeContact, touchHealth } from '@crm/core/shared';
+import {
+  effectiveCadence,
+  fullName,
+  normalizeContact,
+  phoneKey,
+  touchHealth,
+} from '@crm/core/shared';
 
 /**
  * Read side of the public API, the MCP server and webhooks: plain JSON shapes
@@ -211,6 +217,20 @@ export function findPersonByContact(
   if (input.phone) tries.push([input.phone, 'phone']);
   if (input.link) tries.push([input.link, 'url']);
   for (const [value, kind] of tries) {
+    if (kind === 'phone') {
+      // Any way of writing it: "+44 20 7946 0958" finds "020 7946 0958".
+      const key = phoneKey(value);
+      const hit =
+        key &&
+        db
+          .select({ id: contactMethods.personId, value: contactMethods.value })
+          .from(contactMethods)
+          .innerJoin(people, eq(people.id, contactMethods.personId))
+          .where(and(isNull(people.deletedAt), eq(contactMethods.kind, 'phone')))
+          .all()
+          .find((r) => phoneKey(r.value) === key);
+      if (hit) return hit.id;
+    }
     const want = normalizeContact(kind, value);
     if (!want) continue;
     const kinds = kind === 'url' ? ['url', 'social'] : [kind];

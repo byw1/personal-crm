@@ -11,10 +11,10 @@ import {
   snapCadence,
   termsToFts,
   tidyEmail,
-  tidyPhone,
   tidyText,
   type ActVocabulary,
 } from '../src/shared';
+import { tidyPhone } from '../src/phone';
 
 const TODAY = '2026-12-16'; // a Wednesday
 

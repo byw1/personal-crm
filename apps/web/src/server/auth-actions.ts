@@ -3,9 +3,10 @@
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
-import { hashPassword, verifyPassword, MIN_PASSWORD_LENGTH } from '@crm/core';
+import { countryFromLanguages, hashPassword, verifyPassword, MIN_PASSWORD_LENGTH } from '@crm/core';
 import { eq, users } from '@crm/db';
 import { db } from './db';
+import { saveRegion } from './model/region';
 import { shouldOfferPasskey } from './passkey-context';
 import { clientKey, signInLimiter, waitMessage } from './rate-limit';
 import { createSession, destroySession, hasOwner } from './session';
@@ -58,6 +59,9 @@ export async function setupOwner(_prev: FormState, form: FormData): Promise<Form
     { behavior: 'immediate' },
   );
   if (!userId) redirect('/login');
+  // Dates and phone numbers start out as this browser's country writes them.
+  const country = countryFromLanguages((await headers()).get('accept-language'));
+  if (country) saveRegion(db(), { country });
 
   await createSession(userId);
   // First run: offer a passkey where it works, then offer to bring in contacts.

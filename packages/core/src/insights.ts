@@ -4,26 +4,29 @@
  * times and hands them in, so all of it is testable with plain numbers.
  */
 
+import { currentRegion } from './region.js';
+
 const DAY = 864e5;
 
-/** Monday 00:00 (server local time) of the week `t` falls in. */
+/** 00:00 (server local time) on the first day of the week `t` falls in; the region says which. */
 export function weekStart(t: Date | number): Date {
   const d = new Date(t);
   d.setHours(0, 0, 0, 0);
-  const dow = (d.getDay() + 6) % 7; // Monday = 0
+  const dow = (d.getDay() - currentRegion().weekStart + 7) % 7;
   d.setDate(d.getDate() - dow);
   return d;
 }
 
 /**
- * A number per week (Monday start, server local time), cheap enough to call
- * on every touch: days since 1970 in local time, shifted so weeks start on
- * Monday (1970-01-01 was a Thursday).
+ * A number per week (server local time), cheap enough to call on every
+ * touch: days since 1970 in local time, shifted so weeks start on the
+ * region's first day (1970-01-01 was a Thursday).
  */
 export function weekIndex(t: Date | number): number {
   const ms = typeof t === 'number' ? t : t.getTime();
   const local = ms - new Date(ms).getTimezoneOffset() * 60_000;
-  return Math.floor((Math.floor(local / DAY) + 3) / 7);
+  const shift = (4 - currentRegion().weekStart + 7) % 7;
+  return Math.floor((Math.floor(local / DAY) + shift) / 7);
 }
 
 /** Adds whole weeks by calendar, so a DST change doesn't shift the day. */
@@ -33,7 +36,7 @@ function addWeeks(d: Date, n: number): Date {
   return x;
 }
 
-/** A stable key for a week: its Monday as `YYYY-MM-DD`. */
+/** A stable key for a week: its first day as `YYYY-MM-DD`. */
 export function weekKey(t: Date | number): string {
   const d = weekStart(t);
   const m = String(d.getMonth() + 1).padStart(2, '0');
@@ -42,7 +45,7 @@ export function weekKey(t: Date | number): string {
 }
 
 export interface WeekCount {
-  /** Monday of the week. */
+  /** First day of the week. */
   start: Date;
   count: number;
 }

@@ -3,6 +3,8 @@
  * `YYYY-MM-DD` (or `YYYY-MM`, `YYYY`) so nothing shifts with a time zone.
  */
 
+import { dayText } from './region.js';
+
 const pad = (n: number) => String(n).padStart(2, '0');
 
 /** Today in a time zone, as `YYYY-MM-DD`. */
@@ -55,25 +57,9 @@ export function nextOccurrence(
   return { date: `${y}-${pad(month)}-${pad(d)}`, daysAway, year: y };
 }
 
-const MONTHS = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
-
-/** "March 4", "March 4, 1990". */
+/** "March 4", "March 4, 1990"; "4 March 1990" where the day goes first. */
 export function formatMonthDay(month: number, day: number, year?: number | null): string {
-  const base = `${MONTHS[month - 1]} ${day}`;
-  return year ? `${base}, ${year}` : base;
+  return dayText({ month, day, year }, { month: 'long' });
 }
 
 /** "today", "tomorrow", "in 5 days", "in 3 weeks". */
@@ -107,8 +93,7 @@ export function formatPartialDate(value: string | null | undefined): string | nu
   const [y, m, d] = value.split('-').map(Number);
   if (!y) return null;
   if (!m) return String(y);
-  if (!d) return `${MONTHS[m - 1]} ${y}`;
-  return formatMonthDay(m, d, y);
+  return dayText({ year: y, month: m, day: d }, { month: 'long' });
 }
 
 /** How old someone turns on a date, if the birth year is known. */

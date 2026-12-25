@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useRef, useState } from 'react';
 import { useFormStatus } from 'react-dom';
-import { RELATIONSHIP_KINDS, RELATIONSHIP_LABELS } from '@crm/core/shared';
+import { RELATIONSHIP_KINDS, RELATIONSHIP_LABELS, currentRegion } from '@crm/core/shared';
 import {
   addContactAction,
   addDateAction,
@@ -346,6 +346,40 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 export function DateForm({ personId, onDone }: { personId: string; onDone: () => void }) {
   const { state, run, ref } = useResettingAction(addDateAction);
   const [kind, setKind] = useState('birthday');
+  // The order people say it in: "4 March" or "March 4".
+  const dayFirst = currentRegion().dateOrder === 'dmy';
+  const month = (
+    <select
+      key="month"
+      name="month"
+      required
+      className={inputClass}
+      aria-label="Month"
+      defaultValue=""
+    >
+      <option value="" disabled>
+        Month
+      </option>
+      {MONTHS.map((m, i) => (
+        <option key={m} value={i + 1}>
+          {m}
+        </option>
+      ))}
+    </select>
+  );
+  const day = (
+    <input
+      key="day"
+      name="day"
+      type="number"
+      min={1}
+      max={31}
+      required
+      placeholder="Day"
+      className={inputClass}
+      aria-label="Day"
+    />
+  );
   return (
     <form ref={ref} action={run} className="space-y-2">
       <input type="hidden" name="personId" value={personId} />
@@ -372,26 +406,7 @@ export function DateForm({ personId, onDone }: { personId: string; onDone: () =>
         ) : null}
       </div>
       <div className="flex gap-2">
-        <select name="month" required className={inputClass} aria-label="Month" defaultValue="">
-          <option value="" disabled>
-            Month
-          </option>
-          {MONTHS.map((m, i) => (
-            <option key={m} value={i + 1}>
-              {m}
-            </option>
-          ))}
-        </select>
-        <input
-          name="day"
-          type="number"
-          min={1}
-          max={31}
-          required
-          placeholder="Day"
-          className={inputClass}
-          aria-label="Day"
-        />
+        {dayFirst ? [day, month] : [month, day]}
         <input
           name="year"
           type="number"

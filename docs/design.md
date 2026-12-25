@@ -41,6 +41,15 @@ PWA icons under `/icons/*` are drawn from the same function at request time.
 - **Motion**: `animate-fade-in`, `animate-rise-in`, `animate-pop-in`; all are
   switched off under `prefers-reduced-motion`.
 
+## Text size and spacing
+
+Settings → Region & display sets `data-text` and `data-spacing` on `<html>`
+(`components/brand/comfort.tsx`, per device, before paint). Text size scales
+the root font size, so use `rem` classes; the few px sizes (`text-[11px]`…) are
+mapped to rem in `globals.css`, add a line there for a new one. Spacing scales
+the padding, gap and `space-*` steps from 1.5 to 6 through `--space` in
+`tailwind.config.ts`.
+
 ## Dark mode
 
 Follows the system. The header's theme button cycles system → light → dark and

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { formatCount } from '@crm/core';
 import { db } from '@/server/db';
 import { reviewQueue, reviewStatus } from '@/server/model/today';
 import { WeeklyReview } from '@/components/review';
@@ -22,7 +23,7 @@ export default function ReviewPage() {
                 ? 'Last finished today.'
                 : `Last finished ${status.daysSince} day${status.daysSince === 1 ? '' : 's'} ago.`}
             {more > 0
-              ? ` The ${queue.length} most overdue now; ${more.toLocaleString('en-US')} more next time.`
+              ? ` The ${queue.length} most overdue now; ${formatCount(more)} more next time.`
               : ''}
           </p>
         </div>

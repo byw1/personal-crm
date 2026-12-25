@@ -1,7 +1,15 @@
 import Link from 'next/link';
 import { Suspense } from 'react';
 import { count, isNull, people } from '@crm/db';
-import { formatDayRange, formatDaysAway, formatMonthDay, ageOn, timeAgo, todayIn } from '@crm/core';
+import {
+  formatDate,
+  formatDayRange,
+  formatDaysAway,
+  formatMonthDay,
+  ageOn,
+  timeAgo,
+  todayIn,
+} from '@crm/core';
 import { db } from '@/server/db';
 import {
   duePeople,
@@ -126,7 +134,7 @@ export default async function TodayPage({
           <h1 className="text-3xl font-semibold leading-[1.1] sm:text-4xl">
             {greeting(now)}.
             <span className="block text-[#85858d] dark:text-[#76767f]">
-              {now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}.
+              {formatDate(now, { weekday: 'long', month: 'long', year: false })}.
             </span>
           </h1>
           {due.length + reminders.length > 0 ? (

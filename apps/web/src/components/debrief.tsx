@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { cleanTranscript, TRANSCRIPT_FILE_TYPES } from '@crm/core/shared';
+import { cleanTranscript, formatDateTime, TRANSCRIPT_FILE_TYPES } from '@crm/core/shared';
 import {
   dismissMeetingAction,
   draftDebriefAction,
@@ -39,13 +39,7 @@ const KINDS: { id: TouchKind; label: string }[] = [
 
 function when(iso: string | null) {
   if (!iso) return '';
-  return new Date(iso).toLocaleString('en-US', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+  return formatDateTime(iso, { weekday: 'short', year: false });
 }
 
 // ─── Listening ────────────────────────────────────────────────────────────────

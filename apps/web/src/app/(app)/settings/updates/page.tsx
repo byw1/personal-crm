@@ -1,3 +1,4 @@
+import { formatDate } from '@crm/core/shared';
 import { APP_VERSION } from '@crm/db';
 import { Section } from '@/components/ui';
 import { Markdown } from '@/components/markdown';
@@ -15,7 +16,7 @@ import { listVersions } from '@/server/ops/versions';
 export const metadata = { title: 'Updates' };
 export const dynamic = 'force-dynamic';
 
-const day = (iso: string) => new Date(iso).toLocaleDateString('en-US', { dateStyle: 'medium' });
+const day = (iso: string) => formatDate(iso);
 
 export default async function UpdatesPage() {
   const [check, { versions }] = await Promise.all([checkForUpdate(), listVersions()]);

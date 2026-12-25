@@ -6,6 +6,13 @@ gives those lines a version number and shows them in Settings → Updates.
 
 ## Unreleased
 
+- Settings → Region & display: pick your country and dates, times and the first
+  day of the week follow it.
+- Phone numbers are formatted for any country, and a number saved the way you
+  dial it at home ("06 12 34 56 78") matches texts and calls from its
+  international form ("+33 6 12 34 56 78").
+- Text size and spacing, set per device.
+
 ## 0.1.0 (2026-12-23)
 
 - Versions: Settings → Updates lists every version with what changed, and moves

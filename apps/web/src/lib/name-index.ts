@@ -104,12 +104,16 @@ async function load(onChange?: (index: Index) => void): Promise<Index | null> {
     if (saved) use(saved.version, saved.list);
   }
   try {
-    const res = await fetch(`/api/names?v=${encodeURIComponent(current?.version ?? '')}`, {
-      cache: 'no-store',
-    });
+    const unzips = 'DecompressionStream' in globalThis;
+    const have = encodeURIComponent(current?.version ?? '');
+    const res = await fetch(`/api/names?v=${have}${unzips ? '&gz' : ''}`, { cache: 'no-store' });
     if (res.status === 401) await forgetNames();
     else if (res.status === 200) {
-      const fresh = (await res.json()) as Saved;
+      const fresh = (await (
+        unzips && res.body
+          ? new Response(res.body.pipeThrough(new DecompressionStream('gzip')))
+          : res
+      ).json()) as Saved;
       if (mine === era) {
         use(fresh.version, fresh.list);
         await writeSaved(fresh);

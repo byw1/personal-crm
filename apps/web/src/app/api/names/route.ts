@@ -15,16 +15,19 @@ export async function GET(req: Request) {
   const headers = { 'cache-control': 'no-store' };
   if (!(await currentUser())) return new Response('Sign in first.', { status: 401, headers });
   const { version, json } = nameListJson(db());
-  if (new URL(req.url).searchParams.get('v') === version) {
+  const query = new URL(req.url).searchParams;
+  if (query.get('v') === version) {
     return new Response(null, { status: 204, headers });
   }
   const body = `{"version":${JSON.stringify(version)},"list":${json}}`;
-  const type = { ...headers, 'content-type': 'application/json; charset=utf-8' };
-  // Next doesn't compress this one itself; 5,000 names are 280 KB without it.
-  if (!/\bgzip\b/.test(req.headers.get('accept-encoding') ?? '')) {
-    return new Response(body, { headers: type });
+  // Next neither compresses a route's answer nor lets it say it's compressed,
+  // and 5,000 names are 280 KB. So browsers that can unzip it themselves ask.
+  if (query.has('gz')) {
+    return new Response(new Uint8Array(gzipSync(body)), {
+      headers: { ...headers, 'content-type': 'application/gzip' },
+    });
   }
-  return new Response(new Uint8Array(gzipSync(body)), {
-    headers: { ...type, 'content-encoding': 'gzip', vary: 'accept-encoding' },
+  return new Response(body, {
+    headers: { ...headers, 'content-type': 'application/json; charset=utf-8' },
   });
 }

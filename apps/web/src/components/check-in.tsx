@@ -405,7 +405,10 @@ export function ReminderItem({
   }
 
   return (
-    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5 text-sm">
+    <li
+      id={r.id}
+      className="flex scroll-mt-20 flex-wrap items-center gap-x-3 gap-y-1 py-1.5 text-sm"
+    >
       <button
         type="button"
         aria-label={`Done: ${r.title}`}

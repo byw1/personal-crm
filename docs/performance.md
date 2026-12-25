@@ -29,6 +29,11 @@ page.
 - **Cap long backlogs.** Today shows 8 people due and 20 reminders before
   "Show all"; the weekly review takes the 50 most overdue; the duplicates page
   shows 50 pairs.
+- **⌘K searches names on the device.** `/api/names` is the one list of
+  everybody the browser gets: name, nickname, employer and closeness, nothing
+  else. It's fetched outside any page, kept in IndexedDB, answered with 204 when
+  unchanged, and deleted on sign-out (`lib/name-index.ts`). Don't add details to
+  it; the server search covers those.
 - **No `in (…)` with an unbounded id list.** SQLite caps bound variables;
   group or join instead.
 

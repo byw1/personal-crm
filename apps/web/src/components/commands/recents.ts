@@ -25,3 +25,11 @@ export function pushRecent(r: Recent) {
     // Private mode or storage full: recents are a nicety.
   }
 }
+
+export function forgetRecents() {
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    // Nothing stored, then.
+  }
+}

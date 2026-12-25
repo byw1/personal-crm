@@ -56,7 +56,12 @@ function contents() {
       )
       .all();
     const rows = {};
-    for (const t of schema.filter((s) => s.type === 'table' && !/^create virtual/i.test(s.sql))) {
+    // A full-text index keeps its own tables (search_index_data…), whose bytes
+    // depend on the order things were written. What it holds is compared instead.
+    const tables = schema.filter((s) => s.type === 'table');
+    const virtual = tables.filter((t) => /^create virtual/i.test(t.sql)).map((t) => t.name);
+    const internal = (name) => virtual.some((v) => name.startsWith(`${v}_`));
+    for (const t of tables.filter((t) => !internal(t.name))) {
       rows[t.name] = db
         .prepare(`select * from "${t.name}"`)
         .all()

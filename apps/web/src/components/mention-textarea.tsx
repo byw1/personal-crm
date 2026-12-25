@@ -5,7 +5,7 @@ import { activeMentionQuery, mentionToken } from '@crm/core/shared';
 import { searchPeopleAndCompanies } from '@/server/actions';
 import { inputClass } from './ui';
 
-type Option = { kind: 'person' | 'company' | 'note'; id: string; name: string };
+type Option = { kind: 'person' | 'company'; id: string; name: string };
 
 /**
  * A textarea for markdown notes where typing `@` and a few letters offers
@@ -43,7 +43,7 @@ export function MentionTextarea({
     const t = setTimeout(async () => {
       const found = await searchPeopleAndCompanies(query.query);
       if (!cancelled) {
-        setOptions(found.filter((o) => o.kind !== 'note'));
+        setOptions(found);
         setActive(0);
       }
     }, 120);

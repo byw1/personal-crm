@@ -9,6 +9,7 @@ import {
   stopFollowUpsAction,
 } from '@/server/intake-actions';
 import type { FollowUpItem } from '@/server/model/intake';
+import { useTextDraft } from './drafts';
 import { useToast } from './shell/toast';
 import { Spinner, accentButtonClass, inputClass, linkButtonClass, quietButtonClass } from './ui';
 
@@ -48,6 +49,13 @@ export function FollowUpCard({ item, ai }: { item: FollowUpItem; ai: boolean }) 
   const [drafting, startDraft] = useTransition();
   const [pending, start] = useTransition();
   const [gone, setGone] = useState(false);
+  const kept = useTextDraft(
+    `followup:${item.reminderId}`,
+    `Follow-up to ${item.person.name}`,
+    item.draft,
+    text,
+    setText,
+  );
   if (gone) return null;
 
   const finish = (sent: boolean) =>
@@ -61,6 +69,7 @@ export function FollowUpCard({ item, ai }: { item: FollowUpItem; ai: boolean }) 
         setError(res.error);
         return;
       }
+      kept.clear();
       setGone(true);
       toast.show({
         message: sent
@@ -100,6 +109,7 @@ export function FollowUpCard({ item, ai }: { item: FollowUpItem; ai: boolean }) 
         aria-label={`Draft for ${item.person.name}`}
         className={inputClass}
       />
+      {kept.banner}
       <div className="flex flex-wrap items-center gap-2">
         {item.phone ? (
           <a

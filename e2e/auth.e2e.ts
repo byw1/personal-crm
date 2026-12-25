@@ -20,6 +20,14 @@ test.describe('signed out', () => {
     await expect(page.getByRole('main')).toBeVisible();
   });
 
+  test('the redirect to sign in carries nothing from the page', async ({ request }) => {
+    for (const path of ['/', '/people', '/review', '/people/duplicates', '/companies', '/trash']) {
+      const res = await request.get(path, { maxRedirects: 0 });
+      expect(res.status(), path).toBe(307);
+      expect(await res.text(), path).not.toMatch(/per_[a-z0-9]{10}|co_[a-z0-9]{10}|@example/);
+    }
+  });
+
   test('the API refuses exports without a session', async ({ request }) => {
     const res = await request.get('/api/export?format=json', { maxRedirects: 0 });
     expect([302, 303, 307, 401, 403]).toContain(res.status());

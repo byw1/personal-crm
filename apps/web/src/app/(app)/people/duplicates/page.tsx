@@ -4,13 +4,15 @@ import { db } from '@/server/db';
 import { duplicateCandidates } from '@/server/model/duplicates';
 import { dismissDuplicateAction } from '@/server/data-actions';
 import { Empty, buttonClass, linkButtonClass } from '@/components/ui';
+import { requireUser } from '@/server/session';
 
 export const metadata = { title: 'Duplicates' };
 
 /** Pairs shown at once; merging or dismissing brings up the next ones. */
 const SHOW = 50;
 
-export default function DuplicatesPage() {
+export default async function DuplicatesPage() {
+  await requireUser();
   const all = duplicateCandidates(db());
   const pairs = all.slice(0, SHOW);
   return (

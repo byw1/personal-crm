@@ -12,6 +12,7 @@ import { ago, Dot, Rows, Row, when } from '@/components/settings-ui';
 import { currentRelease, runMode, updateStatus } from '@/server/ops/runtime';
 import { canUpdateInPlace, checkForUpdate } from '@/server/ops/updates';
 import { listVersions } from '@/server/ops/versions';
+import { requireUser } from '@/server/session';
 
 export const metadata = { title: 'Updates' };
 export const dynamic = 'force-dynamic';
@@ -19,6 +20,7 @@ export const dynamic = 'force-dynamic';
 const day = (iso: string) => formatDate(iso);
 
 export default async function UpdatesPage() {
+  await requireUser();
   const [check, { versions }] = await Promise.all([checkForUpdate(), listVersions()]);
   const can = canUpdateInPlace();
   const status = updateStatus();

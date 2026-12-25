@@ -3,11 +3,13 @@ import { formatCount } from '@crm/core';
 import { db } from '@/server/db';
 import { reviewQueue, reviewStatus } from '@/server/model/today';
 import { WeeklyReview } from '@/components/review';
+import { requireUser } from '@/server/session';
 
 export const metadata = { title: 'Weekly review' };
 
 /** Step through everyone due or nearly due: done, snooze or skip on each. */
-export default function ReviewPage() {
+export default async function ReviewPage() {
+  await requireUser();
   const now = new Date();
   const { queue, more } = reviewQueue(db(), now);
   const status = reviewStatus(db(), now);

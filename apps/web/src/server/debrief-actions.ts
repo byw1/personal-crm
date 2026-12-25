@@ -18,10 +18,6 @@ import {
   type DebriefSave,
 } from './model/debrief';
 import { reopenSuggestion } from './model/sync';
-import { AiError } from './ai/client';
-import { aiDebrief } from './ai/debrief';
-import { completerFor } from './ai/runtime';
-import { aiReady } from './ai/settings';
 
 /**
  * Server actions for /debrief: read a debrief or transcript into a draft,
@@ -37,11 +33,7 @@ function refresh(personIds: string[] = []) {
   for (const id of personIds) revalidatePath(`/people/${id}`);
 }
 
-/**
- * Read the text into a draft. With AI assist on (and its Debriefs switch),
- * Claude sorts it; if Claude can't be reached the built-in rules do, and the
- * draft says why.
- */
+/** Read the text into a draft with the built-in rules. */
 export async function draftDebriefAction(input: DebriefInput): Promise<DraftResult> {
   await requireUser();
   const d = db();
@@ -56,26 +48,6 @@ export async function draftDebriefAction(input: DebriefInput): Promise<DraftResu
       title: input.title ? String(input.title).slice(0, 200) : null,
       day: input.day ? String(input.day) : null,
     };
-    if (clean.text.trim() && aiReady(d, 'debrief')) {
-      // Names of people already known to be there help Claude match them; nothing else is sent.
-      const known = draftDebrief(d, { ...clean, text: '' }, { today }).people.map(
-        (p) => p.candidates[0]?.name ?? p.text,
-      );
-      try {
-        const ai = await aiDebrief(completerFor('debrief'), {
-          mode,
-          text: clean.text,
-          today,
-          title: clean.title,
-          knownNames: known,
-        });
-        return { ok: true, draft: draftDebrief(d, clean, { ai, today }) };
-      } catch (err) {
-        if (!(err instanceof AiError)) console.error('[crm] AI debrief failed:', err);
-        const note = err instanceof AiError ? err.message : 'Claude couldn’t read it.';
-        return { ok: true, draft: draftDebrief(d, clean, { aiNote: note, today }) };
-      }
-    }
     return { ok: true, draft: draftDebrief(d, clean, { today }) };
   } catch (err) {
     if (err instanceof InputError) return { ok: false, error: err.message };

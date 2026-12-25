@@ -48,8 +48,9 @@ import { Sparkline } from '@/components/charts';
 import { db } from '@/server/db';
 import { getPersonStats, type PersonStats } from '@/server/model/insights';
 import { photosForPerson, type PersonPhotos } from '@/server/model/photos';
-import { CatchMeUp, DraftCheckIn, SuggestTalkingPoints } from '@/components/ai-assist';
-import { aiFeatures } from '@/server/ai/runtime';
+import { AskClaude } from '@/components/ask-claude';
+import { claudeReach } from '@/server/claude-reach';
+import { promptText } from '@/lib/claude-prompts';
 import { cadenceSuggestions } from '@/server/model/cadence-fit';
 import { defaultLoopDay, listOpenLoops, scanOpenLoops } from '@/server/model/loops';
 import { loopSettings } from '@/server/model/loop-settings';
@@ -69,6 +70,7 @@ import {
   Section,
   Tag,
   quietButtonClass,
+  linkButtonClass,
 } from '@/components/ui';
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
@@ -112,7 +114,8 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   const who = p.nickname || p.firstName;
   const stats = getPersonStats(db(), id, data.cadence, new Date());
   const photos = photosForPerson(db(), id);
-  const ai = aiFeatures();
+  const claude = claudeReach();
+  const askAbout = { person: [p.firstName, p.lastName].filter(Boolean).join(' ') };
   const now = new Date();
   const today = todayIn();
   const findLoops = loopSettings(db()).findLoops;
@@ -287,10 +290,15 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
 
       <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
         <div className="min-w-0 space-y-6">
-          {ai.brief ? (
-            <Section id="catch-up" title="Catch me up">
-              <CatchMeUp personId={id} firstName={who} />
-            </Section>
+          {claude ? (
+            <div id="catch-up" className="flex flex-wrap gap-2">
+              <AskClaude reach={claude} prompt={promptText('catch_me_up', askAbout)}>
+                Catch me up
+              </AskClaude>
+              <AskClaude reach={claude} prompt={promptText('draft_text', askAbout)}>
+                Draft a text
+              </AskClaude>
+            </div>
           ) : null}
 
           <Section id="talk-next" title="Talk about next time">
@@ -312,7 +320,15 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
               </ul>
             ) : null}
             <TalkingPointForm personId={id} />
-            {ai.talk ? <SuggestTalkingPoints personId={id} /> : null}
+            <div className="mt-3">
+              <AskClaude
+                reach={claude}
+                prompt={promptText('talking_points', askAbout)}
+                className={linkButtonClass}
+              >
+                Suggest from notes
+              </AskClaude>
+            </div>
           </Section>
 
           {loops.length > 0 ? (
@@ -367,11 +383,6 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
         </div>
 
         <aside className="space-y-4">
-          {ai.draft ? (
-            <Section title="Check in">
-              <DraftCheckIn personId={id} firstName={who} phone={phone} />
-            </Section>
-          ) : null}
           <TouchStats stats={stats} who={who} fit={fit} />
           <PersonEmail personId={id} who={who} />
           {photos ? <PhotosCard photos={photos} who={who} /> : null}

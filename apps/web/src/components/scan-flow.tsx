@@ -1,24 +1,20 @@
 'use client';
 
-import Link from 'next/link';
 import { useState } from 'react';
 import { NewPersonForm, type NewPersonInitial } from './person-forms';
+import { promptText } from '@/lib/claude-prompts';
+import type { ClaudeReach } from '@/lib/claude-reach';
+import { AskClaude, ConnectClaudeHint } from './ask-claude';
 import { ScanButton, type ScanOutcome } from './scan';
-import { Tip, accentButtonClass, linkButtonClass, quietButtonClass } from './ui';
+import { accentButtonClass, linkButtonClass, quietButtonClass } from './ui';
 
 type Opt = { id: string; name: string };
-
-const VIA: Record<string, string> = {
-  qr: 'Read from the QR code.',
-  ai: 'Read by Claude.',
-  both: 'Read by Claude and the QR code.',
-};
 
 /**
  * Scan → check → save. The picture is read into the New person form; nothing
  * is saved until you press Add person.
  */
-export function ScanFlow({ ai, circles }: { ai: boolean; circles: Opt[] }) {
+export function ScanFlow({ claude, circles }: { claude: ClaudeReach; circles: Opt[] }) {
   const [outcome, setOutcome] = useState<ScanOutcome | null>(null);
   const [n, setN] = useState(0);
 
@@ -43,7 +39,6 @@ export function ScanFlow({ ai, circles }: { ai: boolean; circles: Opt[] }) {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-3">
         <ScanButton
-          ai={ai}
           className={outcome ? quietButtonClass : accentButtonClass}
           label={outcome ? 'Scan another' : 'Take or choose a photo'}
           onResult={(o) => {
@@ -61,26 +56,18 @@ export function ScanFlow({ ai, circles }: { ai: boolean; circles: Opt[] }) {
       {!outcome ? (
         <div className="space-y-2 text-sm text-neutral-500">
           <p>
-            Works with business cards, conference badges and LinkedIn screenshots. On a Mac you can
-            also paste a screenshot (⌘V) or drop a picture here.
+            Works with conference badges, vCard codes and LinkedIn QR codes. On a Mac you can also
+            paste a screenshot (⌘V) or drop a picture here.
           </p>
-          {ai ? (
-            <p>Claude reads the picture. Nothing is saved until you press Add person.</p>
-          ) : (
-            <Tip
-              tip={
-                <>
-                  Right now only QR codes are read (most badges have one). To read printed cards and
-                  screenshots, turn on <strong>Scan cards and badges</strong> in{' '}
-                  <Link href="/settings/ai" className="underline">
-                    Settings → AI
-                  </Link>
-                  . No AI? On iPhone, press and hold the text in a photo, copy it, and use{' '}
-                  <em>Paste a signature</em> below.
-                </>
-              }
-            />
-          )}
+          <p>
+            The picture stays on this device; only its QR code is read (most badges have one). For a
+            printed card or screenshot, give the picture to Claude. On iPhone you can also press and
+            hold the text in a photo, copy it, and use <em>Paste a signature</em>.
+          </p>
+          <AskClaude reach={claude} prompt={promptText('add_from_photo')}>
+            Read a printed card with Claude
+          </AskClaude>
+          <ConnectClaudeHint reach={claude}>Connect Claude to read printed cards</ConnectClaudeHint>
         </div>
       ) : null}
 
@@ -99,7 +86,7 @@ export function ScanFlow({ ai, circles }: { ai: boolean; circles: Opt[] }) {
             className={`text-sm ${outcome.ok ? 'text-neutral-600 dark:text-neutral-300' : 'text-rose-700 dark:text-rose-400'}`}
           >
             {outcome.ok
-              ? `${VIA[outcome.via]} Check the details, then add them.`
+              ? 'Read from the QR code. Check the details, then add them.'
               : `${outcome.error} You can still fill it in below.`}
           </p>
         </div>

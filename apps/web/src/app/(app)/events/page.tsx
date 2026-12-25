@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import { shortDay, todayIn } from '@crm/core';
 import { db } from '@/server/db';
-import { aiFeatures } from '@/server/ai/runtime';
 import {
   activeEvent,
   eventPeople,
@@ -48,7 +47,7 @@ export default function EventsPage() {
       {active ? (
         <>
           <Section title="Add someone you just met">
-            <EventQuickAdd eventId={active.id} ai={aiFeatures().scan} />
+            <EventQuickAdd eventId={active.id} />
           </Section>
           {met.length ? (
             <Section title="Met so far">

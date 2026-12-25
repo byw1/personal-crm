@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { db } from './db';
 import { requireUser } from './session';
-import { appSecret } from './ai/runtime';
+import { appSecret } from './secret-box';
 import {
   commsState,
   disconnectComms,

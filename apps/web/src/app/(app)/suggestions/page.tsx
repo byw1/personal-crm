@@ -9,7 +9,6 @@ import {
   type SuggestionView,
 } from '@/components/suggestions';
 import { CaptureSuggestion } from '@/components/messages';
-import { aiFeatures } from '@/server/ai/runtime';
 import { Empty, Section } from '@/components/ui';
 
 export const metadata = { title: 'Suggestions' };
@@ -99,7 +98,6 @@ export default function SuggestionsPage() {
                 id={c.id}
                 text={c.payload.text ?? ''}
                 at={c.occurredAt ? c.occurredAt.toISOString() : null}
-                ai={aiFeatures().capture}
               />
             ))}
           </ul>

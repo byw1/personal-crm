@@ -1,15 +1,12 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
+import { promptText } from '@/lib/claude-prompts';
+import { openInClaude, useClaudeHere } from '../ask-claude';
 import { bestScore } from '@/lib/fuzzy';
 import { shortcutLabel } from '@/lib/shortcuts';
 import { paletteSearch, quickAddPerson, type PaletteHit } from '@/server/shell-actions';
-import {
-  aiPreviewActAction,
-  previewActAction,
-  runActAction,
-  type ActPreview,
-} from '@/server/loop-actions';
+import { previewActAction, runActAction, type ActPreview } from '@/server/loop-actions';
 import { ACT_EXAMPLES, looksLikeAct } from '@crm/core/shared';
 import { useCommands } from './provider';
 import { pushRecent, readRecents, type Recent } from './recents';
@@ -110,6 +107,7 @@ export function Palette() {
     ctx.navigate(href);
   };
 
+  const claudeHere = useClaudeHere(act?.kind === 'none' ? act.claude : null);
   const rows = useMemo<Row[]>(() => {
     const q = query.trim();
     const runCommand = (c: Command) => () => {
@@ -161,28 +159,29 @@ export function Palette() {
         },
       });
     } else if (act?.kind === 'none' && looksLikeAct(q)) {
-      if (act.ai) {
+      if (claudeHere) {
         actRows.push({
-          key: 'act:ai',
+          key: 'act:claude',
           group: 'Do',
           title: `Ask Claude to do “${q}”`,
-          subtitle: 'Shows what would change first. Nothing happens until you press Enter again.',
+          subtitle: 'Opens your Claude. It shows what would change before it changes anything.',
           perform: async () => {
-            const res = await aiPreviewActAction(q);
-            if (res.kind === 'error') setError(res.error);
-            else setAct(res);
+            ctx.closePalette();
+            ctx.toast({
+              message: await openInClaude(promptText('change_many', { change: q })),
+              undo: null,
+            });
           },
         });
-      } else {
-        for (const ex of ACT_EXAMPLES.slice(0, 3)) {
-          actRows.push({
-            key: `act:example:${ex}`,
-            group: 'Do',
-            title: `Try: ${ex}`,
-            subtitle: 'Use your own circle, tag, company or city names.',
-            perform: () => setQuery(ex),
-          });
-        }
+      }
+      for (const ex of ACT_EXAMPLES.slice(0, 3)) {
+        actRows.push({
+          key: `act:example:${ex}`,
+          group: 'Do',
+          title: `Try: ${ex}`,
+          subtitle: 'Use your own circle, tag, company or city names.',
+          perform: () => setQuery(ex),
+        });
       }
     }
     if (/\?$|^(who|which|anyone|anybody|what)\b/i.test(q) && q.split(/\s+/).length >= 3) {
@@ -251,7 +250,7 @@ export function Palette() {
       ? [...doFirst, ...cmdRows, ...hitRows, ...meaning, ...extra]
       : [...doFirst, ...hitRows, ...cmdRows, ...meaning, ...extra];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, hits, act, commands, recents, ctx]);
+  }, [query, hits, act, commands, recents, ctx, claudeHere]);
 
   useEffect(() => setActive(0), [query, hits, act]);
   const searching = query.trim() !== '' && hitsFor !== query.trim();

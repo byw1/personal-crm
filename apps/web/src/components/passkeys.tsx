@@ -49,11 +49,12 @@ export function useWebAuthn(): boolean | null {
 async function finishLogin(
   attempt: Promise<Awaited<ReturnType<typeof startAuthentication>>>,
   remember: () => boolean,
+  next: string,
 ): Promise<string | null> {
   const response = await attempt;
   const result = await passkeyLogin(response, remember());
   if (result.ok) {
-    window.location.assign('/');
+    window.location.assign(next);
     return null;
   }
   if ('unknownCredential' in result && result.unknownCredential) {
@@ -72,7 +73,13 @@ async function finishLogin(
  * iPhone and Mac the keyboard / email field offers the saved passkey, so one
  * tap signs in without typing anything.
  */
-export function PasskeySignIn({ remember }: { remember: () => boolean }) {
+export function PasskeySignIn({
+  remember,
+  next = '/',
+}: {
+  remember: () => boolean;
+  next?: string;
+}) {
   const [label, setLabel] = useState('a passkey');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -88,6 +95,7 @@ export function PasskeySignIn({ remember }: { remember: () => boolean }) {
         const err = await finishLogin(
           startAuthentication({ optionsJSON: opts.options, useBrowserAutofill: true }),
           remember,
+          next,
         );
         if (err && live) setError(err);
       } catch (e) {
@@ -97,7 +105,7 @@ export function PasskeySignIn({ remember }: { remember: () => boolean }) {
     return () => {
       live = false;
     };
-  }, [remember]);
+  }, [remember, next]);
 
   async function signIn() {
     setBusy(true);
@@ -106,7 +114,11 @@ export function PasskeySignIn({ remember }: { remember: () => boolean }) {
       const opts = await passkeyLoginOptions();
       if (!opts.ok) return setError(opts.error);
       // Starting this cancels the autofill request above.
-      const err = await finishLogin(startAuthentication({ optionsJSON: opts.options }), remember);
+      const err = await finishLogin(
+        startAuthentication({ optionsJSON: opts.options }),
+        remember,
+        next,
+      );
       if (err) setError(err);
     } catch (e) {
       if (!cancelled(e)) setError('That didn’t work. Try again, or use your password.');

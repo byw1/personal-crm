@@ -56,7 +56,7 @@ export function SetupForm() {
  * Face ID / Touch ID button comes first and the password form is the
  * fallback; elsewhere it's the password form alone.
  */
-export function LoginForm({ passkeys }: { passkeys: boolean }) {
+export function LoginForm({ passkeys, next = '/' }: { passkeys: boolean; next?: string }) {
   const [state, action, pending] = useActionState(login, undefined);
   const webauthn = useWebAuthn();
   const showPasskey = passkeys && webauthn === true;
@@ -68,7 +68,7 @@ export function LoginForm({ passkeys }: { passkeys: boolean }) {
     <div className="space-y-6">
       {showPasskey ? (
         <>
-          <PasskeySignIn remember={remember} />
+          <PasskeySignIn remember={remember} next={next} />
           <div className="flex items-center gap-3 text-xs text-neutral-500">
             <span className="h-px flex-1 bg-neutral-200 dark:bg-neutral-800" />
             or use your password
@@ -77,6 +77,7 @@ export function LoginForm({ passkeys }: { passkeys: boolean }) {
         </>
       ) : null}
       <form action={action} className="space-y-4" key={state ? JSON.stringify(state) : 'blank'}>
+        <input type="hidden" name="next" value={next} />
         <Field
           label="Email"
           name="email"

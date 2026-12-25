@@ -1,13 +1,12 @@
 import Link from 'next/link';
-import { Suspense } from 'react';
-import { meaningTerms, timeAgo } from '@crm/core/shared';
+import { timeAgo } from '@crm/core/shared';
 import { db } from '@/server/db';
 import { requireUser } from '@/server/session';
-import { AiError } from '@/server/ai/client';
-import { rerankMeaning, widenQuestion } from '@/server/ai/smart';
-import { aiFeatures, completerFor } from '@/server/ai/runtime';
-import { looseSearch, searchByTerms, type MeaningHit } from '@/server/model/meaning';
-import { Empty, Spinner, Tip, buttonClass, inputClass } from '@/components/ui';
+import { claudeReach } from '@/server/claude-reach';
+import { promptText } from '@/lib/claude-prompts';
+import { AskClaude, ConnectClaudeHint } from '@/components/ask-claude';
+import { looseSearch } from '@/server/model/meaning';
+import { Empty, buttonClass, inputClass } from '@/components/ui';
 
 export const metadata = { title: 'Search by meaning' };
 export const dynamic = 'force-dynamic';
@@ -23,14 +22,14 @@ const EXAMPLES = [
 
 /**
  * Search every note and touch log by what it means, not just its words.
- * Without AI it widens the question into related words; with AI on, Claude
- * widens it further and rereads the matches, keeping the ones that answer.
+ * It widens the question into related words; Claude, once connected, can
+ * read the notes themselves.
  */
 export default async function MeaningPage({ searchParams }: { searchParams: Search }) {
   await requireUser();
   const raw = (await searchParams).q;
   const q = (Array.isArray(raw) ? raw[0] : raw)?.trim().slice(0, 300) ?? '';
-  const ai = aiFeatures().meaning;
+  const claude = claudeReach();
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <div>
@@ -66,56 +65,26 @@ export default async function MeaningPage({ searchParams }: { searchParams: Sear
               </li>
             ))}
           </ul>
-          {!ai ? (
-            <Tip
-              tip={
-                <>
-                  Works now with related words. Turn on{' '}
-                  <Link href="/settings/ai" className="underline">
-                    Settings → AI → Search by meaning
-                  </Link>{' '}
-                  and Claude reads the matches too, so only the ones that answer show.
-                </>
-              }
-            />
-          ) : null}
+          <ConnectClaudeHint reach={claude}>
+            Connect Claude to have it read your notes and answer
+          </ConnectClaudeHint>
         </div>
       ) : (
-        <Suspense
-          key={q}
-          fallback={
-            <p className="flex items-center gap-2 text-sm text-neutral-500">
-              <Spinner /> {ai ? 'Claude is reading your notes…' : 'Searching…'}
-            </p>
-          }
-        >
-          <Results q={q} ai={ai} />
-        </Suspense>
+        <div className="space-y-3">
+          <AskClaude reach={claude} prompt={promptText('ask', { question: q })}>
+            Ask Claude instead
+          </AskClaude>
+          <Results q={q} />
+        </div>
       )}
     </div>
   );
 }
 
-async function Results({ q, ai }: { q: string; ai: boolean }) {
-  let hits: MeaningHit[] = [];
-  let note: string | null = null;
-  if (ai) {
-    try {
-      const complete = completerFor('meaning');
-      const words = await widenQuestion(complete, q);
-      const candidates = searchByTerms(db(), [...new Set([...meaningTerms(q), ...words])], 40);
-      hits = await rerankMeaning(complete, q, candidates);
-    } catch (err) {
-      if (!(err instanceof AiError)) console.error('[crm] meaning search failed:', err);
-      note = `${err instanceof AiError ? err.message : 'Claude couldn’t help this time.'} Showing word matches instead.`;
-      hits = looseSearch(db(), q);
-    }
-  } else {
-    hits = looseSearch(db(), q);
-  }
+function Results({ q }: { q: string }) {
+  const hits = looseSearch(db(), q);
   return (
     <div className="space-y-3">
-      {note ? <p className="text-sm text-amber-700 dark:text-amber-400">{note}</p> : null}
       {hits.length === 0 ? (
         <Empty>Nothing in your notes seems to answer that. Try other words.</Empty>
       ) : (

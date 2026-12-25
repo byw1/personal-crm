@@ -26,6 +26,8 @@ export interface TailscaleInfo {
   running: boolean;
   dnsName: string | null;
   serving: boolean;
+  /** Shared with the internet through Funnel (for Claude on the web and phone). */
+  funnel: boolean;
   url: string | null;
   error: string | null;
 }
@@ -75,6 +77,7 @@ export function tailscaleBin(): string | null {
 interface ServeConfig {
   TCP?: Record<string, { HTTPS?: boolean }>;
   Web?: Record<string, { Handlers?: Record<string, { Proxy?: string }> }>;
+  AllowFunnel?: Record<string, boolean>;
 }
 
 export async function tailscaleInfo(): Promise<TailscaleInfo> {
@@ -84,6 +87,7 @@ export async function tailscaleInfo(): Promise<TailscaleInfo> {
     running: false,
     dnsName: null,
     serving: false,
+    funnel: false,
     url: null,
     error: null,
   };
@@ -96,6 +100,7 @@ export async function tailscaleInfo(): Promise<TailscaleInfo> {
       return { ...none, error: `Tailscale is ${status.BackendState ?? 'not connected'}.` };
     }
     let serving = false;
+    let funnel = false;
     try {
       const serve = await run(bin, ['serve', 'status', '--json'], { timeout: 5000 });
       const cfg = JSON.parse(serve.stdout || '{}') as ServeConfig;
@@ -105,6 +110,7 @@ export async function tailscaleInfo(): Promise<TailscaleInfo> {
           new RegExp(`(127\\.0\\.0\\.1|localhost):${p}/?$`).test(h.Proxy ?? ''),
         ),
       );
+      funnel = cfg.AllowFunnel?.[`${dnsName}:443`] === true;
     } catch {
       /* older clients: treat as not serving */
     }
@@ -113,6 +119,7 @@ export async function tailscaleInfo(): Promise<TailscaleInfo> {
       running: true,
       dnsName,
       serving,
+      funnel,
       url: `https://${dnsName}`,
       error: null,
     };
@@ -121,16 +128,28 @@ export async function tailscaleInfo(): Promise<TailscaleInfo> {
   }
 }
 
-/** `tailscale serve --bg <port>`: https on the tailnet, proxied to this app. */
-export async function enableTailscaleServe(): Promise<string | null> {
+/** `tailscale serve --bg <port>`: https on the tailnet, proxied to this app. Also ends Funnel. */
+export const enableTailscaleServe = () => tailscaleShare('serve');
+
+/**
+ * `tailscale funnel --bg <port>`: the same address, reachable from the
+ * internet too. Only used for Claude on the web; `middleware.ts` refuses
+ * everything else that comes in this way.
+ */
+export const enableTailscaleFunnel = () => tailscaleShare('funnel');
+
+async function tailscaleShare(how: 'serve' | 'funnel'): Promise<string | null> {
   const bin = tailscaleBin();
   if (!bin) return 'Tailscale isn’t installed on this Mac.';
   try {
-    await run(bin, ['serve', '--bg', String(port())], { timeout: 30000 });
+    await run(bin, [how, '--bg', String(port())], { timeout: 30000 });
     return null;
   } catch (err) {
     const e = err as { stderr?: string; message: string };
     const text = (e.stderr || e.message).trim();
+    if (how === 'funnel' && /funnel/i.test(text)) {
+      return `Tailscale needs Funnel allowed for this computer first. ${text}`;
+    }
     if (/https|cert/i.test(text)) {
       return `${text} Turn on MagicDNS and HTTPS Certificates at login.tailscale.com/admin/dns, then try again.`;
     }

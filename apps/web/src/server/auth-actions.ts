@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { hashPassword, verifyPassword, MIN_PASSWORD_LENGTH } from '@crm/core';
 import { eq, users } from '@crm/db';
 import { db } from './db';
-import { shouldOfferPasskey } from './passkey-context';
+import { afterSignIn, shouldOfferPasskey } from './passkey-context';
 import { clientKey, signInLimiter, waitMessage } from './rate-limit';
 import { createSession, destroySession, hasOwner } from './session';
 
@@ -101,7 +101,12 @@ export async function login(_prev: FormState, form: FormData): Promise<FormState
 
   await createSession(user.id, { remember: parsed.data.remember === 'on', method: 'password' });
   // First password sign-in on a phone or Mac: offer Face ID / Touch ID for next time.
-  redirect((await shouldOfferPasskey(user.id)) ? '/passkey-setup' : '/');
+  const next = afterSignIn(String(form.get('next') ?? ''));
+  redirect(
+    (await shouldOfferPasskey(user.id))
+      ? `/passkey-setup${next === '/' ? '' : `?next=${encodeURIComponent(next)}`}`
+      : next,
+  );
 }
 
 export async function logout(): Promise<void> {

@@ -25,8 +25,8 @@ export const outbox = sqliteTable(
     })
       .notNull()
       .default('draft'),
-    /** Where it was written: the send screen, the week plan, a notification. */
-    source: text('source', { enum: ['send', 'plan', 'notification', 'person'] })
+    /** Where it was written: the send screen, the week plan, a notification, or Claude over MCP. */
+    source: text('source', { enum: ['send', 'plan', 'notification', 'person', 'claude'] })
       .notNull()
       .default('send'),
     /** `YYYY-MM-DD`: the day the week plan put it on. */

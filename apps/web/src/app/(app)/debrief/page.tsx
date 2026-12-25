@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { and, inArray, isNull, people } from '@crm/db';
 import { fullName, todayIn } from '@crm/core';
 import { db } from '@/server/db';
-import { aiFeatures } from '@/server/ai/runtime';
+import { claudeReach } from '@/server/claude-reach';
 import { loadMeeting, meetingsToDebrief } from '@/server/model/debrief';
 import { DebriefFlow } from '@/components/debrief';
 import { PageHeader, Section } from '@/components/ui';
@@ -65,7 +65,7 @@ export default async function DebriefPage({ searchParams }: { searchParams: Sear
         meeting={meeting}
         initialPeople={initialPeople}
         initialMode={mode}
-        ai={aiFeatures().debrief}
+        claude={claudeReach()}
         today={todayIn()}
       />
       {waiting.length ? (

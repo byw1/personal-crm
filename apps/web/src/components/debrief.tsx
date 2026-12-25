@@ -18,6 +18,9 @@ import type {
 } from '@/server/model/debrief';
 import type { TouchKind } from '@/server/model/mutations';
 import { PersonPicker, type PickedPerson } from './person-picker';
+import { promptText } from '@/lib/claude-prompts';
+import type { ClaudeReach } from '@/lib/claude-reach';
+import { AskClaude } from './ask-claude';
 import { useToast } from './shell/toast';
 import {
   accentButtonClass,
@@ -205,13 +208,13 @@ export function DebriefFlow({
   meeting,
   initialPeople,
   initialMode,
-  ai,
+  claude,
   today,
 }: {
   meeting: DebriefMeeting | null;
   initialPeople: PickedPerson[];
   initialMode: DebriefMode;
-  ai: boolean;
+  claude: ClaudeReach;
   today: string;
 }) {
   const router = useRouter();
@@ -467,11 +470,16 @@ export function DebriefFlow({
               {pending ? <Spinner /> : null}
               {pending ? 'Sorting…' : 'Sort it out'}
             </button>
-            <span className="text-xs text-neutral-500">
-              {ai
-                ? 'Claude sorts it. You check everything before it saves.'
-                : 'Nothing saves until you check it. Turn on AI in Settings → AI for a smarter split per person.'}
-            </span>
+            <span className="text-xs text-neutral-500">Nothing saves until you check it.</span>
+            {text.trim() ? (
+              <AskClaude
+                reach={claude}
+                className={linkButtonClass}
+                prompt={() => promptText('debrief', { what_happened: text.trim() })}
+              >
+                Split it per person with Claude
+              </AskClaude>
+            ) : null}
           </div>
         </form>
       )}
@@ -609,13 +617,7 @@ function DraftReview({
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-neutral-500">
-          {draft.source === 'ai'
-            ? 'Claude sorted it. Untick anything wrong, then save.'
-            : draft.aiNote
-              ? `Claude couldn’t help (${draft.aiNote}), so the built-in rules sorted it. Check it, then save.`
-              : 'Check who it’s about, then save.'}
-        </p>
+        <p className="text-sm text-neutral-500">Check who it’s about, then save.</p>
         <button type="button" className={linkButtonClass} onClick={onBack}>
           ← Edit what you said
         </button>

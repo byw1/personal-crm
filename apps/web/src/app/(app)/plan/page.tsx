@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { todayIn } from '@crm/core';
 import { db } from '@/server/db';
 import { buildPlan, savePlan, savedPlan } from '@/server/model/plan';
-import { aiFeatures } from '@/server/ai/runtime';
+import { claudeReach } from '@/server/claude-reach';
 import { WeekPlanView } from '@/components/week-plan';
 import { PageHeader, linkButtonClass } from '@/components/ui';
 
@@ -32,7 +32,7 @@ export default function PlanPage() {
           </Link>
         }
       />
-      <WeekPlanView initial={plan} ai={aiFeatures().plan} />
+      <WeekPlanView initial={plan} claude={claudeReach()} />
     </div>
   );
 }

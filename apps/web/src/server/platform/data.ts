@@ -146,6 +146,8 @@ export interface ListPeopleQuery {
   circle?: string;
   /** Only people overdue (`due`) or due within the next few days too (`soon`). */
   due?: 'due' | 'soon';
+  /** Only these people, in this order unless searching. */
+  only?: string[];
   updatedSince?: Date;
   includeArchived?: boolean;
   limit?: number;
@@ -190,6 +192,11 @@ export function listPeopleJson(
   if (order) {
     const rank = new Map(order.map((id, i) => [id, i]));
     ids.sort((a, b) => rank.get(a)! - rank.get(b)!);
+  }
+  if (q.only) {
+    const rank = new Map(q.only.map((id, i) => [id, i]));
+    ids = ids.filter((id) => rank.has(id));
+    if (!order) ids.sort((a, b) => rank.get(a)! - rank.get(b)!);
   }
   if (q.due) {
     const wanted = new Set(q.due === 'soon' ? ['due', 'soon'] : ['due']);

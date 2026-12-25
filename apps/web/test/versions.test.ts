@@ -70,7 +70,7 @@ describe('describeVersions', () => {
     expect(same).toMatchObject({ blocked: null, loses: [] });
     expect(behind!.blocked).toBeNull();
     expect(behind!.loses).toHaveLength(1);
-    expect(behind!.loses[0]).toMatch(/Open loops/);
+    expect(behind!.loses[0]).toMatch(/One-click connections to Claude/);
     expect(ancient!.blocked).toMatch(/can’t go back this far/);
     expect(unknown!.blocked).toMatch(/Couldn’t check/);
   });

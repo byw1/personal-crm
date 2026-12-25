@@ -2,8 +2,8 @@
  * Search by meaning, the offline half: turn a question like "who was
  * thinking about leaving their job?" into a wide set of search terms (word
  * stems plus related words), so notes that say "might quit Stripe" or "got
- * laid off" still turn up. With AI on, Claude widens the terms further and
- * rereads the matches (see the web app's server/ai/meaning.ts).
+ * laid off" still turn up. Claude can go further over MCP by
+ * reading the notes themselves.
  */
 
 const STOP = new Set(

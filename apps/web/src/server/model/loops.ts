@@ -2,7 +2,7 @@
  * Open loops: promises found in notes and touch logs, kept until you turn
  * them into a reminder or wave them off. The text rules (`findLoops` in
  * @crm/core) run over anything new each time Today loads and every night;
- * Claude's finds (server/ai/loops.ts) are saved here the same way.
+ * What Claude finds over MCP (`add_open_loop`) is saved here the same way.
  */
 import {
   and,

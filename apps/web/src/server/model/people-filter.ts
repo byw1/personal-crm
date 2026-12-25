@@ -1,10 +1,30 @@
 /**
- * Run an Ask filter (see features.ts) against the database. Plain code, no
- * AI: Claude only turns the question into the filter, and this decides who
- * matches, so results are always people really in the CRM.
+ * Find people by several things at once: jobs, places, companies, words in
+ * their notes, how long since you were in touch. Behind the `search_people`
+ * tool, so Claude can answer "founders in Austin I haven't seen in 3 months"
+ * with people who are really in the CRM.
  */
 import { searchIndex, type Database } from '@crm/db';
-import type { AskFilter } from './features';
+
+export interface PeopleFilter {
+  /** Any of these words in their name, notes or anything else written about them. */
+  keywords: string[];
+  /** Any of these in their job title, summary or tags ("founder", "designer"). */
+  roles: string[];
+  /** Any of these as their city, region or country. */
+  places: string[];
+  /** Works (now) at any of these. */
+  companies: string[];
+  tags: string[];
+  circles: string[];
+  starred: boolean | null;
+  /** Last in touch more than this many days ago (or never). */
+  notInTouchForDays: number | null;
+  /** Last in touch within this many days. */
+  inTouchWithinDays: number | null;
+  neverInTouch: boolean | null;
+  sort: 'name' | 'recent' | 'longest_ago';
+}
 
 interface Candidate {
   id: string;
@@ -70,7 +90,7 @@ function candidates(db: Database): Candidate[] {
 }
 
 /** People ids matching every filled-in part of the filter, in the asked-for order. */
-export function runAsk(db: Database, f: AskFilter, now = Date.now()): string[] {
+export function filterPeople(db: Database, f: PeopleFilter, now = Date.now()): string[] {
   let list = candidates(db);
   const any = (needles: string[], hay: (c: Candidate) => string[]) => {
     const ns = needles.map(lc).filter(Boolean);

@@ -28,6 +28,7 @@ generators read.
 | `POST /people/{id}/notes` · `/touches` · `/reminders` · `/talking-points` · `/tags` | Add one                                                                                                                                                         |
 | `GET/POST /touches`                                                                 | `people` may be ids, names, emails or phones                                                                                                                    |
 | `GET/POST /reminders`, `POST /reminders/{id}/complete`                              |                                                                                                                                                                 |
+| `GET/POST /fields`                                                                  | Custom fields (name, kind, options). Set values with `fields: { "Diet": "Vegan" }` on a person; null clears one                                                 |
 | `GET /today` · `/search?q=` · `/tags` · `/circles` · `/event-types`                 |                                                                                                                                                                 |
 | `GET /events?after=<seq>` (or `?order=desc`)                                        | Changes, for polling                                                                                                                                            |
 | `GET/POST /hooks`, `DELETE /hooks/{id}`                                             | REST-hook subscriptions (Zapier, n8n)                                                                                                                           |
@@ -40,8 +41,8 @@ Errors are `{ "error": "a sentence" }` with 400, 401, 403 (read-only key),
 
 `POST /api/mcp`, Streamable HTTP without sessions or SSE (each request gets
 a JSON answer). Tools: `search_people`, `get_person`, `whats_due`,
-`list_reminders`, `recent_touches`, `list_tags_and_circles`, and with a
-write key `add_person`, `update_person`, `log_touch`, `add_note`,
+`list_reminders`, `recent_touches`, `list_tags_and_circles`,
+`list_custom_fields`, and with a write key `add_custom_field`, `add_person`, `update_person`, `log_touch`, `add_note`,
 `add_reminder`, `complete_reminder`, `add_talking_point`. People can be
 named by id, full name, email or phone. Settings → Integrations shows the
 exact Claude Code command and Claude Desktop config (via `mcp-remote`).

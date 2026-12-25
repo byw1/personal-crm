@@ -14,6 +14,7 @@ const KIND_LABEL: Record<TrashKind, string> = {
   company: 'Company',
   note: 'Note',
   touch: 'Touch',
+  field: 'Custom field',
 };
 
 export default function TrashPage() {
@@ -24,8 +25,8 @@ export default function TrashPage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Trash</h1>
           <p className="mt-1 text-sm text-neutral-500">
-            Deleted people, companies, notes and touches wait here until you restore them or delete
-            them for good.
+            Deleted people, companies, notes, touches and custom fields wait here until you restore
+            them or delete them for good.
           </p>
         </div>
         {items.length > 0 ? (
@@ -39,7 +40,7 @@ export default function TrashPage() {
         ) : null}
       </div>
       {items.length === 0 ? (
-        <Tip tip="The trash is empty. Deleted people, companies, notes and touches wait here until you empty it, and ⌘Z (or Undo on the toast) brings back the last thing right away." />
+        <Tip tip="The trash is empty. Deleted people, companies, notes, touches and custom fields wait here until you empty it, and ⌘Z (or Undo on the toast) brings back the last thing right away." />
       ) : (
         <ul className="-mx-4 divide-y divide-neutral-200 border-y border-neutral-200 bg-white sm:mx-0 sm:rounded-xl sm:border dark:divide-neutral-800 dark:border-neutral-800 dark:bg-neutral-900">
           {items.map((i) => (

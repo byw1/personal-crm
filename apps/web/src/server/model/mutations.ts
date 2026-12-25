@@ -45,6 +45,7 @@ import {
   type ImportedContact,
   type RelationshipKind,
 } from '@crm/core';
+import { mergeFieldValues } from './fields';
 
 export class InputError extends Error {}
 
@@ -907,6 +908,9 @@ export function mergePeople(
       );
       if (!dup) t.update(positions).set({ personId: keepId }).where(eq(positions.id, pos.id)).run();
     }
+
+    // Custom fields: theirs fill the gaps.
+    mergeFieldValues(t, keepId, dropId);
 
     // Dates: skip the same kind on the same day.
     const keptDates = t

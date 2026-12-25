@@ -28,7 +28,7 @@ test('text size and spacing apply at once and stay after a reload', async ({ pag
   await page.getByLabel('Text size').selectOption('larger');
   await page.getByLabel('Spacing').selectOption('roomy');
   expect(await size()).toBeCloseTo(before * 1.25, 1);
-  for (const path of ['/settings/region', '/', '/people', '/people/new']) {
+  for (const path of ['/settings/region', '/', '/people', '/people/new', '/insights']) {
     await page.goto(path);
     await expect(page.locator('html')).toHaveAttribute('data-text', 'larger');
     await expect(page.locator('html')).toHaveAttribute('data-spacing', 'roomy');

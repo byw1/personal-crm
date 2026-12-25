@@ -2,7 +2,7 @@ import type { Config } from 'tailwindcss';
 import { ACCENT, NEUTRAL } from '@crm/brand';
 
 /**
- * Padding and gaps grow and shrink with Settings → Region & display → Spacing
+ * Padding, margins and gaps grow and shrink with Settings → Region & display → Spacing
  * (`--space`, set in globals.css). Only the everyday steps: tiny ones are
  * optical nudges, big ones make room for fixed bars and icons.
  */
@@ -21,6 +21,7 @@ export default {
   theme: {
     extend: {
       padding: comfort,
+      margin: comfort,
       gap: comfort,
       space: comfort,
       colors: {

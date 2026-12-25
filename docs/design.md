@@ -47,7 +47,7 @@ Settings → Region & display sets `data-text` and `data-spacing` on `<html>`
 (`components/brand/comfort.tsx`, per device, before paint). Text size scales
 the root font size, so use `rem` classes; the few px sizes (`text-[11px]`…) are
 mapped to rem in `globals.css`, add a line there for a new one. Spacing scales
-the padding, gap and `space-*` steps from 1.5 to 6 through `--space` in
+the padding, margin, gap and `space-*` steps from 1.5 to 6 through `--space` in
 `tailwind.config.ts`.
 
 ## Dark mode

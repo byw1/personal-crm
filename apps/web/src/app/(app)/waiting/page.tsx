@@ -3,6 +3,7 @@ import { db } from '@/server/db';
 import { commsStatus, waitingOnYou, WAITING_DAYS } from '@/server/model/messages';
 import { WaitingList } from '@/components/messages';
 import { Section, Tip } from '@/components/ui';
+import { requireUser } from '@/server/session';
 
 export const metadata = { title: 'Waiting on you' };
 export const dynamic = 'force-dynamic';
@@ -14,7 +15,8 @@ const SHOW = 200;
  * call came after anything you sent them. Read from Messages and the call
  * history by the Mac app.
  */
-export default function WaitingPage() {
+export default async function WaitingPage() {
+  await requireUser();
   const d = db();
   const items = waitingOnYou(d, new Date(), { limit: SHOW });
   const status = commsStatus(d);

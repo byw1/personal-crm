@@ -6,6 +6,9 @@ gives those lines a version number and shows them in Settings → Updates.
 
 ## Unreleased
 
+- Security: pages no longer send any of their contents to a browser that isn't
+  signed in. Update if other people can reach your CRM's address.
+
 ## 0.1.0 (2026-12-23)
 
 - Versions: Settings → Updates lists every version with what changed, and moves

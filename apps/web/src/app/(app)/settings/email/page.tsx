@@ -5,11 +5,13 @@ import { EmailSettingsForm, SyncEmailButton } from '@/components/email';
 import { db } from '@/server/db';
 import { EMAIL_PROVIDERS, getEmailSettings, getEmailState } from '@/server/email/settings';
 import { emailCount } from '@/server/model/email';
+import { requireUser } from '@/server/session';
 
 export const metadata = { title: 'Email' };
 export const dynamic = 'force-dynamic';
 
-export default function EmailSettingsPage() {
+export default async function EmailSettingsPage() {
+  await requireUser();
   const d = db();
   const s = getEmailSettings(d);
   const state = getEmailState(d);

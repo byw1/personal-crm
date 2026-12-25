@@ -214,8 +214,8 @@ export default async function HelpPage() {
             with one click.
           </P>
           <P>
-            Bring people in from Apple Contacts, Google or LinkedIn, and export everything any time,
-            on{' '}
+            Bring people in from Apple Contacts, Google, LinkedIn, WhatsApp, another CRM or any
+            spreadsheet, and export everything any time, on{' '}
             <Link href="/data" className={linkClass}>
               Import &amp; export
             </Link>

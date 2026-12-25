@@ -6,6 +6,18 @@ gives those lines a version number and shows them in Settings → Updates.
 
 ## Unreleased
 
+- Move from another CRM or any spreadsheet: choose a CSV or Excel file, say what
+  each column is, and review everyone before it's saved. A file of past calls,
+  meetings and notes works too.
+- Import WhatsApp chats: your past conversations and calls land on each person's
+  timeline, and importing a newer export only adds what's new.
+- Google Contacts can stay in sync by itself, every hour (Settings → Google
+  Contacts). It only reads from Google.
+- Contacts added from an address book now pick up details added to their card
+  later.
+- Importing people whose names aren't in Latin letters no longer offers to merge
+  them into someone else.
+
 ## 0.1.1 (2026-12-25)
 
 - Security: pages no longer send any of their contents to a browser that isn't

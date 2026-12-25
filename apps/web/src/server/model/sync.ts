@@ -1,6 +1,6 @@
 /**
- * Data that flows in by itself from the Mac app: Apple Contacts and the
- * calendar. The Mac app reads them (with the owner's permission) and posts
+ * Data that flows in by itself: Apple Contacts and the calendar from the Mac
+ * app, and Google Contacts (server/google). The Mac app reads them (with the owner's permission) and posts
  * them to `/api/local/contacts/sync` and `/api/local/calendar/sync`; this file
  * turns what it sends into suggestions in a review queue (`sync_suggestions`).
  * Nothing about a person changes until a suggestion is accepted, except
@@ -34,13 +34,18 @@ import { planImportContacts } from './imports';
 import { applyJobChange, type AppliedJobChange, type JobChangePayload } from './job-radar';
 
 export const CONTACTS_SOURCE = 'apple-contacts';
+export const GOOGLE_SOURCE = 'google-contacts';
+export type ContactsSource = typeof CONTACTS_SOURCE | typeof GOOGLE_SOURCE;
+const isContactsSource = (s: string): s is ContactsSource =>
+  s === CONTACTS_SOURCE || s === GOOGLE_SOURCE;
 export const CALENDAR_SOURCE = 'calendar';
 
 export type SuggestionKind =
   'contact_new' | 'contact_update' | 'meeting' | 'transcript' | 'job_change' | 'capture';
 
-/** One card from Apple Contacts: the import shape plus the contact's identifier. */
-export type AppleContact = ImportedContact & { id: string };
+/** One card from an address book: the import shape plus the card's id there. */
+export type SyncedContact = ImportedContact & { id: string };
+export type AppleContact = SyncedContact;
 
 export interface CalendarAttendee {
   name?: string | null;
@@ -90,7 +95,11 @@ export interface SyncRun {
 }
 
 const SETTINGS_KEY = 'sync.settings';
-const LAST_KEY = { contacts: 'sync.contacts.last', calendar: 'sync.calendar.last' } as const;
+const LAST_KEY = {
+  contacts: 'sync.contacts.last',
+  google: 'sync.google.last',
+  calendar: 'sync.calendar.last',
+} as const;
 export const DEFAULT_SYNC_SETTINGS: SyncSettings = { autoLogMeetings: false, maxAttendees: 12 };
 
 export function syncSettings(db: Database): SyncSettings {
@@ -130,8 +139,8 @@ export interface Upsert {
 
 /**
  * Add or refresh one suggestion. A row the owner already dealt with stays
- * dealt with, except a dismissed contact update whose details changed (it's
- * a new suggestion then). Returns true when the row is pending afterwards
+ * dealt with, except when a contact's details changed since: a number added
+ * to their card after you filled them in, or dismissed them, is news. Returns true when the row is pending afterwards
  * and wasn't, or its content changed.
  */
 export function upsertSuggestion(db: Database, s: Upsert): boolean {
@@ -147,7 +156,7 @@ export function upsertSuggestion(db: Database, s: Upsert): boolean {
     return true;
   }
   if (row.fingerprint === s.fingerprint && row.kind === s.kind) return false;
-  if (row.status === 'accepted') return false;
+  if (row.status === 'accepted' && s.kind !== 'contact_update') return false;
   if (row.status === 'dismissed' && (s.kind !== 'contact_update' || row.kind !== s.kind))
     return false;
   db.update(syncSuggestions)
@@ -190,7 +199,7 @@ function countPending(db: Database, kinds: SuggestionKind[]): number {
 // ─── Apple Contacts ───────────────────────────────────────────────────────────
 
 /** Keep only what the import fills in that the Mac can read. */
-function tidyContact(c: AppleContact): ImportedContact {
+function tidyContact(c: SyncedContact, extras: boolean): ImportedContact {
   const details = (list: unknown) =>
     (Array.isArray(list) ? list : [])
       .filter((d) => d && typeof d.value === 'string' && d.value.trim())
@@ -213,10 +222,11 @@ function tidyContact(c: AppleContact): ImportedContact {
       b && Number.isInteger(b.month) && Number.isInteger(b.day)
         ? { month: b.month, day: b.day, year: Number.isInteger(b.year) ? b.year : null }
         : null,
-    note: null,
+    // Google sends its notes and labels; the Mac isn't allowed to read notes.
+    note: extras ? clean(c.note) : null,
     howWeMet: null,
     metOn: null,
-    groups: [],
+    groups: extras && Array.isArray(c.groups) ? c.groups.filter((g) => typeof g === 'string') : [],
   };
 }
 
@@ -313,16 +323,17 @@ export interface ContactsSyncResult {
 }
 
 /**
- * Take the Mac's contacts. Someone who shares an email, phone or profile with
+ * Take everyone in an address book. Someone who shares an email, phone or profile with
  * a person here is linked to them at once (that changes nothing you see);
  * then anything their card has that the person lacks becomes a "fill in"
  * suggestion. Everyone else becomes an "add" suggestion. With `complete`, the
- * list is everything in Contacts, so pending suggestions for cards that are
- * gone are dropped. Nothing is ever deleted here because it left Contacts.
+ * list is everything in there, so pending suggestions for cards that are
+ * gone are dropped. Nothing is ever deleted here because it left the address book.
  */
-export function syncAppleContacts(
+export function syncContacts(
   db: Database,
-  input: AppleContact[],
+  source: ContactsSource,
+  input: SyncedContact[],
   opts: { complete?: boolean; now?: Date } = {},
 ): ContactsSyncResult {
   const result: ContactsSyncResult = { seen: 0, linked: 0, changed: 0, pending: 0 };
@@ -333,7 +344,7 @@ export function syncAppleContacts(
       t
         .select()
         .from(externalLinks)
-        .where(eq(externalLinks.source, CONTACTS_SOURCE))
+        .where(eq(externalLinks.source, source))
         .all()
         .map((l) => [l.externalId, l]),
     );
@@ -347,7 +358,7 @@ export function syncAppleContacts(
     );
     const contacts = input
       .filter((c) => c && typeof c.id === 'string' && c.id)
-      .map((c) => ({ id: c.id, raw: hash(c), contact: tidyContact(c) }))
+      .map((c) => ({ id: c.id, raw: hash(c), contact: tidyContact(c, source === GOOGLE_SOURCE) }))
       .filter((c) => c.contact.firstName);
 
     const unlinked = contacts.filter((c) => !links.has(c.id));
@@ -366,7 +377,7 @@ export function syncAppleContacts(
       if (!link && plan?.match?.why === 'detail') {
         link = t
           .insert(externalLinks)
-          .values({ source: CONTACTS_SOURCE, externalId: id, personId: plan.match.id })
+          .values({ source, externalId: id, personId: plan.match.id })
           .returning()
           .get();
         links.set(id, link);
@@ -377,14 +388,14 @@ export function syncAppleContacts(
         if (link.fingerprint === raw) continue;
         const personId = link.personId;
         if (!personId) {
-          dropPending(t, CONTACTS_SOURCE, id); // you said not to bring this one in
+          dropPending(t, source, id); // you said not to bring this one in
         } else if (live.has(personId)) {
           const missing = missingDetails(t, personId, contact);
-          if (!missing) dropPending(t, CONTACTS_SOURCE, id);
+          if (!missing) dropPending(t, source, id);
           else if (
             upsertSuggestion(t, {
               kind: 'contact_update',
-              source: CONTACTS_SOURCE,
+              source,
               externalId: id,
               personId,
               payload: missing,
@@ -407,7 +418,7 @@ export function syncAppleContacts(
           missing &&
           upsertSuggestion(t, {
             kind: 'contact_update',
-            source: CONTACTS_SOURCE,
+            source,
             externalId: id,
             personId: plan.match.id,
             payload: { ...missing, sameNameOnly: true },
@@ -421,7 +432,7 @@ export function syncAppleContacts(
       if (
         upsertSuggestion(t, {
           kind: 'contact_new',
-          source: CONTACTS_SOURCE,
+          source,
           externalId: id,
           personId: null,
           payload: contact,
@@ -435,9 +446,7 @@ export function syncAppleContacts(
       const pending = t
         .select({ id: syncSuggestions.id, externalId: syncSuggestions.externalId })
         .from(syncSuggestions)
-        .where(
-          and(eq(syncSuggestions.source, CONTACTS_SOURCE), eq(syncSuggestions.status, 'pending')),
-        )
+        .where(and(eq(syncSuggestions.source, source), eq(syncSuggestions.status, 'pending')))
         .all()
         .filter((s) => !seenIds.has(s.externalId))
         .map((s) => s.id);
@@ -447,13 +456,19 @@ export function syncAppleContacts(
     result.pending = countPending(t, ['contact_new', 'contact_update']);
   });
   // `setSetting` writes through the raw connection, so it goes after the transaction.
-  setSetting(db, LAST_KEY.contacts, {
+  setSetting(db, source === GOOGLE_SOURCE ? LAST_KEY.google : LAST_KEY.contacts, {
     at: (opts.now ?? new Date()).toISOString(),
     seen: result.seen,
     pending: result.pending,
   } satisfies SyncRun);
   return result;
 }
+
+export const syncAppleContacts = (
+  db: Database,
+  input: AppleContact[],
+  opts: { complete?: boolean; now?: Date } = {},
+): ContactsSyncResult => syncContacts(db, CONTACTS_SOURCE, input, opts);
 
 // ─── Calendar ─────────────────────────────────────────────────────────────────
 
@@ -641,6 +656,7 @@ function alreadyLogged(db: Database, personIds: string[], start: Date, end: Date
 
 export interface Suggestion {
   id: string;
+  source: string;
   kind: SuggestionKind;
   personId: string | null;
   personName: string | null;
@@ -654,6 +670,7 @@ export function pendingSuggestions(db: Database, kind?: SuggestionKind): Suggest
   return db
     .select({
       id: syncSuggestions.id,
+      source: syncSuggestions.source,
       kind: syncSuggestions.kind,
       personId: syncSuggestions.personId,
       firstName: people.firstName,
@@ -703,19 +720,52 @@ export function syncStatus(db: Database) {
   return {
     settings: syncSettings(db),
     contacts: getSetting<SyncRun>(db, LAST_KEY.contacts) ?? null,
+    google: getSetting<SyncRun>(db, LAST_KEY.google) ?? null,
     calendar: getSetting<SyncRun>(db, LAST_KEY.calendar) ?? null,
     pending: pendingCounts(db),
   };
 }
 
-function linkContact(db: Database, externalId: string, personId: string | null): void {
+function linkContact(
+  db: Database,
+  source: string,
+  externalId: string,
+  personId: string | null,
+): void {
   db.insert(externalLinks)
-    .values({ source: CONTACTS_SOURCE, externalId, personId, fingerprint: null })
+    .values({ source, externalId, personId, fingerprint: null })
     .onConflictDoUpdate({
       target: [externalLinks.source, externalLinks.externalId],
       set: { personId, fingerprint: null, updatedAt: new Date() },
     })
     .run();
+}
+
+/** Whoever here already has one of this contact's emails, phones or profiles. */
+function findByDetail(db: Database, c: ImportedContact): string | null {
+  for (const key of contactKeys(c)) {
+    const [kind, ...rest] = key.split(':');
+    const value = rest.join(':');
+    const normalized = contactMethods.normalized;
+    const row = db
+      .select({ id: people.id })
+      .from(contactMethods)
+      .innerJoin(people, eq(people.id, contactMethods.personId))
+      .where(
+        and(
+          isNull(people.deletedAt),
+          kind === 'phone'
+            ? and(eq(contactMethods.kind, 'phone'), sql`substr(${normalized}, -10) = ${value}`)
+            : and(
+                inArray(contactMethods.kind, kind === 'email' ? ['email'] : ['url', 'social']),
+                eq(normalized, value),
+              ),
+        ),
+      )
+      .get();
+    if (row) return row.id;
+  }
+  return null;
 }
 
 /**
@@ -782,14 +832,17 @@ export function acceptSuggestion(
       [
         {
           contact: plain as ImportedContact,
-          mergeIntoId: s.kind === 'contact_update' ? s.personId : null,
+          // Someone can be in Apple and Google Contacts both: once the first is
+          // added, the second fills them in instead of making them twice.
+          mergeIntoId:
+            s.kind === 'contact_update' ? s.personId : findByDetail(t, plain as ImportedContact),
         },
       ],
-      { source: CONTACTS_SOURCE },
+      { source: s.source },
     );
     const personId = res.created[0] ?? res.updated[0];
     if (!personId) throw new InputError('That contact has no name to add.');
-    linkContact(t, s.externalId, personId);
+    linkContact(t, s.source, s.externalId, personId);
     done({ personId });
     return { personId };
   });
@@ -805,7 +858,7 @@ export function dismissSuggestion(db: Database, id: string, opts: { now?: Date }
       .set({ status: 'dismissed', resolvedAt: opts.now ?? new Date() })
       .where(eq(syncSuggestions.id, id))
       .run();
-    if (s.kind === 'contact_new') linkContact(t, s.externalId, null);
+    if (s.kind === 'contact_new') linkContact(t, s.source, s.externalId, null);
   });
 }
 
@@ -819,11 +872,11 @@ export function reopenSuggestion(db: Database, id: string): void {
       .set({ status: 'pending', resolvedAt: null, touchId: null })
       .where(eq(syncSuggestions.id, id))
       .run();
-    if (s.kind === 'contact_new' && s.source === CONTACTS_SOURCE)
+    if (s.kind === 'contact_new' && isContactsSource(s.source))
       t.delete(externalLinks)
         .where(
           and(
-            eq(externalLinks.source, CONTACTS_SOURCE),
+            eq(externalLinks.source, s.source),
             eq(externalLinks.externalId, s.externalId),
             isNull(externalLinks.personId),
           ),

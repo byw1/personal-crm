@@ -23,13 +23,17 @@ export interface DuplicatePair {
   strength: 'strong' | 'name';
 }
 
-/** Lowercase, no accents, single spaces: "José  García" → "jose garcia". */
+/**
+ * Lowercase, no accents, single spaces: "José  García" → "jose garcia".
+ * Letters of every alphabet stay, or everyone written in Cyrillic or Chinese
+ * would share one empty key.
+ */
 export function nameKey(first: string, last: string | null | undefined): string {
   return `${first} ${last ?? ''}`
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
-    .replace(/[^a-z0-9 ]+/g, ' ')
+    .replace(/[^\p{L}\p{M}\p{N} ]+/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }

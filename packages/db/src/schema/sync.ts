@@ -3,9 +3,9 @@ import { genId, instant, timestamps } from './_helpers.js';
 import { people, touches } from './people.js';
 
 /**
- * Which record in another app is which person here. Today only Apple
- * Contacts (`source = 'apple-contacts'`, `external_id` = the contact's
- * identifier on that Mac). A null `person_id` means "don't bring this one in":
+ * Which record in another app is which person here: Apple Contacts
+ * (`source = 'apple-contacts'`, `external_id` = the contact's identifier on
+ * that Mac), Google Contacts (`google-contacts`, its resource name) and Comms. A null `person_id` means "don't bring this one in":
  * the person was deleted here, or the suggestion to add them was dismissed.
  */
 export const externalLinks = sqliteTable(

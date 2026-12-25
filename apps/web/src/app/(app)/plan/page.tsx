@@ -5,6 +5,7 @@ import { buildPlan, savePlan, savedPlan } from '@/server/model/plan';
 import { aiFeatures } from '@/server/ai/runtime';
 import { WeekPlanView } from '@/components/week-plan';
 import { PageHeader, linkButtonClass } from '@/components/ui';
+import { requireUser } from '@/server/session';
 
 export const metadata = { title: 'Plan the week' };
 
@@ -13,7 +14,8 @@ export const metadata = { title: 'Plan the week' };
  * drafted for each, and a dinner. Made fresh the first time it's opened in
  * a week and kept (with your edits) until approved or started over.
  */
-export default function PlanPage() {
+export default async function PlanPage() {
+  await requireUser();
   const d = db();
   const today = todayIn();
   let plan = savedPlan(d, today);

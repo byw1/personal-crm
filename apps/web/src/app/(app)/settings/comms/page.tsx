@@ -7,6 +7,7 @@ import { db } from '@/server/db';
 import { commsState } from '@/server/comms/settings';
 import { commsCounts } from '@/server/comms/sync';
 import { port, tailscaleInfo } from '@/server/ops/access';
+import { requireUser } from '@/server/session';
 
 export const metadata = { title: 'Comms' };
 export const dynamic = 'force-dynamic';
@@ -15,6 +16,7 @@ const HEARD_RECENTLY_MS = 2 * 24 * 3600_000;
 
 /** Connect Comms (the shared iMessage inbox) so the two stay in step. */
 export default async function CommsSettingsPage() {
+  await requireUser();
   const d = db();
   const s = commsState(d);
   const counts = commsCounts(d);

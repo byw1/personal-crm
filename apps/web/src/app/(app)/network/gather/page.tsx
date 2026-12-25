@@ -13,6 +13,7 @@ import {
   inputClass,
   linkButtonClass,
 } from '@/components/ui';
+import { requireUser } from '@/server/session';
 
 export const metadata = { title: 'Plan a gathering' };
 
@@ -28,6 +29,7 @@ export default async function GatherPage({
 }: {
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
+  await requireUser();
   const sp = await searchParams;
   const d = db();
   const base = loadNetwork(d);

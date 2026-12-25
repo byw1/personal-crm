@@ -12,6 +12,10 @@ Tailscale. These are the protections in place and where they live.
   per 15 minutes from one address, and 30 per hour from everyone together, so
   faking `X-Forwarded-For` doesn't buy unlimited guesses. Passkey and password
   sign-in share the limit. Counts are in memory and reset on restart.
+- Every page in `app/(app)` starts with `await requireUser()`, and so does its
+  `generateMetadata`. The layout's check alone isn't enough: Next.js renders
+  layout and page together, so the page's contents would go out in the body of
+  the redirect to sign-in. `test/page-guard.test.ts` fails if a page forgets.
 - Wrong capture keys (iOS Shortcut) have their own limit: 10 per 15 minutes per
   address, 50 per hour overall.
 

@@ -15,6 +15,7 @@ import {
   chipClass,
   linkButtonClass,
 } from '@/components/ui';
+import { requireUser } from '@/server/session';
 
 export const metadata = { title: 'Network' };
 
@@ -34,6 +35,7 @@ export default async function NetworkPage({
 }: {
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
+  await requireUser();
   const sp = await searchParams;
   const picked = (sp.kinds ?? '')
     .split(',')

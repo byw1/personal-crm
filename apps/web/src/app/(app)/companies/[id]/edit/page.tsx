@@ -4,10 +4,12 @@ import { archiveCompany, trashCompany } from '@/server/actions';
 import { getCompany } from '@/server/companies';
 import { quietButtonClass } from '@/components/ui';
 import { UndoButton } from '@/components/shell/toast';
+import { requireUser } from '@/server/session';
 
 export const metadata = { title: 'Edit company' };
 
 export default async function EditCompanyPage({ params }: { params: Promise<{ id: string }> }) {
+  await requireUser();
   const { id } = await params;
   const data = getCompany(id);
   if (!data) notFound();

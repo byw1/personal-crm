@@ -6,6 +6,7 @@ import { emailCount, unansweredEmails } from '@/server/model/email';
 import { markEmailHandledAction } from '@/server/email-actions';
 import { UndoButton } from '@/components/shell/toast';
 import { Empty, PersonLink, Section, accentButtonClass, quietButtonClass } from '@/components/ui';
+import { requireUser } from '@/server/session';
 
 export const metadata = { title: 'Email' };
 export const dynamic = 'force-dynamic';
@@ -13,7 +14,8 @@ export const dynamic = 'force-dynamic';
 const small = `${quietButtonClass} !px-2.5 !py-1 !text-xs`;
 
 /** Emails from people here that you haven't answered, newest first. */
-export default function EmailPage() {
+export default async function EmailPage() {
+  await requireUser();
   const d = db();
   const settings = getEmailSettings(d);
   const total = emailCount(d);

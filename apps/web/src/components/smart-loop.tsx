@@ -9,7 +9,6 @@ import {
   applyCadenceAction,
   dismissCadenceAction,
   evenOutAction,
-  findLoopsWithClaudeAction,
   remindLoopAction,
   resolveLoopAction,
 } from '@/server/loop-actions';
@@ -165,35 +164,6 @@ function LoopRow({
         </button>
       </div>
     </li>
-  );
-}
-
-/** "Look for more with Claude": reads the last two weeks of notes. */
-export function ClaudeLoopsButton() {
-  const toast = useToast();
-  const router = useRouter();
-  const [pending, start] = useTransition();
-  return (
-    <button
-      type="button"
-      disabled={pending}
-      className="inline-flex items-center gap-1 text-xs text-neutral-500 hover:underline"
-      onClick={() =>
-        start(async () => {
-          const r = await findLoopsWithClaudeAction();
-          toast.show({
-            message: r.error
-              ? r.error
-              : r.added
-                ? `Claude found ${r.added} more.`
-                : 'Claude found nothing new.',
-          });
-          router.refresh();
-        })
-      }
-    >
-      {pending ? <Spinner className="h-3 w-3" /> : '✨'} Look for more with Claude
-    </button>
   );
 }
 

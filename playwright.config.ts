@@ -46,13 +46,21 @@ export default defineConfig({
     },
     {
       name: s.name,
-      testMatch: /(?<!setup)\.e2e\.ts$/,
+      testMatch: /(?<!setup|account)\.e2e\.ts$/,
       dependencies: [`${s.name}-setup`],
       use: {
         ...s.use,
         baseURL: `http://localhost:${s.port}`,
         storageState: `e2e/.auth/${s.name}.json`,
       },
+    },
+    {
+      // Changing the password signs every other spec's session out, so this
+      // one goes last.
+      name: `${s.name}-account`,
+      testMatch: /account\.e2e\.ts$/,
+      dependencies: [s.name],
+      use: { ...s.use, baseURL: `http://localhost:${s.port}` },
     },
   ]),
   webServer: SHAPES.map((s) => ({

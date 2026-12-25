@@ -21,6 +21,7 @@ import {
 import { db } from './db';
 import { requireUser } from './session';
 import * as m from './model/mutations';
+import { setPersonPrivate } from './platform/private';
 import { moveToTrash, restoreFromTrash } from './model/trash';
 import { startFollowUps } from './model/intake';
 import { removeDetail, restoreDetail, type DetailKind } from './model/detail-rows';
@@ -164,6 +165,13 @@ export async function updatePersonAction(_prev: ActionState, form: FormData): Pr
 export async function setStarred(id: string, starred: boolean) {
   await requireUser();
   m.updatePerson(db(), id, { starred });
+  refreshPerson(id);
+}
+
+/** Hide someone from API keys, Claude over MCP, webhooks and Comms, or stop hiding them. */
+export async function setPrivate(id: string, isPrivate: boolean) {
+  await requireUser();
+  setPersonPrivate(db(), id, isPrivate);
   refreshPerson(id);
 }
 

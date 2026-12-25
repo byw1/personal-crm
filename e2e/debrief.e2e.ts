@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { addPerson, expectNoSideScroll, uniqueName } from './helpers';
 
-// AI assist is off in these runs, so the built-in rules sort each debrief.
+// The built-in rules sort each debrief.
 
 test('debrief someone by talking it through (typed here), then save it to their page', async ({
   page,

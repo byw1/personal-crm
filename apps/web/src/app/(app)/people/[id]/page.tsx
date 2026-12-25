@@ -23,6 +23,7 @@ import {
   removeTalkingPoint,
   restorePerson,
   archivePerson,
+  setPrivate,
   setStarred,
   trashPerson,
 } from '@/server/actions';
@@ -48,8 +49,9 @@ import { Sparkline } from '@/components/charts';
 import { db } from '@/server/db';
 import { getPersonStats, type PersonStats } from '@/server/model/insights';
 import { photosForPerson, type PersonPhotos } from '@/server/model/photos';
-import { CatchMeUp, DraftCheckIn, SuggestTalkingPoints } from '@/components/ai-assist';
-import { aiFeatures } from '@/server/ai/runtime';
+import { AskClaude } from '@/components/ask-claude';
+import { claudeReach } from '@/server/claude-reach';
+import { promptText } from '@/lib/claude-prompts';
 import { cadenceSuggestions } from '@/server/model/cadence-fit';
 import { defaultLoopDay, listOpenLoops, scanOpenLoops } from '@/server/model/loops';
 import { loopSettings } from '@/server/model/loop-settings';
@@ -69,6 +71,7 @@ import {
   Section,
   Tag,
   quietButtonClass,
+  linkButtonClass,
 } from '@/components/ui';
 import { requireUser } from '@/server/session';
 
@@ -115,7 +118,8 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   const who = p.nickname || p.firstName;
   const stats = getPersonStats(db(), id, data.cadence, new Date());
   const photos = photosForPerson(db(), id);
-  const ai = aiFeatures();
+  const claude = claudeReach();
+  const askAbout = { person: [p.firstName, p.lastName].filter(Boolean).join(' ') };
   const now = new Date();
   const today = todayIn();
   const findLoops = loopSettings(db()).findLoops;
@@ -168,6 +172,12 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
             action: setStarred.bind(null, id, !p.starred),
           },
           {
+            id: 'private',
+            title: p.private ? `Stop hiding ${who} from keys` : `Make ${who} private`,
+            keywords: ['hide', 'private', 'api', 'claude', 'key'],
+            action: setPrivate.bind(null, id, !p.private),
+          },
+          {
             id: 'trash',
             title: `Move ${data.name} to the trash`,
             keywords: ['delete', 'remove'],
@@ -205,6 +215,23 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
                 className={`text-lg leading-none ${p.starred ? 'text-amber-500' : 'text-neutral-300 hover:text-amber-500'}`}
               >
                 ★
+              </button>
+            </form>
+            <form action={setPrivate.bind(null, id, !p.private)}>
+              <button
+                aria-pressed={p.private}
+                title={
+                  p.private
+                    ? 'API keys, Claude, webhooks and Comms can’t see them. Click to stop hiding them.'
+                    : 'Hide them from API keys, Claude, webhooks and Comms'
+                }
+                className={`rounded-full border px-2 py-0.5 text-xs ${
+                  p.private
+                    ? 'border-neutral-400 bg-neutral-200 font-medium text-neutral-900 dark:border-neutral-600 dark:bg-neutral-800 dark:text-neutral-100'
+                    : 'border-transparent text-neutral-500 hover:border-neutral-300 dark:text-neutral-400 dark:hover:border-neutral-700'
+                }`}
+              >
+                {p.private ? 'Private' : 'Make private'}
               </button>
             </form>
           </div>
@@ -290,10 +317,15 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
 
       <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
         <div className="min-w-0 space-y-6">
-          {ai.brief ? (
-            <Section id="catch-up" title="Catch me up">
-              <CatchMeUp personId={id} firstName={who} />
-            </Section>
+          {claude ? (
+            <div id="catch-up" className="flex flex-wrap gap-2">
+              <AskClaude reach={claude} prompt={promptText('catch_me_up', askAbout)}>
+                Catch me up
+              </AskClaude>
+              <AskClaude reach={claude} prompt={promptText('draft_text', askAbout)}>
+                Draft a text
+              </AskClaude>
+            </div>
           ) : null}
 
           <Section id="talk-next" title="Talk about next time">
@@ -315,7 +347,15 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
               </ul>
             ) : null}
             <TalkingPointForm personId={id} />
-            {ai.talk ? <SuggestTalkingPoints personId={id} /> : null}
+            <div className="mt-3">
+              <AskClaude
+                reach={claude}
+                prompt={promptText('talking_points', askAbout)}
+                className={linkButtonClass}
+              >
+                Suggest from notes
+              </AskClaude>
+            </div>
           </Section>
 
           {loops.length > 0 ? (
@@ -370,11 +410,6 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
         </div>
 
         <aside className="space-y-4">
-          {ai.draft ? (
-            <Section title="Check in">
-              <DraftCheckIn personId={id} firstName={who} phone={phone} />
-            </Section>
-          ) : null}
           <TouchStats stats={stats} who={who} fit={fit} />
           <PersonEmail personId={id} who={who} />
           {photos ? <PhotosCard photos={photos} who={who} /> : null}

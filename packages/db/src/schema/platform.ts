@@ -19,10 +19,42 @@ export const apiKeys = sqliteTable(
       .notNull()
       .default('write'),
     lastUsedAt: instant('last_used_at'),
+    /** Null: never expires. */
+    expiresAt: instant('expires_at'),
+    /** How long it was made for, so Renew adds the same again. */
+    lifetimeDays: integer('lifetime_days'),
     revokedAt: instant('revoked_at'),
     ...timestamps,
   },
   (t) => [index('api_keys_prefix_idx').on(t.prefix)],
+);
+
+/**
+ * An app connected with one click (OAuth) instead of a pasted key: Claude
+ * Code, or Claude on the web and phone. Each one belongs to an ordinary
+ * `api_keys` row, which holds its name and access and is what you revoke;
+ * this row holds only the hashes of its short-lived tokens.
+ */
+export const oauthGrants = sqliteTable(
+  'oauth_grants',
+  {
+    id: text('id').primaryKey().$defaultFn(genId('grt')),
+    keyId: text('key_id')
+      .notNull()
+      .references(() => apiKeys.id, { onDelete: 'cascade' }),
+    redirectUri: text('redirect_uri').notNull(),
+    accessHash: text('access_hash').notNull().unique(),
+    accessExpiresAt: instant('access_expires_at').notNull(),
+    refreshHash: text('refresh_hash').notNull().unique(),
+    /** The refresh token before this one: seeing it again late means it was copied. */
+    prevRefreshHash: text('prev_refresh_hash'),
+    rotatedAt: instant('rotated_at').notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    index('oauth_grants_key_idx').on(t.keyId),
+    index('oauth_grants_prev_idx').on(t.prevRefreshHash),
+  ],
 );
 
 /**

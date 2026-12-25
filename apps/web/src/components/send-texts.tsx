@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { smsHref, timeAgo } from '@crm/core/shared';
 import { snoozePersonPreset } from '@/server/checkin-actions';
-import { aiDraftCheckIn } from '@/server/ai-actions';
+import { promptText } from '@/lib/claude-prompts';
+import type { ClaudeReach } from '@/lib/claude-reach';
 import { retrySendAction, sendTextAction, undoSendAction } from '@/server/send-actions';
 import type { OutboxItem, SendCard } from '@/server/model/outbox';
 import {
@@ -16,6 +17,7 @@ import {
   inputClass,
   quietButtonClass,
 } from './ui';
+import { AskClaude } from './ask-claude';
 
 type Outcome = 'sent' | 'skipped' | 'snoozed';
 
@@ -29,12 +31,12 @@ type Outcome = 'sent' | 'skipped' | 'snoozed';
 export function SendTexts({
   cards,
   mode,
-  ai,
+  claude,
   recent,
 }: {
   cards: SendCard[];
   mode: 'mac' | 'device';
-  ai: boolean;
+  claude: ClaudeReach;
   recent: OutboxItem[];
 }) {
   const [queue] = useState(cards);
@@ -44,7 +46,6 @@ export function SendTexts({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ text: string; undo?: () => void } | null>(null);
   const [pending, start] = useTransition();
-  const [drafting, setDrafting] = useState(false);
   const noticeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => () => clearTimeout(noticeTimer.current), []);
@@ -114,18 +115,6 @@ export function SendTexts({
       if (!res.ok) return setError(res.error);
       advance(c.personId, 'snoozed');
       say(`Snoozed ${c.firstName} until next week.`);
-    });
-  };
-
-  const redraft = () => {
-    if (!card) return;
-    const c = card;
-    setDrafting(true);
-    setError(null);
-    void aiDraftCheckIn(c.personId).then((res) => {
-      setDrafting(false);
-      if (res.ok) setBodies((b) => ({ ...b, [c.personId]: res.value }));
-      else setError(res.error);
     });
   };
 
@@ -270,16 +259,9 @@ export function SendTexts({
           <button type="button" className={quietButtonClass} onClick={snooze} disabled={pending}>
             Snooze a week
           </button>
-          {ai ? (
-            <button
-              type="button"
-              className={quietButtonClass}
-              onClick={redraft}
-              disabled={drafting || pending}
-            >
-              {drafting ? <Spinner /> : '✦'} Rewrite
-            </button>
-          ) : null}
+          <AskClaude reach={claude} prompt={promptText('draft_text', { person: card.name })}>
+            Rewrite with Claude
+          </AskClaude>
           <span className="flex-1" />
           {mode === 'device' && card.to && body.trim() ? (
             <a

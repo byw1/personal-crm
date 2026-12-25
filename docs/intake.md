@@ -9,12 +9,10 @@ one on the page. It fills in the New person form; nothing saves until you press
 **Add person**.
 
 - **QR codes are read in the browser** (`jsqr`, lazy-loaded): vCard, MECARD and
-  LinkedIn-profile codes, which most conference badges carry. Works with AI off.
-- **Printed cards and screenshots** need AI on with **Scan cards and badges**
-  switched on in Settings → AI. The picture is shrunk to 1600px JPEG in the
-  browser and sent to Claude (`server/ai/scan.ts`), which returns fields only.
-  Claude's reading wins; the QR fills gaps.
-- With AI off and no QR, the page says so and points to Paste a signature
+  LinkedIn-profile codes, which most conference badges carry. Nothing leaves
+  the browser.
+- **Printed cards and screenshots**: give the picture to your own Claude with
+  "Add someone from a photo" ([claude.md](claude.md)), or use Paste a signature
   (on iPhone: press and hold text in a photo to copy it).
 
 ## Event mode (`/events`, `g e`)
@@ -31,7 +29,7 @@ an ended event can be resumed (day two).
 Three ordinary reminders: a thank-you the next day, a check-in at 3 weeks,
 coffee at 2 months (`FOLLOW_UP_STEPS` in `packages/core/src/intake.ts`). They
 show on Today like any reminder; the Follow-ups page adds a ready draft for
-each (template, or ✨ Claude with the Check-in texts feature on) with Open in
+each (a template, or ask Claude for better ones) with Open in
 Messages / Email / Copy, then **Mark as sent** (logs a text or email touch and
 ticks the reminder) or **Skip**. **Nothing is ever sent by the app.** The
 morning after an event, Today shows "Follow up with N people from <event>".

@@ -15,7 +15,6 @@ import {
 import { PeopleList } from '@/components/people-list';
 import { duplicateCount } from '@/server/model/duplicates';
 import { SaveSmartList } from '@/components/smart-list-forms';
-import { aiFeatures } from '@/server/ai/runtime';
 import { requireUser } from '@/server/session';
 
 export const metadata = { title: 'People' };
@@ -234,15 +233,13 @@ export default async function PeoplePage({ searchParams }: { searchParams: Searc
               enterKeyHint="search"
             />
           </form>
-          {aiFeatures().search ? (
-            <Link
-              href={sp.q ? `/people/ask?q=${encodeURIComponent(sp.q)}` : '/people/ask'}
-              className="rounded-md px-2.5 py-2 text-xs text-neutral-500 hover:bg-neutral-100 sm:py-1 dark:hover:bg-neutral-900"
-              title="Ask in plain words, with Claude"
-            >
-              ✨ Ask
-            </Link>
-          ) : null}
+          <Link
+            href={sp.q ? `/people/meaning?q=${encodeURIComponent(sp.q)}` : '/people/meaning'}
+            className="rounded-md px-2.5 py-2 text-xs text-neutral-500 hover:bg-neutral-100 sm:py-1 dark:hover:bg-neutral-900"
+            title="Search your notes by what they mean"
+          >
+            Ask
+          </Link>
           <div className="flex gap-1 text-xs">
             {[
               ['name', 'A–Z'],

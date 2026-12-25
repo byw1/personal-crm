@@ -108,8 +108,8 @@ Settings → Daily loop edits them. Pure logic is in `@crm/core` (`loops.ts`,
 
 - **Open loops** (`server/model/loops.ts`): `scanOpenLoops` reads notes and
   touches changed since `loops.scanned_at` (first run: last 30 days) with
-  the text rules; Today and a person's page call it on load. Claude's pass
-  (AI feature `loops`) runs nightly and from Today's "Look for more".
+  the text rules; Today and a person's page call it on load, and it runs
+  nightly. Claude can add ones the rules miss (`add_open_loop`).
   "Remind me" adds a reminder; Undo deletes it and reopens the loop.
 - **Even out the load** (`server/model/load.ts`): plans who's due in the
   next 14 days into about `perDay` a day, most overdue first, and snoozes
@@ -133,7 +133,7 @@ Settings → Daily loop edits them. Pure logic is in `@crm/core` (`loops.ts`,
   reminders 90+ days late are only listed, for one-tap action.
 - **Search by meaning** (`server/model/meaning.ts`, page `/people/meaning`):
   widens the question into related words and searches notes (FTS) and touch
-  logs; with AI feature `meaning`, Claude widens it further and rereads.
+  logs. Claude can use the same search (`search_notes`).
 
 ## Insights
 

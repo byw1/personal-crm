@@ -2,7 +2,12 @@
 
 Everything here uses **API keys** from Settings → Integrations
 (`/settings/integrations`). Make one per app; a key is shown once, stored
-only as a SHA-256, and can be read-only or read-and-change.
+only as a SHA-256, and can be read-only or read-and-change. A key stops
+working after the time you pick (90 days unless you choose otherwise) and then
+answers 401 saying it has expired; **Renew** brings the same key back.
+
+People marked **private** are hidden from every key, along with the touches,
+notes, reminders and events that involve them. See docs/security.md.
 
 Code: `apps/web/src/server/platform/` (`ops.ts` is the shared set of
 actions; `api.ts` the REST router; `mcp.ts` the MCP server; `webhooks.ts`,
@@ -39,12 +44,23 @@ Errors are `{ "error": "a sentence" }` with 400, 401, 403 (read-only key),
 ## MCP
 
 `POST /api/mcp`, Streamable HTTP without sessions or SSE (each request gets
-a JSON answer). Tools: `search_people`, `get_person`, `whats_due`,
-`list_reminders`, `recent_touches`, `list_tags_and_circles`, and with a
-write key `add_person`, `update_person`, `log_touch`, `add_note`,
-`add_reminder`, `complete_reminder`, `add_talking_point`. People can be
-named by id, full name, email or phone. Settings → Integrations shows the
-exact Claude Code command and Claude Desktop config (via `mcp-remote`).
+a JSON answer). Sign in with a key, or with one-click connect (OAuth), which is
+what Claude uses; see [claude.md](claude.md).
+
+- **Look up:** `search_people`, `get_person`, `whats_due`, `list_reminders`,
+  `recent_touches`, `recent_notes`, `search_notes`, `list_tags_and_circles`,
+  `get_week_plan`, `list_text_drafts`, `list_open_loops`, `waiting_on_you`,
+  `upcoming_dates`, `meetings_to_debrief`, `follow_ups_due`,
+  `find_things_to_tidy`.
+- **Change** (needs a key or connection that may change things): `add_person`,
+  `update_person`, `log_touch`, `add_note`, `add_reminder`,
+  `complete_reminder`, `add_talking_point`, `update_week_plan`,
+  `approve_week_plan`, `save_text_draft`, `discard_text_draft`,
+  `add_open_loop`, `close_open_loop`, `scan_open_loops`, `merge_people`,
+  `not_duplicates`, `change_many`.
+
+People can be named by id, full name, email or phone. No tool sends a text.
+The ready-made questions are MCP prompts.
 
 ## Events and webhooks
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { followUpDraft, followUpPlan, mergePasted, parseScannedText } from '../src/intake.js';
+import { followUpDraft, followUpPlan, parseScannedText } from '../src/intake.js';
 
 describe('parseScannedText', () => {
   it('reads a vCard QR', () => {
@@ -48,18 +48,6 @@ describe('parseScannedText', () => {
 
   it('returns nothing for empty text', () => {
     expect(parseScannedText('  ').firstName).toBe('');
-  });
-});
-
-describe('mergePasted', () => {
-  it('fills gaps without overwriting', () => {
-    const a = parseScannedText('Jane Doe\njane@acme.com');
-    const b = parseScannedText('MECARD:N:Other,Name;TEL:+1555;ORG:Acme;;');
-    const m = mergePasted(a, b);
-    expect(m.firstName).toBe('Jane');
-    expect(m.lastName).toBe('Doe');
-    expect(m.phone).toBe('+1555');
-    expect(m.company).toBe('Acme');
   });
 });
 

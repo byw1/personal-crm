@@ -6,6 +6,25 @@ gives those lines a version number and shows them in Settings → Updates.
 
 ## Unreleased
 
+- Claude can now do nearly everything in the CRM: plan your week, draft texts,
+  close open loops, sort a debrief, tidy duplicates and change many people at
+  once. It can't send anything; you still tap Send.
+- Connect Claude in one click in Settings → Claude, with no key to paste. Works
+  with Claude Desktop and Claude Code, and with Claude on the web and your phone
+  if you turn that on.
+- ✨ buttons open your own Claude with the question filled in. The AI features
+  that needed a paid Anthropic API key are gone, and so is the key: Settings →
+  Claude offers to delete a saved one.
+- Change your password in Settings → Sign-in. Forgot it? The sign-in page takes
+  a recovery code: from the ten you can save ahead of time, by email, or from
+  the Mac app's menu (Reset Password…).
+- A security log of sign-ins, wrong passwords, key use and exports, and an alert
+  asking "Was this you?" when a new device signs in.
+- API keys can expire, 90 days by default, with a reminder a week before and a
+  Renew button. Keys you already have keep working and never expire.
+- Make someone private to hide them from every key: the API, Claude, webhooks,
+  the browser extension, the iOS Shortcut and Comms.
+
 ## 0.1.1 (2026-12-25)
 
 - Security: pages no longer send any of their contents to a browser that isn't

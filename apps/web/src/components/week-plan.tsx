@@ -3,13 +3,11 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { shortDay } from '@crm/core/shared';
-import {
-  aiPlanAction,
-  approvePlanAction,
-  rebuildPlanAction,
-  savePlanDraftAction,
-} from '@/server/send-actions';
+import { approvePlanAction, rebuildPlanAction, savePlanDraftAction } from '@/server/send-actions';
 import type { WeekPlan } from '@/server/model/plan';
+import { promptText } from '@/lib/claude-prompts';
+import type { ClaudeReach } from '@/lib/claude-reach';
+import { AskClaude, ConnectClaudeHint } from './ask-claude';
 import { Spinner, accentButtonClass, inputClass, quietButtonClass } from './ui';
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -21,12 +19,11 @@ const dayName = (day: string) => DAY_NAMES[new Date(`${day}T12:00:00Z`).getUTCDa
  * Approve saves the texts as drafts for their days. Nothing is sent from
  * here: each text still waits for your Send on its day.
  */
-export function WeekPlanView({ initial, ai }: { initial: WeekPlan; ai: boolean }) {
+export function WeekPlanView({ initial, claude }: { initial: WeekPlan; claude: ClaudeReach }) {
   const [plan, setPlan] = useState(initial);
   const [open, setOpen] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const [writing, setWriting] = useState(false);
   const [approved, setApproved] = useState<{ drafts: number; dinner: boolean } | null>(
     initial.approvedAt ? { drafts: -1, dinner: false } : null,
   );
@@ -38,6 +35,11 @@ export function WeekPlanView({ initial, ai }: { initial: WeekPlan; ai: boolean }
     const t = setTimeout(() => void savePlanDraftAction(plan), 1200);
     return () => clearTimeout(t);
   }, [plan]);
+
+  // Claude changed the plan while this page was open: show it, unless you're mid-edit.
+  useEffect(() => {
+    if (!dirty.current) setPlan(initial);
+  }, [initial]);
 
   const edit = (fn: (p: WeekPlan) => WeekPlan) => {
     dirty.current = true;
@@ -61,17 +63,6 @@ export function WeekPlanView({ initial, ai }: { initial: WeekPlan; ai: boolean }
       setApproved(res.value);
     });
 
-  const writeWithClaude = () => {
-    setWriting(true);
-    setError(null);
-    void aiPlanAction(plan).then((res) => {
-      setWriting(false);
-      if (!res.ok) return setError(res.error);
-      dirty.current = false;
-      setPlan(res.value);
-    });
-  };
-
   const startOver = () =>
     start(async () => {
       const res = await rebuildPlanAction();
@@ -92,21 +83,16 @@ export function WeekPlanView({ initial, ai }: { initial: WeekPlan; ai: boolean }
           </p>
         ) : null}
         <div className="mt-3 flex flex-wrap gap-2">
-          {ai ? (
-            <button
-              type="button"
-              className={quietButtonClass}
-              onClick={writeWithClaude}
-              disabled={writing || pending || !plan.items.length}
-            >
-              {writing ? <Spinner /> : '✦'}{' '}
-              {plan.ai ? 'Rewrite with Claude' : 'Write the texts with Claude'}
-            </button>
-          ) : (
-            <Link href="/settings/ai" className="text-xs text-neutral-500 underline">
-              Turn on AI to have Claude write each text from your notes
-            </Link>
-          )}
+          {plan.items.length ? (
+            <>
+              <AskClaude reach={claude} prompt={promptText('plan_my_week')}>
+                {plan.ai ? 'Go over it with Claude' : 'Write the texts with Claude'}
+              </AskClaude>
+              <ConnectClaudeHint reach={claude}>
+                Connect Claude to have it write each text from your notes
+              </ConnectClaudeHint>
+            </>
+          ) : null}
           <button type="button" className={quietButtonClass} onClick={startOver} disabled={pending}>
             Start over
           </button>

@@ -54,18 +54,20 @@ export const GLOBAL_COMMANDS: Command[] = [
     keywords: ['favorites'],
   },
   {
-    id: 'people:ask',
-    title: 'Ask about your people',
-    group: 'Lists',
-    href: '/people/ask',
-    keywords: ['ai', 'claude', 'search', 'question', 'find'],
-  },
-  {
     id: 'people:meaning',
     title: 'Search notes by meaning',
     group: 'Lists',
     href: '/people/meaning',
-    keywords: ['semantic', 'question', 'who was', 'find', 'notes', 'search'],
+    keywords: [
+      'semantic',
+      'ask',
+      'about your people',
+      'question',
+      'who was',
+      'find',
+      'notes',
+      'search',
+    ],
   },
   {
     id: 'loop:even-out',

@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { todayIn } from '@crm/core';
 import { db } from '@/server/db';
 import { recentTexts, sendMode, sendQueue, textSettings } from '@/server/model/outbox';
-import { aiFeatures } from '@/server/ai/runtime';
+import { claudeReach } from '@/server/claude-reach';
 import { SendTexts } from '@/components/send-texts';
 import { PageHeader, linkButtonClass } from '@/components/ui';
 import { requireUser } from '@/server/session';
@@ -43,7 +43,7 @@ export default async function SendPage({
           </Link>
         }
       />
-      <SendTexts cards={cards} mode={mode} ai={aiFeatures().draft} recent={recentTexts(d, now)} />
+      <SendTexts cards={cards} mode={mode} claude={claudeReach()} recent={recentTexts(d, now)} />
     </div>
   );
 }

@@ -24,13 +24,12 @@ import {
 } from './model/cadence-fit';
 import { cleanupFindings, runCleanup, undoCleanup } from './model/cleanup';
 import { loopSettings, saveLoopSettings } from './model/loop-settings';
-import { claudeLoopPass, nightlyPass } from './model/nightly';
+import { nightlyPass } from './model/nightly';
 import { actVocabulary, describeAct, resolveTarget, runAct } from './model/act';
 import { pagePeople } from './people';
 import { parsePeopleQuery } from '@/lib/people-query';
-import { aiFeatures, completerFor } from './ai/runtime';
-import { AiError } from './ai/client';
-import { aiAct } from './ai/smart';
+import { claudeReach } from './claude-reach';
+import type { ClaudeReach } from '@/lib/claude-reach';
 
 /**
  * Actions for the smarter daily loop: open loops, evening out the load,
@@ -67,19 +66,6 @@ export async function resolveLoopAction(
     message: status === 'done' ? 'Marked done.' : 'Dismissed. It won’t come back.',
     undo: rememberUndo(() => reopenLoop(db(), id), ['/']),
   };
-}
-
-/** Have Claude read the last two weeks of notes for promises the rules missed. */
-export async function findLoopsWithClaudeAction(): Promise<{ added?: number; error?: string }> {
-  await requireUser();
-  try {
-    const added = await claudeLoopPass(db(), completerFor('loops'), new Date(), todayIn());
-    refreshAll();
-    return { added };
-  } catch (err) {
-    if (err instanceof AiError) return { error: err.message };
-    throw err;
-  }
 }
 
 // ─── Even out the load ────────────────────────────────────────────────────────
@@ -178,16 +164,15 @@ export async function undoCleanupAction(): Promise<UndoResult> {
 export async function runNightlyNowAction(): Promise<UndoResult> {
   await requireUser();
   const d = db();
-  const complete = aiFeatures().loops ? completerFor('loops') : null;
-  const s = await nightlyPass(d, new Date(), todayIn(), complete);
+  const s = nightlyPass(d, new Date(), todayIn());
   refreshAll();
   const bits = [
     s.cleaned !== null ? `${s.cleaned} tidied` : null,
-    `${s.loops + (s.aiLoops ?? 0)} open loop${s.loops + (s.aiLoops ?? 0) === 1 ? '' : 's'} found`,
+    `${s.loops} open loop${s.loops === 1 ? '' : 's'} found`,
     s.evenedOut !== null ? `${s.evenedOut} moved` : null,
   ].filter(Boolean);
   return {
-    message: `Done: ${bits.join(', ')}.${s.aiError ? ` Claude: ${s.aiError}` : ''}`,
+    message: `Done: ${bits.join(', ')}.`,
     undo: null,
   };
 }
@@ -259,9 +244,10 @@ const listIds = (query: string) => {
 };
 
 export type ActPreview =
-  { kind: 'command'; title: string; count: number; token: string } | { kind: 'none'; ai: boolean };
+  | { kind: 'command'; title: string; count: number; token: string }
+  | { kind: 'none'; claude: ClaudeReach };
 
-// Commands Claude read, kept server-side until you press Enter (ten minutes).
+// Previewed commands, kept server-side until you press Enter (ten minutes).
 const g = globalThis as unknown as { __crmActs?: Map<string, { cmd: ActCommand; at: number }> };
 const pending = (g.__crmActs ??= new Map());
 
@@ -290,24 +276,8 @@ function preview(cmd: ActCommand): ActPreview {
 export async function previewActAction(text: string): Promise<ActPreview> {
   await requireUser();
   const cmd = parseAct(text, todayIn(), actVocabulary(db()));
-  if (!cmd) return { kind: 'none', ai: aiFeatures().act };
+  if (!cmd) return { kind: 'none', claude: claudeReach() };
   return preview(cmd);
-}
-
-/** Ask Claude to read a command the rules couldn't. Changes nothing. */
-export async function aiPreviewActAction(
-  text: string,
-): Promise<ActPreview | { kind: 'error'; error: string }> {
-  await requireUser();
-  try {
-    const cmd = await aiAct(completerFor('act'), text, todayIn(), actVocabulary(db()));
-    if (!cmd)
-      return { kind: 'error', error: 'Claude couldn’t read that as a change to people here.' };
-    return preview(cmd);
-  } catch (err) {
-    if (err instanceof AiError) return { kind: 'error', error: err.message };
-    throw err;
-  }
 }
 
 /** Run a previewed command. Who it applies to is worked out again now. */

@@ -23,9 +23,6 @@ import {
   type PlanSettings,
   type WeekPlan,
 } from './model/plan';
-import { AiError } from './ai/client';
-import { completerFor } from './ai/runtime';
-import { aiWritePlan } from './ai/plan';
 import { loadNotifySettings, openSecret } from './notify/settings';
 import { sendEmail } from './notify/email';
 import { imapReader } from './notify/imap';
@@ -50,7 +47,7 @@ async function run<T>(fn: () => T | Promise<T>): Promise<Result<T>> {
   try {
     return { ok: true, value: await fn() };
   } catch (err) {
-    if (err instanceof m.InputError || err instanceof AiError) {
+    if (err instanceof m.InputError) {
       return { ok: false, error: err.message };
     }
     throw err;
@@ -119,18 +116,6 @@ export async function rebuildPlanAction(): Promise<Result<WeekPlan>> {
     const plan = buildPlan(d, new Date(), todayIn());
     savePlan(d, plan);
     return plan;
-  });
-}
-
-/** Let Claude write the texts and the week's focus line. */
-export async function aiPlanAction(plan: WeekPlan): Promise<Result<WeekPlan>> {
-  return run(async () => {
-    const d = db();
-    const today = todayIn();
-    const checked = checkedPlan(d, plan, today);
-    const better = await aiWritePlan(d, completerFor('plan'), checked, today);
-    savePlan(d, better);
-    return better;
   });
 }
 

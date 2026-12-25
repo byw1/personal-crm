@@ -106,16 +106,6 @@ export function parseScannedText(text: string): PastedContact {
   return parsePastedContact(raw);
 }
 
-/** Fill gaps in `a` from `b`, never overwriting what `a` already has. */
-export function mergePasted(a: PastedContact, b: PastedContact): PastedContact {
-  const out = { ...a };
-  for (const k of Object.keys(b) as (keyof PastedContact)[]) {
-    if (!out[k] && b[k]) (out as Record<string, unknown>)[k] = b[k];
-  }
-  if (!a.firstName && b.firstName) out.lastName = b.lastName ?? a.lastName;
-  return out;
-}
-
 // ─── Follow-up sequences ──────────────────────────────────────────────────────
 
 export type FollowUpStepId = 'thanks' | 'checkin' | 'coffee';
@@ -156,7 +146,7 @@ export function followUpPlan(metOn: string, firstName: string): PlannedFollowUp[
 
 /**
  * A ready-to-send text for a step, from a template. Short, plain and easy to
- * edit; the AI draft (when on) can replace it.
+ * edit; Claude can write a better one over MCP.
  */
 export function followUpDraft(
   step: FollowUpStepId,

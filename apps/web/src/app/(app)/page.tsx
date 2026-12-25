@@ -20,7 +20,9 @@ import { unansweredEmails } from '@/server/model/email';
 import { savedPlan } from '@/server/model/plan';
 import { AddReminderForm, DueList, ReminderList } from '@/components/check-in';
 import { QuickCapture } from '@/components/quick-capture';
-import { aiFeatures } from '@/server/ai/runtime';
+import { claudeReach } from '@/server/claude-reach';
+import { promptText } from '@/lib/claude-prompts';
+import { AskClaude } from '@/components/ask-claude';
 import {
   EmptyState,
   Section,
@@ -35,9 +37,11 @@ import { isOverloaded } from '@crm/core/shared';
 import { defaultLoopDay, listOpenLoops, scanOpenLoops } from '@/server/model/loops';
 import { loopSettings } from '@/server/model/loop-settings';
 import { planEvenOut } from '@/server/model/load';
-import { ClaudeLoopsButton, EvenOutCard, OpenLoops } from '@/components/smart-loop';
+import { EvenOutCard, OpenLoops } from '@/components/smart-loop';
 import { IntakeTodayCards } from '@/components/intake-today';
-import { requireUser } from '@/server/session';
+import { NewDeviceCard } from '@/components/security-log';
+import { signInsToReview } from '@/server/model/security-log';
+import { currentSessionId, requireUser } from '@/server/session';
 
 export const metadata = { title: 'Today' };
 
@@ -115,13 +119,14 @@ export default async function TodayPage({
   const evenOut = isOverloaded(due.length, loop.perDay)
     ? planEvenOut(d, now, today, loop.perDay)
     : null;
-  const ai = aiFeatures();
+  const claude = claudeReach();
 
   return (
     <div className="space-y-6">
       <Suspense>
         <Tour />
       </Suspense>
+      <NewDeviceCard events={signInsToReview(d, await currentSessionId(), now)} />
       <header data-tour="today" className="flex flex-wrap items-end justify-between gap-3">
         <div>
           {/* Two-tone title: the greeting, then the date in grey. */}
@@ -169,7 +174,7 @@ export default async function TodayPage({
       ) : null}
 
       <div data-tour="quick-capture" className="space-y-2">
-        <QuickCapture autoFocus={false} ai={ai.capture} />
+        <QuickCapture autoFocus={false} />
         <Link
           href="/debrief"
           className="inline-flex items-center gap-1.5 text-sm text-neutral-500 underline-offset-2 hover:text-neutral-900 hover:underline dark:hover:text-neutral-100"
@@ -345,7 +350,15 @@ export default async function TodayPage({
           {loop.findLoops && total > 0 ? (
             <Section
               title={`Open loops${loops.length ? ` · ${loops.length}` : ''}`}
-              action={ai.loops ? <ClaudeLoopsButton /> : null}
+              action={
+                <AskClaude
+                  reach={claude}
+                  prompt={promptText('close_loops')}
+                  className="text-xs text-neutral-500 hover:underline"
+                >
+                  Close these with Claude
+                </AskClaude>
+              }
             >
               <OpenLoops
                 today={today}

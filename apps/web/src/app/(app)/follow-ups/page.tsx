@@ -1,7 +1,9 @@
 import Link from 'next/link';
 import { shortDay, todayIn } from '@crm/core';
 import { db } from '@/server/db';
-import { aiFeatures } from '@/server/ai/runtime';
+import { claudeReach } from '@/server/claude-reach';
+import { promptText } from '@/lib/claude-prompts';
+import { AskClaude } from '@/components/ask-claude';
 import { followUpQueue, getEvent } from '@/server/model/intake';
 import { FollowUpCard, StopFollowUpsButton } from '@/components/follow-ups';
 import {
@@ -32,7 +34,6 @@ export default async function FollowUpsPage({
   const eventId = event?.id ?? null;
   const due = followUpQueue(d, today, { eventId });
   const upcoming = followUpQueue(d, today, { eventId, aheadDays: 90 }).filter((q) => q.lateBy < 0);
-  const ai = aiFeatures().draft;
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -49,10 +50,21 @@ export default async function FollowUpsPage({
       />
 
       {due.length ? (
-        <Section title={`Due now (${due.length})`}>
+        <Section
+          title={`Due now (${due.length})`}
+          action={
+            <AskClaude
+              reach={claudeReach()}
+              prompt={promptText('draft_follow_ups')}
+              className={linkButtonClass}
+            >
+              Write these with Claude
+            </AskClaude>
+          }
+        >
           <ul className="divide-y divide-neutral-100 dark:divide-neutral-800">
             {due.map((item) => (
-              <FollowUpCard key={item.reminderId} item={item} ai={ai} />
+              <FollowUpCard key={item.reminderId} item={item} />
             ))}
           </ul>
         </Section>

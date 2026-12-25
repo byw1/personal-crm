@@ -88,12 +88,10 @@ export function CaptureSuggestion({
   id,
   text,
   at,
-  ai,
 }: {
   id: string;
   text: string;
   at: string | null;
-  ai: boolean;
 }) {
   const router = useRouter();
   return (
@@ -108,7 +106,6 @@ export function CaptureSuggestion({
         </UndoButton>
       </div>
       <QuickCapture
-        ai={ai}
         initialText={text}
         onSaved={async (r) => {
           await finishCaptureAction(id, r.touchId);

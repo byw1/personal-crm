@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createDb, migrationsFolder, openSqlite, upgradeDatabase, type Database } from '@crm/db';
@@ -70,7 +70,13 @@ describe('describeVersions', () => {
     expect(same).toMatchObject({ blocked: null, loses: [] });
     expect(behind!.blocked).toBeNull();
     expect(behind!.loses).toHaveLength(1);
-    expect(behind!.loses[0]).toMatch(/Open loops/);
+    // The newest migration's own words, whichever that is.
+    const down = join(migrationsFolder(), 'down');
+    const newest = readdirSync(down)
+      .filter((f) => f.endsWith('.sql'))
+      .sort()
+      .at(-1)!;
+    expect(readFileSync(join(down, newest), 'utf8')).toContain(`-- loses: ${behind!.loses[0]}`);
     expect(ancient!.blocked).toMatch(/can’t go back this far/);
     expect(unknown!.blocked).toMatch(/Couldn’t check/);
   });

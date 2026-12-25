@@ -8,6 +8,7 @@ import {
   type Database,
 } from '@crm/db';
 import { runMode, type RunMode } from './runtime';
+import { turnOffWebAccess } from './web-access';
 import { canUpdateInPlace, gh, startUpdate } from './updates';
 
 /**
@@ -186,7 +187,14 @@ export async function switchVersion(version: string): Promise<SwitchResult> {
     const can = canUpdateInPlace();
     if (!can.ok) return { ok: false, error: can.reason ?? 'Can’t change versions from here.' };
   }
-  if (target.direction === 'older') allowDowngradeTo(target.version);
+  if (target.direction === 'older') {
+    // Older versions don't guard the internet address, so close it before going back.
+    const problem = await turnOffWebAccess();
+    if (problem) {
+      return { ok: false, error: `Couldn’t turn off Claude on the web first: ${problem}` };
+    }
+    allowDowngradeTo(target.version);
+  }
   if (inPlace) {
     startUpdate(target);
     return { ok: true, started: true, steps: null };

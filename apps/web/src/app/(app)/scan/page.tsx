@@ -1,6 +1,6 @@
 import { ScanFlow } from '@/components/scan-flow';
 import { PageHeader } from '@/components/ui';
-import { aiFeatures } from '@/server/ai/runtime';
+import { claudeReach } from '@/server/claude-reach';
 import { allCircles } from '@/server/people';
 import { requireUser } from '@/server/session';
 
@@ -15,7 +15,7 @@ export default async function ScanPage() {
         title="Scan a card or badge"
         subtitle="Snap it, check what was read, save. Follow-ups are planned for you."
       />
-      <ScanFlow ai={aiFeatures().scan} circles={allCircles()} />
+      <ScanFlow claude={claudeReach()} circles={allCircles()} />
     </div>
   );
 }

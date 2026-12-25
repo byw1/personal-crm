@@ -21,6 +21,8 @@ const release = (version: string, patch: Partial<GitHubRelease> = {}): GitHubRel
 
 let db: Database;
 let last: number;
+/** The last migration before Open loops (0010), however many come after it. */
+let beforeLoops: number;
 beforeEach(async () => {
   const dir = mkdtempSync(join(tmpdir(), 'crm-versions-'));
   dirs.push(dir);
@@ -36,18 +38,25 @@ beforeEach(async () => {
       at: number;
     }
   ).at;
+  beforeLoops = (
+    db.$client
+      .prepare(
+        'select created_at as at from __drizzle_migrations order by created_at limit 1 offset 9',
+      )
+      .get() as { at: number }
+  ).at;
 });
 
 describe('describeVersions', () => {
-  // 0.2.0 is running. 0.1.1 has the same database, 0.1.0 is one change
-  // behind, 0.0.9 is from before undos existed.
+  // 0.2.0 is running. 0.1.1 has the same database, 0.1.0 is from before Open
+  // loops, 0.0.9 is from before undos existed.
   const list = (releases: GitHubRelease[], opts: { mode?: 'app' | 'docker'; arch?: string } = {}) =>
     describeVersions(releases, {
       db,
       mode: opts.mode ?? 'docker',
       arch: opts.arch ?? 'arm64',
       current: '0.2.0',
-      lastMigration: (ref) => ({ 'v0.1.1': last, 'v0.1.0': last - 1, 'v0.0.9': 1 })[ref] ?? null,
+      lastMigration: (ref) => ({ 'v0.1.1': last, 'v0.1.0': beforeLoops, 'v0.0.9': 1 })[ref] ?? null,
     });
 
   it('sorts by version, and says which one is running and which is newest', () => {
@@ -69,8 +78,7 @@ describe('describeVersions', () => {
     ]);
     expect(same).toMatchObject({ blocked: null, loses: [] });
     expect(behind!.blocked).toBeNull();
-    expect(behind!.loses).toHaveLength(1);
-    expect(behind!.loses[0]).toMatch(/Open loops/);
+    expect(behind!.loses.at(-1)).toMatch(/Open loops/);
     expect(ancient!.blocked).toMatch(/can’t go back this far/);
     expect(unknown!.blocked).toMatch(/Couldn’t check/);
   });

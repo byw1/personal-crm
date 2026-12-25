@@ -16,6 +16,8 @@ const IGNORED = new Set([
   'app_settings',
   'users',
   'passkeys',
+  // Follows the records it indexes, which count already.
+  'search_index',
   '__drizzle_migrations',
 ]);
 

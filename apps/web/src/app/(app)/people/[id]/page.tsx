@@ -629,7 +629,7 @@ function Timeline({ items, personId }: { items: TimelineItem[]; personId: string
             </NoteCard>
           </li>
         ) : (
-          <li key={item.id} className="group relative">
+          <li key={item.id} id={item.id} className="group relative scroll-mt-20">
             <span className="absolute -left-[21px] top-1.5 h-2 w-2 rounded-full bg-emerald-500" />
             <div className="mb-1 flex items-center justify-between text-xs text-neutral-500">
               <span>

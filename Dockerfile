@@ -15,15 +15,25 @@ RUN corepack enable
 WORKDIR /app
 
 # ---- Dependencies for the image's platform (cached on manifest changes) ----
-FROM base AS deps
-# Only used if better-sqlite3 has no prebuilt binary for this platform.
-RUN apk add --no-cache python3 make g++
+# Also installed on this machine's processor: pnpm under QEMU sometimes hung for
+# hours. Nothing here runs the target's binaries, it only downloads them.
+FROM --platform=$BUILDPLATFORM node:22-alpine AS deps
+ENV PNPM_HOME=/pnpm
+ENV PATH=$PNPM_HOME:$PATH
+RUN corepack enable
+WORKDIR /app
 COPY pnpm-workspace.yaml package.json pnpm-lock.yaml .npmrc tsconfig.base.json ./
 COPY packages/brand/package.json ./packages/brand/
 COPY packages/db/package.json ./packages/db/
 COPY packages/core/package.json ./packages/core/
 COPY apps/web/package.json ./apps/web/
-RUN pnpm install --frozen-lockfile
+ARG TARGETARCH
+# Install scripts would fetch this machine's binaries, so they are off and
+# better-sqlite3, the only one the app needs, fetches the target's by name.
+RUN arch="$TARGETARCH"; [ "$arch" = amd64 ] && arch=x64; \
+  pnpm install --frozen-lockfile --ignore-scripts --os linux --cpu "$arch" --libc musl \
+  && cd packages/db/node_modules/better-sqlite3 \
+  && node ../prebuild-install/bin.js --platform linux --arch "$arch" --libc musl --verbose
 
 # ---- Build, on this machine's platform ----
 FROM --platform=$BUILDPLATFORM node:22-alpine AS build

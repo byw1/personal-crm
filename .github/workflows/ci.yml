@@ -83,6 +83,8 @@ jobs:
   docker:
     name: Docker image builds and starts
     runs-on: ubuntu-latest
+    # Normally 4 to 10 minutes. Without this, a hang runs for GitHub's 6 hours.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3

@@ -16,8 +16,9 @@
 #   BUILD_NUMBER         default: 1
 #   SKIP_SERVER=1        reuse build/server from the last run (Swift-only changes)
 #   CODESIGN_IDENTITY    "Developer ID Application: …"; default signs ad hoc
-#   NOTARY_APPLE_ID, NOTARY_TEAM_ID, NOTARY_PASSWORD
-#                        notarize and staple the disk image (needs CODESIGN_IDENTITY)
+#                        and doesn't notarize. A Developer ID build always
+#                        notarizes, so it also needs APP_STORE_CONNECT_KEY_ID,
+#                        _ISSUER_ID and _KEY (see signing.sh and docs/mac-signing.md)
 
 set -euo pipefail
 
@@ -212,12 +213,28 @@ JSON
   if [ -n "${CODESIGN_IDENTITY:-}" ]; then
     codesign --force --timestamp --sign "$CODESIGN_IDENTITY" "$DMG"
   fi
-  if [ -n "${NOTARY_APPLE_ID:-}" ] && [ -n "${CODESIGN_IDENTITY:-}" ]; then
+  # Notarized or not at all: macOS blocks a signed app Apple hasn't checked
+  # just as firmly as an unsigned one, so half of it would be a trap.
+  if [ -n "${CODESIGN_IDENTITY:-}" ]; then
     step "Notarizing"
-    xcrun notarytool submit "$DMG" --apple-id "$NOTARY_APPLE_ID" --team-id "$NOTARY_TEAM_ID" \
-      --password "$NOTARY_PASSWORD" --wait
-    xcrun stapler staple "$DMG"
+    "$HERE/signing.sh" notarize "$DMG"
+    staple "$DMG"
+    # What a person's Mac will decide when they open the download.
+    spctl --assess --type open --context context:primary-signature --verbose=2 "$DMG"
+    spctl --assess --type execute --verbose=2 "$APP"
   fi
+}
+
+# Attach Apple's answer to the file, so it opens without internet too. It can
+# take Apple a minute to publish it.
+staple() {
+  local attempt
+  for attempt in 1 2 3 4 5; do
+    xcrun stapler staple "$1" && return
+    [ "$attempt" = 5 ] || sleep $((attempt * 15))
+  done
+  echo "Couldn't staple $1" >&2
+  exit 1
 }
 
 plain_dmg() {

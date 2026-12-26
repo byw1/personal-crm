@@ -19,6 +19,24 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: '/icons/512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
       { src: '/icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ],
+    // Android's Share menu: contacts, pages and text. The service worker takes
+    // the post (public/sw.js) and opens /share with it.
+    share_target: {
+      action: '/api/share',
+      method: 'post',
+      enctype: 'multipart/form-data',
+      params: {
+        title: 'title',
+        text: 'text',
+        url: 'url',
+        files: [
+          {
+            name: 'contacts',
+            accept: ['text/vcard', 'text/x-vcard', 'text/directory', '.vcf'],
+          },
+        ],
+      },
+    },
     shortcuts: [
       { name: 'New person', url: '/people/new' },
       { name: 'People', url: '/people' },

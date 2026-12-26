@@ -1,5 +1,5 @@
 /*
- * Service worker. It does five things:
+ * Service worker. It does six things:
  *  - makes the app installable on phones and desktops;
  *  - caches Next's fingerprinted static files (/_next/static), which never change;
  *  - keeps a copy of each page you open (and the main screens, warmed in the
@@ -13,12 +13,18 @@
  *    Text) carry a signed one-use token: Done and Snooze are posted to
  *    /api/notify/act without opening the app; Text opens the send screen.
  *    Nothing here ever sends a message.
- * Saved pages are deleted when you sign out.
+ *  - catches what's shared from other Android apps (a contact, a page, some
+ *    text), keeps it on the phone and opens /share, which reads it from there.
+ * Saved pages and anything shared are deleted when you sign out.
  */
 const VERSION = 'v3';
 const STATIC = `static-${VERSION}`;
 const PAGES = 'pages-v1';
 const OFFLINE = '/offline.html';
+/** The one thing shared last, until /share has dealt with it (components/share-inbox.tsx). */
+const SHARED = 'shared-v1';
+const SHARED_KEY = '/shared-latest';
+const MAX_SHARED = 20 * 1024 * 1024;
 /** Never saved: sign-in screens and API answers. */
 const NO_SAVE = /^\/(api|login|setup|passkey-setup)(\/|$)/;
 const MAX_PAGES = 300;
@@ -145,12 +151,39 @@ self.addEventListener('message', (event) => {
   if (data.type === 'warm' && Array.isArray(data.urls)) {
     event.waitUntil(warm(data.urls.slice(0, 40)).catch(() => {}));
   } else if (data.type === 'forget') {
-    event.waitUntil(caches.delete(PAGES));
+    event.waitUntil(Promise.all([caches.delete(PAGES), caches.delete(SHARED)]));
   }
 });
 
+/** Keep what was shared, then open /share. The address never carries the contents. */
+async function keepShared(req) {
+  let problem = '';
+  try {
+    const form = await req.formData();
+    const text = (k) => String(form.get(k) || '').slice(0, 20000);
+    const files = form.getAll('contacts').filter((f) => typeof f !== 'string');
+    if (files.reduce((n, f) => n + f.size, 0) > MAX_SHARED) problem = '?problem=big';
+    else {
+      const contacts = (await Promise.all(files.map((f) => f.text()))).join('\n');
+      const body = { title: text('title'), text: text('text'), url: text('url'), contacts };
+      const cache = await caches.open(SHARED);
+      await cache.put(SHARED_KEY, new Response(JSON.stringify(body)));
+    }
+  } catch {
+    problem = '?problem=read';
+  }
+  return Response.redirect(`/share${problem}`, 303);
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
+  if (req.method === 'POST' && req.mode === 'navigate') {
+    const to = new URL(req.url);
+    if (to.origin === self.location.origin && to.pathname === '/api/share') {
+      event.respondWith(keepShared(req));
+    }
+    return;
+  }
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;

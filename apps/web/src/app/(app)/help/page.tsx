@@ -176,6 +176,18 @@ export default async function HelpPage() {
         </div>
       </Section>
 
+      <Section id="android" title="On your Android phone">
+        <P>
+          Open the Tailscale (https) address in Chrome and tap{' '}
+          <i>⋮ → Add to Home screen → Install</i>. Then the CRM is in the Share menu of every app:
+          share a contact, a LinkedIn profile or a web page to it.{' '}
+          <a href={`${GUIDE}/android.md`} className={linkClass}>
+            The Android guide
+          </a>{' '}
+          has the steps.
+        </P>
+      </Section>
+
       <Section title="Claude, Zapier, the extension and rules" id="api">
         <div className="space-y-3">
           <P>

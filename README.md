@@ -52,11 +52,6 @@ docker compose up -d
 Open **http://localhost:3100** and create your account. Your data is in
 `./data` next to `docker-compose.yml`.
 
-### As a public demo
-
-`CRM_DEMO=1` on the same image gives every visitor a private, throwaway copy
-with sample people. → [The public demo](docs/demo.md)
-
 ### From source
 
 Needs Node 22 and pnpm. There is no database server: the database is one

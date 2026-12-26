@@ -19,8 +19,6 @@ const SHAPES = [
   },
 ];
 
-const DEMO_PORT = 3213;
-
 // Server and browser share a time zone, as on a Mac mini and the phone next to it.
 process.env.TZ ??= 'America/Los_Angeles';
 
@@ -40,48 +38,29 @@ export default defineConfig({
     timezoneId: process.env.TZ,
     locale: 'en-US',
   },
-  projects: [
+  projects: SHAPES.flatMap((s) => [
     {
-      // The public demo is its own server: no account, a database per visitor.
-      name: 'demo',
-      testMatch: /demo\.e2e\.ts/,
-      use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${DEMO_PORT}` },
+      name: `${s.name}-setup`,
+      testMatch: /setup\.e2e\.ts/,
+      use: { ...s.use, baseURL: `http://localhost:${s.port}` },
     },
-    ...SHAPES.flatMap((s) => [
-      {
-        name: `${s.name}-setup`,
-        testMatch: /setup\.e2e\.ts/,
-        use: { ...s.use, baseURL: `http://localhost:${s.port}` },
-      },
-      {
-        name: s.name,
-        testMatch: /(?<!setup|demo)\.e2e\.ts$/,
-        dependencies: [`${s.name}-setup`],
-        use: {
-          ...s.use,
-          baseURL: `http://localhost:${s.port}`,
-          storageState: `e2e/.auth/${s.name}.json`,
-        },
-      },
-    ]),
-  ],
-  webServer: [
     {
-      command: 'pnpm demo',
-      url: `http://localhost:${DEMO_PORT}/api/health`,
-      env: { PORT: String(DEMO_PORT) },
-      timeout: 60_000,
-      reuseExistingServer: false,
-      stdout: 'pipe' as const,
-      stderr: 'pipe' as const,
+      name: s.name,
+      testMatch: /(?<!setup)\.e2e\.ts$/,
+      dependencies: [`${s.name}-setup`],
+      use: {
+        ...s.use,
+        baseURL: `http://localhost:${s.port}`,
+        storageState: `e2e/.auth/${s.name}.json`,
+      },
     },
-    ...SHAPES.map((s) => ({
-      command: `node e2e/server.mjs ${s.name} ${s.port}`,
-      url: `http://localhost:${s.port}/api/health`,
-      timeout: 180_000,
-      reuseExistingServer: false,
-      stdout: 'pipe' as const,
-      stderr: 'pipe' as const,
-    })),
-  ],
+  ]),
+  webServer: SHAPES.map((s) => ({
+    command: `node e2e/server.mjs ${s.name} ${s.port}`,
+    url: `http://localhost:${s.port}/api/health`,
+    timeout: 180_000,
+    reuseExistingServer: false,
+    stdout: 'pipe' as const,
+    stderr: 'pipe' as const,
+  })),
 });

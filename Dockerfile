@@ -60,5 +60,4 @@ EXPOSE 3100
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s \
   CMD wget -qO- "http://127.0.0.1:${PORT}/api/health" >/dev/null || exit 1
 # Plain node rather than pnpm, so starting never needs the network.
-# CRM_DEMO=1 runs the public demo instead: nothing saved, no way out (docs/demo.md).
-CMD ["sh", "-c", "if [ \"$CRM_DEMO\" = 1 ]; then exec node --permission --allow-fs-read=/app --allow-addons --disable-warning=SecurityWarning apps/web/demo/server.mjs; fi; node packages/db/dist/migrate.js && exec node apps/web/node_modules/next/dist/bin/next start apps/web -p \"$PORT\" -H 0.0.0.0"]
+CMD ["sh", "-c", "node packages/db/dist/migrate.js && exec node apps/web/node_modules/next/dist/bin/next start apps/web -p \"$PORT\" -H 0.0.0.0"]

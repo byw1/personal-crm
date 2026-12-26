@@ -8,8 +8,6 @@ gives those lines a version number and shows them in Settings → Updates.
 
 - Android: share a contact, a profile or a web page straight to the CRM from the
   Share menu.
-- A demo anyone can try without installing: each visitor gets a private copy
-  with sample people that is deleted afterwards.
 
 ## 0.1.1 (2026-12-25)
 

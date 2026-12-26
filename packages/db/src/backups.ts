@@ -16,7 +16,7 @@ import { basename, dirname, join } from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { BRAND } from '@crm/brand';
-import { isDemo, closeDb, getDb, nativeBinding, type Database } from './client.js';
+import { closeDb, getDb, nativeBinding, type Database } from './client.js';
 import { backupDir as defaultBackupDir, databasePath as defaultDatabasePath } from './paths.js';
 import { backupFileName, backupTo, pruneBackups } from './backup.js';
 import {
@@ -360,7 +360,6 @@ export interface BackupInspection {
 export function inspectBackup(file: string, migrations = migrationsFolder()): BackupInspection {
   let sqlite: Sqlite.Database | undefined;
   try {
-    if (isDemo()) throw new Error('The demo has no backups.');
     sqlite = new Sqlite(file, {
       readonly: true,
       fileMustExist: true,

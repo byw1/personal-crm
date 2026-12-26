@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { Suspense } from 'react';
-import { count, isDemo, isNull, people } from '@crm/db';
+import { count, isNull, people } from '@crm/db';
 import { formatDayRange, formatDaysAway, formatMonthDay, ageOn, timeAgo, todayIn } from '@crm/core';
 import { db } from '@/server/db';
 import {
@@ -163,9 +163,7 @@ export default async function TodayPage({
         </div>
       </header>
 
-      {onboarding.sample.people > 0 && !isDemo() ? (
-        <SampleBanner count={onboarding.sample.people} />
-      ) : null}
+      {onboarding.sample.people > 0 ? <SampleBanner count={onboarding.sample.people} /> : null}
       {showWelcome ? (
         <WelcomeCard empty={total === 0} sampleLoaded={onboarding.sample.loaded} />
       ) : null}

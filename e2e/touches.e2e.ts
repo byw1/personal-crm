@@ -36,9 +36,12 @@ test('a touch logged in the past makes someone due, and checking in from Today c
   await page.goto('/');
   const due = page.getByRole('listitem').filter({ hasText: name.full });
   await expect(due).toBeVisible();
+  // The row changes before the save comes back, and a reload would cut it off.
+  const saved = page.waitForResponse((r) => r.request().method() === 'POST' && r.ok());
   await due.getByRole('button', { name: 'Called' }).click();
   // The row stays (dimmed) with Undo until the next visit.
   await expect(due.getByRole('status')).toContainText('Logged a call');
+  await saved;
   await page.reload();
   await expect(
     page

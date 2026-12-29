@@ -31,7 +31,7 @@ export function unlockName(): string {
 }
 
 /** Cancelling the system sheet is not an error worth showing. */
-const cancelled = (e: unknown) =>
+export const passkeyCancelled = (e: unknown) =>
   (e instanceof WebAuthnError && e.code === 'ERROR_CEREMONY_ABORTED') ||
   (e instanceof Error && (e.name === 'NotAllowedError' || e.name === 'AbortError')) ||
   (e instanceof WebAuthnError && (e.cause as Error | undefined)?.name === 'NotAllowedError');
@@ -91,7 +91,7 @@ export function PasskeySignIn({ remember }: { remember: () => boolean }) {
         );
         if (err && live) setError(err);
       } catch (e) {
-        if (!cancelled(e) && live) console.warn('[passkeys] autofill:', e);
+        if (!passkeyCancelled(e) && live) console.warn('[passkeys] autofill:', e);
       }
     })();
     return () => {
@@ -109,7 +109,7 @@ export function PasskeySignIn({ remember }: { remember: () => boolean }) {
       const err = await finishLogin(startAuthentication({ optionsJSON: opts.options }), remember);
       if (err) setError(err);
     } catch (e) {
-      if (!cancelled(e)) setError('That didn’t work. Try again, or use your password.');
+      if (!passkeyCancelled(e)) setError('That didn’t work. Try again, or use your password.');
     } finally {
       setBusy(false);
     }
@@ -152,7 +152,7 @@ export function useAddPasskey(onAdded: (name: string) => void) {
     } catch (e) {
       if (e instanceof WebAuthnError && e.code === 'ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED') {
         setError('This device already has a passkey for this address.');
-      } else if (!cancelled(e)) {
+      } else if (!passkeyCancelled(e)) {
         setError('The passkey couldn’t be made. Try again.');
       }
     } finally {

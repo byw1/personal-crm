@@ -66,5 +66,7 @@ export const syncSuggestions = sqliteTable(
   (t) => [
     uniqueIndex('sync_suggestions_source_ext_idx').on(t.source, t.externalId),
     index('sync_suggestions_status_idx').on(t.status, t.kind),
+    index('sync_suggestions_person_idx').on(t.personId),
+    index('sync_suggestions_touch_idx').on(t.touchId),
   ],
 );

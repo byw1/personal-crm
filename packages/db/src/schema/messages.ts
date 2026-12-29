@@ -72,5 +72,6 @@ export const autoTouches = sqliteTable(
   (t) => [
     primaryKey({ columns: [t.source, t.key] }),
     index('auto_touches_touch_idx').on(t.touchId),
+    index('auto_touches_person_idx').on(t.personId),
   ],
 );

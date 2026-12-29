@@ -34,6 +34,10 @@ export const emailMessages = sqliteTable(
     uniqueIndex('email_messages_message_id_idx').on(t.messageId),
     index('email_messages_thread_idx').on(t.threadKey, t.sentAt),
     index('email_messages_sent_idx').on(t.sentAt),
+    // Every column that points at a touch or person needs an index: deleting one
+    // makes SQLite look here for rows pointing at it, and without one it reads
+    // the whole table each time. A test checks (packages/db/test/fast-writes.test.ts).
+    index('email_messages_touch_idx').on(t.touchId),
   ],
 );
 

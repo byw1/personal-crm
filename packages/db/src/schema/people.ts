@@ -297,6 +297,7 @@ export const notes = sqliteTable(
   (t) => [
     index('notes_person_idx').on(t.personId, t.createdAt),
     index('notes_company_idx').on(t.companyId, t.createdAt),
+    index('notes_touch_idx').on(t.touchId),
   ],
 );
 
@@ -335,7 +336,10 @@ export const talkingPoints = sqliteTable(
     touchId: text('touch_id').references(() => touches.id, { onDelete: 'set null' }),
     ...timestamps,
   },
-  (t) => [index('talking_points_person_idx').on(t.personId, t.doneAt)],
+  (t) => [
+    index('talking_points_person_idx').on(t.personId, t.doneAt),
+    index('talking_points_touch_idx').on(t.touchId),
+  ],
 );
 
 /**
@@ -363,6 +367,7 @@ export const reminders = sqliteTable(
   (t) => [
     index('reminders_due_idx').on(t.doneAt, t.dueOn),
     index('reminders_person_idx').on(t.personId),
+    index('reminders_company_idx').on(t.companyId),
   ],
 );
 

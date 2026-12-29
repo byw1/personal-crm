@@ -39,5 +39,6 @@ export const openLoops = sqliteTable(
     uniqueIndex('open_loops_key_idx').on(t.key),
     index('open_loops_status_idx').on(t.status),
     index('open_loops_person_idx').on(t.personId),
+    index('open_loops_reminder_idx').on(t.reminderId),
   ],
 );

@@ -217,7 +217,9 @@ export function emptyTrash(db: Database, olderThanDays?: number): number {
   const items = listTrash(db).filter((i) => !cutoff || i.deletedAt < cutoff);
   // Notes and touches first, so purging a person doesn't double-count them.
   const order: TrashKind[] = ['note', 'touch', 'company', 'person'];
-  for (const kind of order)
-    for (const i of items.filter((x) => x.kind === kind)) purge(db, kind, i.id);
+  db.transaction((tx) => {
+    for (const kind of order)
+      for (const i of items) if (i.kind === kind) purge(tx as unknown as Database, kind, i.id);
+  });
   return items.length;
 }

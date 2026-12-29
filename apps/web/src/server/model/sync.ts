@@ -840,15 +840,19 @@ export function resolveAll(
 ): { ids: string[]; failed: number } {
   const ids: string[] = [];
   let failed = 0;
-  for (const s of pendingSuggestions(db, kind)) {
-    try {
-      if (action === 'accept') acceptSuggestion(db, s.id);
-      else dismissSuggestion(db, s.id);
-      ids.push(s.id);
-    } catch (err) {
-      if (!(err instanceof InputError)) throw err;
-      failed++;
+  // One transaction for them all: saving to disk after each took longer than the work.
+  db.transaction((tx) => {
+    const t = tx as unknown as Database;
+    for (const s of pendingSuggestions(t, kind)) {
+      try {
+        if (action === 'accept') acceptSuggestion(t, s.id);
+        else dismissSuggestion(t, s.id);
+        ids.push(s.id);
+      } catch (err) {
+        if (!(err instanceof InputError)) throw err;
+        failed++;
+      }
     }
-  }
+  });
   return { ids, failed };
 }

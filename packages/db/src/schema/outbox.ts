@@ -44,6 +44,7 @@ export const outbox = sqliteTable(
   (t) => [
     index('outbox_status_idx').on(t.status, t.sendAfter),
     index('outbox_person_idx').on(t.personId),
+    index('outbox_touch_idx').on(t.touchId),
   ],
 );
 

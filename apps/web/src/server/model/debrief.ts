@@ -4,9 +4,9 @@
  * points and reminders for each person in it.
  *
  * The flow is always draft, review, save:
- *  1. `draftDebrief` reads the text, with Claude's reading when AI assist is
- *     on (server/ai/debrief.ts) or the built-in rules otherwise, and matches
- *     each name to someone here. Nothing is written.
+ *  1. `draftDebrief` reads the text with the built-in rules and matches each
+ *     name to someone here. Nothing is written. (Claude can do a finer split
+ *     over MCP; see the `debrief` prompt in lib/claude-prompts.ts.)
  *  2. The page shows the draft; the person fixes names and unticks anything.
  *  3. `saveDebrief` writes what's left in one transaction, and `undoDebrief`
  *     takes it all back.
@@ -58,7 +58,6 @@ import {
   type TouchKind,
 } from './mutations';
 import type { MeetingPayload } from './sync';
-import type { AiDebrief } from '../ai/debrief';
 
 export type DebriefMode = 'voice' | 'transcript';
 export const TRANSCRIPT_SOURCE = 'transcript';
@@ -121,9 +120,6 @@ export interface DebriefPersonDraft {
 
 export interface DebriefDraft {
   mode: DebriefMode;
-  source: 'ai' | 'rules';
-  /** Why Claude wasn't used, when it was asked and failed. */
-  aiNote?: string;
   /** How you were in touch; null logs no touch. */
   kind: TouchKind | null;
   day: string;
@@ -516,14 +512,11 @@ function resolveName(
   return { text, firstName, lastName, candidates, action, ambiguous: candidates.length > 1 };
 }
 
-/**
- * Read a debrief or transcript into a draft. `ai` is Claude's reading when
- * AI assist answered; without it the built-in rules read the text.
- */
+/** Read a debrief or transcript into a draft. */
 export function draftDebrief(
   db: Database,
   input: DebriefInput,
-  opts: { ai?: AiDebrief | null; aiNote?: string; today?: string; now?: Date } = {},
+  opts: { today?: string; now?: Date } = {},
 ): DebriefDraft {
   const today = opts.today ?? todayIn();
   const meeting = input.meetingId ? loadMeeting(db, input.meetingId) : null;
@@ -560,44 +553,6 @@ export function draftDebrief(
     }
     out.push({ key: key(), ...d });
   };
-
-  if (opts.ai) {
-    const a = opts.ai;
-    for (const p of a.people) {
-      const r = resolveName(db, p.name, known, input.mode, p.wasThere);
-      push({
-        ...r,
-        wasThere: p.wasThere,
-        note: p.note,
-        talkingPoints: p.talkingPoints,
-        reminders: p.reminders,
-      });
-    }
-    // Anyone known to be there whom Claude left out still gets the touch.
-    for (const k of known) {
-      if (!taken.has(k.id)) {
-        push({
-          ...resolveName(db, k.name, known, input.mode, true),
-          wasThere: true,
-          note: null,
-          talkingPoints: [],
-          reminders: [],
-        });
-      }
-    }
-    const kind =
-      (a.kind as TouchKind | null) ?? meeting?.touchKind ?? (known.length ? 'meet' : null);
-    return {
-      mode: input.mode,
-      source: 'ai',
-      kind: kind && out.some((p) => p.wasThere) ? kind : null,
-      day,
-      summary: a.summary ?? title,
-      sharedNote: null,
-      people: out,
-      meetingId: meeting?.id ?? null,
-    };
-  }
 
   // The rules: who (picked people, then names in the text), how, and one note.
   for (const k of known) {
@@ -662,8 +617,6 @@ export function draftDebrief(
       : text;
   return {
     mode: input.mode,
-    source: 'rules',
-    aiNote: opts.aiNote,
     kind: kind && out.some((p) => p.wasThere) ? kind : known.length ? 'meet' : kind,
     day,
     summary: title ?? (input.mode === 'voice' && text ? clip(text.split('\n')[0]!, 120) : null),

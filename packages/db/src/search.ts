@@ -347,8 +347,13 @@ function peopleByPhone(db: Database, digits: string, limit: number, show: string
           and ${show}
         limit ?`,
     )
-    // Saved with or without a country code: the last ten digits decide.
-    .all(digits.slice(-10), limit) as { rowid: number; id: string; title: string }[];
+    // Saved with or without a country code, and with or without the 0 dialled
+    // at home ("06 12…" is "+33 6 12…"): the last eight digits decide.
+    .all(digits.length > 8 ? digits.slice(-8) : digits, limit) as {
+    rowid: number;
+    id: string;
+    title: string;
+  }[];
   return rows.map((r) => ({
     ...r,
     kind: 'person',

@@ -1,8 +1,8 @@
 import Link from 'next/link';
 import { and, inArray, isNull, people } from '@crm/db';
-import { fullName, todayIn } from '@crm/core';
+import { formatDateTime, fullName, todayIn } from '@crm/core';
 import { db } from '@/server/db';
-import { aiFeatures } from '@/server/ai/runtime';
+import { claudeReach } from '@/server/claude-reach';
 import { loadMeeting, meetingsToDebrief } from '@/server/model/debrief';
 import { DebriefFlow } from '@/components/debrief';
 import { PageHeader, Section } from '@/components/ui';
@@ -15,13 +15,7 @@ type Search = Promise<Record<string, string | string[] | undefined>>;
 
 function when(d: string | null) {
   if (!d) return '';
-  return new Date(d).toLocaleString('en-US', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+  return formatDateTime(d, { weekday: 'short', year: false });
 }
 
 /**
@@ -67,7 +61,7 @@ export default async function DebriefPage({ searchParams }: { searchParams: Sear
         meeting={meeting}
         initialPeople={initialPeople}
         initialMode={mode}
-        ai={aiFeatures().debrief}
+        claude={claudeReach()}
         today={todayIn()}
       />
       {waiting.length ? (

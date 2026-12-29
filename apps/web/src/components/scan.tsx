@@ -1,18 +1,17 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { mergePasted, parseScannedText, type PastedContact } from '@crm/core/shared';
-import { scanImageAction } from '@/server/intake-actions';
+import { parseScannedText, type PastedContact } from '@crm/core/shared';
 import { Spinner, buttonClass } from './ui';
 
 /** What a scan found: the person's fields, plus a line to keep as a note. */
 export type ScanResult = PastedContact & { note: string | null };
 
 export type ScanOutcome =
-  | { ok: true; reading: ScanResult; via: 'qr' | 'ai' | 'both'; preview: string }
+  | { ok: true; reading: ScanResult; preview: string }
   | { ok: false; error: string; preview: string | null };
 
-/** Longest side of the picture sent to Claude and searched for a QR code. */
+/** Longest side of the picture searched for a QR code. */
 const MAX_SIDE = 1600;
 
 function loadImage(file: Blob): Promise<HTMLImageElement> {
@@ -62,10 +61,9 @@ async function findQr(pixels: ImageData): Promise<string | null> {
 
 /**
  * Read a picture: a QR code on it is decoded right here in the browser
- * (badges, vCard codes, LinkedIn QR); with AI scan on, Claude reads the
- * printed text too. The two are combined, Claude's reading first.
+ * (badges, vCard codes, LinkedIn QR). The picture never leaves the device.
  */
-export async function scanPicture(file: Blob, ai: boolean): Promise<ScanOutcome> {
+export async function scanPicture(file: Blob): Promise<ScanOutcome> {
   let prepared;
   try {
     prepared = await prepare(file);
@@ -75,32 +73,15 @@ export async function scanPicture(file: Blob, ai: boolean): Promise<ScanOutcome>
   const preview = prepared.dataUrl;
   const qrText = await findQr(prepared.pixels);
   const fromQr = qrText ? parseScannedText(qrText) : null;
-  const qrNote = qrText && !fromQr?.firstName && !fromQr?.link ? qrText.slice(0, 300) : null;
 
-  if (ai) {
-    const res = await scanImageAction(prepared.dataUrl);
-    if (res.ok) {
-      const merged = fromQr ? mergePasted(res.value, fromQr) : res.value;
-      return {
-        ok: true,
-        reading: { ...merged, note: res.value.note ?? qrNote },
-        via: fromQr?.firstName ? 'both' : 'ai',
-        preview,
-      };
-    }
-    if (fromQr?.firstName) {
-      return { ok: true, reading: { ...fromQr, note: null }, via: 'qr', preview };
-    }
-    return { ok: false, error: res.error, preview };
-  }
   if (fromQr && (fromQr.firstName || fromQr.link || fromQr.email)) {
-    return { ok: true, reading: { ...fromQr, note: null }, via: 'qr', preview };
+    return { ok: true, reading: { ...fromQr, note: null }, preview };
   }
   return {
     ok: false,
     error: qrText
       ? 'Found a QR code, but it doesn’t hold contact details.'
-      : 'No QR code found. Turn on “Scan cards and badges” in Settings → AI to read printed cards and screenshots, or paste the text instead.',
+      : 'No QR code found. Give the picture to Claude, or copy its text and paste it instead.',
     preview,
   };
 }
@@ -110,13 +91,11 @@ export async function scanPicture(file: Blob, ai: boolean): Promise<ScanOutcome>
  * picture pasted (⌘V) or dropped on the page while it's showing is scanned too.
  */
 export function ScanButton({
-  ai,
   onResult,
   label = 'Scan a card or badge',
   className = buttonClass,
   listenForPaste = true,
 }: {
-  ai: boolean;
   onResult: (outcome: ScanOutcome) => void;
   label?: string;
   className?: string;
@@ -127,18 +106,15 @@ export function ScanButton({
   const onResultRef = useRef(onResult);
   onResultRef.current = onResult;
 
-  const run = useCallback(
-    async (file: Blob) => {
-      setBusy(true);
-      try {
-        onResultRef.current(await scanPicture(file, ai));
-      } finally {
-        setBusy(false);
-        if (input.current) input.current.value = '';
-      }
-    },
-    [ai],
-  );
+  const run = useCallback(async (file: Blob) => {
+    setBusy(true);
+    try {
+      onResultRef.current(await scanPicture(file));
+    } finally {
+      setBusy(false);
+      if (input.current) input.current.value = '';
+    }
+  }, []);
 
   useEffect(() => {
     if (!listenForPaste) return;

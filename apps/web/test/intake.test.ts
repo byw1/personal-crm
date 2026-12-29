@@ -17,8 +17,6 @@ import * as m from '../src/server/model/mutations';
 import * as intake from '../src/server/model/intake';
 import { moveToTrash } from '../src/server/model/trash';
 import { dueReminders } from '../src/server/model/today';
-import { scanContact, readDataUrl } from '../src/server/ai/scan';
-import type { Complete } from '../src/server/ai/client';
 
 const migrationsFolder = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -165,48 +163,5 @@ describe('follow-up sequences', () => {
     m.addReminder(db, { personId: id, title: 'Send deck', dueOn: TODAY });
     expect(intake.followUpQueue(db, TODAY)).toEqual([]);
     expect(intake.hasFollowUps(db, id)).toBe(false);
-  });
-});
-
-describe('scan with Claude', () => {
-  const PNG = 'data:image/png;base64,iVBORw0KGgo=';
-  const answer = (over: Record<string, unknown> = {}) =>
-    JSON.stringify({
-      found: true,
-      firstName: 'Jane',
-      lastName: 'Doe',
-      company: 'Acme',
-      title: 'Head of Design',
-      email: 'jane@acme.com',
-      phone: '+1 415 555 0134',
-      link: 'linkedin.com/in/janedoe',
-      city: 'Austin',
-      note: 'Speaker',
-      ...over,
-    });
-
-  it('sends the picture and reads the answer', async () => {
-    let sent: Parameters<Complete>[0] | null = null;
-    const complete: Complete = async (req) => {
-      sent = req;
-      return answer();
-    };
-    const got = await scanContact(complete, PNG);
-    expect(sent!.image).toEqual({ mediaType: 'image/png', data: 'iVBORw0KGgo=' });
-    expect(got).toMatchObject({ firstName: 'Jane', company: 'Acme', note: 'Speaker' });
-  });
-
-  it('drops a malformed email and refuses a picture with no name', async () => {
-    expect(
-      (await scanContact(async () => answer({ email: 'not an email' }), PNG)).email,
-    ).toBeNull();
-    await expect(scanContact(async () => answer({ found: false }), PNG)).rejects.toThrow(/name/);
-    await expect(scanContact(async () => answer({ firstName: ' ' }), PNG)).rejects.toThrow(/name/);
-  });
-
-  it('refuses things that are not pictures', () => {
-    expect(() => readDataUrl('data:text/plain;base64,aGk=')).toThrow();
-    expect(() => readDataUrl('https://example.com/x.png')).toThrow();
-    expect(() => readDataUrl('data:image/svg+xml;base64,PHN2Zz4=')).toThrow();
   });
 });

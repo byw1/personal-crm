@@ -36,7 +36,10 @@ import {
   touchHealth,
   type RelationshipKind,
 } from '@crm/core';
+import { parseRules, type PeopleRules } from '@/lib/people-rules';
+import type { PeopleQuery } from '@/lib/people-query';
 import { db } from './db';
+import { rulesCondition } from './model/people-rules';
 
 /** The bits of a person every list row and link needs. */
 export interface PersonCard {
@@ -71,8 +74,28 @@ export interface PeopleFilter {
   touched?: 'never';
   /** Added within this many days. */
   addedWithinDays?: number;
+  /** And/or rules, on top of the rest. */
+  rules?: PeopleRules | null;
   sort?: 'name' | 'recent' | 'due' | 'added';
   limit?: number;
+}
+
+/** The filter a /people address (or a smart list) stands for. */
+export function filterFromQuery(q: PeopleQuery): PeopleFilter {
+  return {
+    q: q.q,
+    circleId: q.circle,
+    tagId: q.tag,
+    city: q.city,
+    companyId: q.company,
+    archived: q.archived === '1',
+    starred: q.starred === '1',
+    health: q.health === 'due' || q.health === 'soon' ? q.health : undefined,
+    touched: q.touched === 'never' ? 'never' : undefined,
+    addedWithinDays: q.added ? Number.parseInt(q.added, 10) || undefined : undefined,
+    rules: parseRules(q.rules),
+    sort: (['recent', 'due', 'added'] as const).find((s) => s === q.sort),
+  };
 }
 
 /** People for the list screen: search, filter by circle, tag, city or company. */
@@ -120,6 +143,8 @@ export function pagePeople(
       sql`exists (select 1 from ${positions} where ${positions.personId} = ${people.id} and ${positions.companyId} = ${filter.companyId})`,
     );
   }
+
+  if (filter.rules) conds.push(rulesCondition(db(), filter.rules, new Date(), todayIn()));
 
   const light = db()
     .select({

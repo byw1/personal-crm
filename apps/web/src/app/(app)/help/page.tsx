@@ -176,6 +176,18 @@ export default async function HelpPage() {
         </div>
       </Section>
 
+      <Section id="android" title="On your Android phone">
+        <P>
+          Open the Tailscale (https) address in Chrome and tap{' '}
+          <i>⋮ → Add to Home screen → Install</i>. Then the CRM is in the Share menu of every app:
+          share a contact, a LinkedIn profile or a web page to it.{' '}
+          <a href={`${GUIDE}/android.md`} className={linkClass}>
+            The Android guide
+          </a>{' '}
+          has the steps.
+        </P>
+      </Section>
+
       <Section title="Claude, Zapier, the extension and rules" id="api">
         <div className="space-y-3">
           <P>
@@ -186,12 +198,18 @@ export default async function HelpPage() {
             days”. Turn one on from the examples, or build your own.
           </P>
           <P>
+            <Link href="/settings/claude" className={linkClass}>
+              Settings → Claude
+            </Link>{' '}
+            connects your own Claude in one click. Ask it “who should I catch up with?” or “plan my
+            week”. It can read and tidy up, but never sends anything.
+          </P>
+          <P>
             <Link href="/settings/integrations" className={linkClass}>
               Settings → Integrations
             </Link>{' '}
-            connects the rest: make a key there, then paste the ready-made setup for Claude (ask it
-            “who should I catch up with?”), install the browser extension for LinkedIn, or point
-            Zapier and n8n at the API and webhooks. The API reference is{' '}
+            connects the rest: install the browser extension for LinkedIn, or point Zapier and n8n
+            at the API and webhooks. The API reference is{' '}
             <a
               href={`https://github.com/${BRAND.repo}/blob/main/docs/api.md`}
               className={linkClass}
@@ -214,8 +232,8 @@ export default async function HelpPage() {
             with one click.
           </P>
           <P>
-            Bring people in from Apple Contacts, Google or LinkedIn, and export everything any time,
-            on{' '}
+            Bring people in from Apple Contacts, Google, LinkedIn, WhatsApp, another CRM or any
+            spreadsheet, and export everything any time, on{' '}
             <Link href="/data" className={linkClass}>
               Import &amp; export
             </Link>

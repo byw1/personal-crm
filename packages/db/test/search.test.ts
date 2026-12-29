@@ -7,6 +7,8 @@ import { searchIndex, type SearchKind, type SearchOptions } from '../src/search'
 import {
   companies,
   contactMethods,
+  customFields,
+  customValues,
   emailMessages,
   emailPeople,
   notes,
@@ -119,6 +121,40 @@ describe('searching everything', () => {
     // Deleting for good leaves nothing behind.
     db.delete(people).where(eq(people.id, ana)).run();
     expect(ids('orchid')).toEqual([]);
+  });
+
+  it('finds custom fields by name, by value and with the person, as they change', () => {
+    const sarah = person('Sarah', 'Lind');
+    const tom = person('Tom', 'Reed');
+    const diet = db.insert(customFields).values({ name: 'Diet' }).returning().get().id;
+    const has = (personId: string, value: string) =>
+      db.insert(customValues).values({ fieldId: diet, personId, value }).returning().get().id;
+    const hers = has(sarah, 'Vegan');
+    const his = has(tom, 'Kosher');
+    expect(searchIndex(db, 'vegan')).toEqual([
+      expect.objectContaining({ kind: 'field', id: hers, parentId: sarah, title: 'Diet' }),
+    ]);
+    expect(only('diet', 'field').sort()).toEqual([hers, his].sort());
+    expect(only('diet kosher', 'field')).toEqual([his]);
+    expect(only('sarah diet', 'field')).toEqual([hers]);
+
+    db.update(customValues).set({ value: 'Halal' }).where(eq(customValues.id, his)).run();
+    expect([ids('kosher'), ids('halal')]).toEqual([[], [his]]);
+    db.update(customFields).set({ name: 'Eats' }).where(eq(customFields.id, diet)).run();
+    expect([ids('diet'), only('eats halal', 'field')]).toEqual([[], [his]]);
+
+    const trash = (deletedAt: Date | null) =>
+      db.update(customFields).set({ deletedAt }).where(eq(customFields.id, diet)).run();
+    trash(new Date());
+    expect(ids('halal')).toEqual([]);
+    trash(null);
+    expect(ids('halal')).toEqual([his]);
+
+    db.update(people).set({ deletedAt: new Date() }).where(eq(people.id, sarah)).run();
+    expect(ids('vegan')).toEqual([]);
+    db.delete(customFields).where(eq(customFields.id, diet)).run();
+    const left = db.$client.prepare(`select count(*) n from search_index where kind = 'field'`);
+    expect(left.get()).toEqual({ n: 0 });
   });
 
   it('shows an email once, not again as the touch it was logged as', () => {

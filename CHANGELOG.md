@@ -18,8 +18,9 @@ gives those lines a version number and shows them in Settings → Updates.
 - Sort circles for me names the first 40 people in each circle and moves the
   rest with one tick.
 - ⌘K searches everything: call and meeting notes, reminders, email subjects and
-  things to bring up, as well as people, companies and notes. A new Search page
-  shows every match. Try a name and a topic together, like "sarah pricing".
+  things to bring up and custom fields, as well as people, companies and notes.
+  A new Search page shows every match. Try a name and a topic together, like
+  "sarah pricing".
 - Search knows nicknames ("Bob" finds Robert), forgives typos ("micheal") and
   finds phone numbers however they're written.
 - Names in ⌘K appear as you type, with no wait for the server, and work offline.

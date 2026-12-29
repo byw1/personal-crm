@@ -1,5 +1,5 @@
 import { searchIndex, type Database, type SearchHit, type SearchKind } from '@crm/db';
-import { fullName } from '@crm/core/shared';
+import { formatFieldValue, fullName, type FieldKind } from '@crm/core/shared';
 
 /** A search result ready to show: what it says, who it's about, when, and where it opens. */
 export interface FoundItem {
@@ -48,6 +48,7 @@ export function searchEverything(
   const hits = searchIndex(db, q, { ...opts, marks: MARK });
   const names = parentNames(db, hits);
   const kinds = touchKinds(db, hits);
+  const fields = fieldTexts(db, hits);
   return hits.map((h) => {
     const snippet = plain(h.snippet);
     const who = h.parentId ? names.get(h.parentId) : undefined;
@@ -62,6 +63,17 @@ export function searchEverything(
         const extra = unmarked(snippet) !== h.title && snippet ? snippet : null;
         const href = `/${h.kind === 'person' ? 'people' : 'companies'}/${h.id}`;
         return { ...item, text: h.title, about: extra, href };
+      }
+      case 'field': {
+        const value = fields.get(h.id) ?? '';
+        // Something long: the part that matched, unless only the field's name did.
+        const long = value.length > 100 && unmarked(snippet) !== h.title;
+        return {
+          ...item,
+          text: `${h.title}: ${long ? snippet : value}`,
+          about: who ?? null,
+          href: `${base}#details`,
+        };
       }
       case 'note':
         return {
@@ -134,6 +146,20 @@ function touchKinds(db: Database, hits: SearchHit[]): Map<string, string> {
       .raw()
       .all(JSON.stringify(ids)) as [string, string][],
   );
+}
+
+/** What custom fields hold, as people read it. */
+function fieldTexts(db: Database, hits: SearchHit[]): Map<string, string> {
+  const ids = hits.filter((h) => h.kind === 'field').map((h) => h.id);
+  if (!ids.length) return new Map();
+  const rows = db.$client
+    .prepare(
+      `select v.id, f.kind, v.value from custom_values v join custom_fields f on f.id = v.field_id
+        where v.id in (select value from json_each(?))`,
+    )
+    .raw()
+    .all(JSON.stringify(ids)) as [string, FieldKind, string][];
+  return new Map(rows.map(([id, kind, value]) => [id, formatFieldValue(kind, value)]));
 }
 
 /** "Mar 3", with the year when it isn't this one. A bare day has no time zone to shift it. */

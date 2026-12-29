@@ -40,6 +40,7 @@ const GROUP_ORDER = [
   'Recent',
   'People',
   'Companies',
+  'Custom fields',
   'Notes',
   'Calls and meetings',
   'Reminders',
@@ -53,6 +54,7 @@ const GROUP_ORDER = [
 const HIT_GROUP: Record<PaletteHit['kind'], string> = {
   person: 'People',
   company: 'Companies',
+  field: 'Custom fields',
   note: 'Notes',
   touch: 'Calls and meetings',
   reminder: 'Reminders',

@@ -3,10 +3,11 @@ import { foldWord, nameVariants, typoDistance, typoBudget, type NameMatch } from
 
 /**
  * Search everything: people, companies, notes, what was said in calls and
- * meetings, reminders, emails (subject and snippet) and things to bring up.
+ * meetings, reminders, emails (subject and snippet), things to bring up and
+ * custom fields (the field's name and what's filled in).
  *
  * Triggers keep one row per record in `search_index`, and the full-text index
- * over it, `search_fts` (migrations 0002 and 0011). A search tries, in order:
+ * over it, `search_fts` (migrations 0002, 0011 and 0013). A search tries, in order:
  *
  * 1. every word as typed, as the start of a word: "sar str" is Sarah at Stripe;
  * 2. other forms of a name: "bob" is Robert, too;
@@ -19,6 +20,7 @@ import { foldWord, nameVariants, typoDistance, typoBudget, type NameMatch } from
 export const SEARCH_KINDS = [
   'person',
   'company',
+  'field',
   'note',
   'touch',
   'reminder',
@@ -28,15 +30,17 @@ export const SEARCH_KINDS = [
 export type SearchKind = (typeof SEARCH_KINDS)[number];
 
 export interface SearchHit {
-  /** `touch` is a call, meeting or text; `point` is something to bring up. */
+  /**
+   * `touch` is a call, meeting or text; `point` is something to bring up;
+   * `field` is what someone has for a custom field. */
   kind: SearchKind;
   id: string;
-  /** Empty for notes, touches and points, which are all text. */
+  /** Empty for notes, touches and points, which are all text. A field's is its name. */
   title: string;
   /** The person or company it's about. */
   parentId: string | null;
   snippet: string;
-  /** When it happened, was written or is due. Null for people and companies. */
+  /** When it happened, was written or is due. Null for people, companies and fields. */
   at: string | null;
   match: NameMatch;
 }
@@ -81,6 +85,13 @@ const SOURCES: Record<SearchKind, { show: string; at: string; parent: string }> 
              and c.deleted_at is null and c.archived_at is null)`,
     at: 'null',
     parent: 'null',
+  },
+  field: {
+    show: `exists (select 1 from custom_values v join custom_fields f on f.id = v.field_id
+                    where v.id = d.ref_id and f.deleted_at is null)
+           and ${live('d.parent_id')}`,
+    at: 'null',
+    parent: 'd.parent_id',
   },
   note: {
     show: `exists (select 1 from notes n where n.id = d.ref_id and n.deleted_at is null)

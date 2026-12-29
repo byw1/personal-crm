@@ -13,6 +13,7 @@
     "dev": "pnpm --filter @crm/brand build && pnpm --filter @crm/db build && pnpm --filter @crm/core build && node packages/db/dist/migrate.js && pnpm --filter @crm/web dev",
     "start": "node packages/db/dist/migrate.js && pnpm --filter @crm/web start",
     "migrate": "node packages/db/dist/migrate.js",
+    "budget": "node scripts/page-budget.mjs",
     "typecheck": "pnpm -r --no-bail typecheck && tsc -p e2e",
     "test": "vitest run",
     "test:watch": "vitest",

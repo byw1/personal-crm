@@ -4,7 +4,14 @@ import { revalidatePath } from 'next/cache';
 import { db } from './db';
 import { requireUser } from './session';
 import { InputError } from './model/mutations';
-import { createApiKey, revokeApiKey, type KeyScope } from './platform/keys';
+import { noteSecurity } from './security-context';
+import {
+  createApiKey,
+  DEFAULT_KEY_DAYS,
+  renewApiKey,
+  revokeApiKey,
+  type KeyScope,
+} from './platform/keys';
 import {
   createWebhook,
   deleteWebhook,
@@ -35,12 +42,30 @@ async function attempt<T>(fn: () => T | Promise<T>, paths: string[]): Promise<Ac
 
 const SETTINGS = '/settings/integrations';
 
-export async function createApiKeyAction(name: string, scope: KeyScope) {
-  return attempt(() => createApiKey(db(), { name, scope }), [SETTINGS]);
+export async function createApiKeyAction(
+  name: string,
+  scope: KeyScope,
+  expiresInDays: number | null = DEFAULT_KEY_DAYS,
+) {
+  return attempt(async () => {
+    const made = createApiKey(db(), { name, scope, expiresInDays });
+    await noteSecurity({ kind: 'key_made', detail: name.trim(), keyId: made.id });
+    return made;
+  }, [SETTINGS]);
+}
+
+export async function renewApiKeyAction(id: string) {
+  return attempt(async () => {
+    const name = renewApiKey(db(), id);
+    await noteSecurity({ kind: 'key_renewed', detail: name, keyId: id });
+  }, [SETTINGS]);
 }
 
 export async function revokeApiKeyAction(id: string) {
-  return attempt(() => revokeApiKey(db(), id), [SETTINGS]);
+  return attempt(async () => {
+    const name = revokeApiKey(db(), id);
+    if (name) await noteSecurity({ kind: 'key_revoked', detail: name, keyId: id });
+  }, [SETTINGS]);
 }
 
 export async function createWebhookAction(input: {

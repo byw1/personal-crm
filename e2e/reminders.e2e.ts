@@ -15,6 +15,8 @@ test('a reminder due today shows on Today and can be checked off', async ({ page
 
   await page.goto('/');
   await expect(page.getByText(title)).toBeVisible();
+  // The row changes before the save comes back, and a reload would cut it off.
+  const saved = page.waitForResponse((r) => r.request().method() === 'POST' && r.ok());
   await page
     .getByRole('checkbox', { name: `Done: ${title}` })
     .or(page.getByRole('button', { name: `Done: ${title}` }))
@@ -23,6 +25,7 @@ test('a reminder due today shows on Today and can be checked off', async ({ page
   await expect(
     page.getByRole('listitem').filter({ hasText: title }).getByRole('button', { name: 'Undo' }),
   ).toBeVisible();
+  await saved;
   await page.reload();
   await expect(page.getByText(title)).toHaveCount(0);
 });

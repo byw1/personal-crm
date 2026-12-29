@@ -13,6 +13,15 @@ that should work.
 or `localhost`. On `http://crm.local` or an IP address the CRM only offers
 the password.
 
+**You forgot your password.** If the browser or phone has a passkey, sign in with
+that, then set a new password in **Settings → Sign-in**. Otherwise choose
+**Forgot your password?** on the sign-in page and enter a recovery code. No
+code saved? Make one on the computer the CRM runs on:
+
+- **Mac app:** open one of its windows, then **Personal CRM → Reset Password…**
+  in the menu bar. It opens the page with the code filled in.
+- **Docker:** `docker compose exec app node packages/db/dist/reset-password.js`
+
 **A shortcut says "Missing or wrong key".** The key was replaced or mistyped. Make a new one under
 **Import & export → Capture from anywhere** and paste it into both shortcuts.
 

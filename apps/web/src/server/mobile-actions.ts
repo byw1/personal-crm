@@ -3,6 +3,7 @@
 import { headers } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { db } from './db';
+import { noteSecurity } from './security-context';
 import { requireUser } from './session';
 import { qrSvg, tailscaleInfo } from './ops/access';
 import { pairDevice, revokeDevice } from './model/mobile';
@@ -37,6 +38,7 @@ export async function pairIphoneAction(): Promise<Pairing> {
   await requireUser();
   const server = await serverAddress();
   const { token } = pairDevice(db(), 'iPhone');
+  await noteSecurity({ kind: 'phone_paired' });
   const link = `personalcrm://pair?${new URLSearchParams({ server, token }).toString()}`;
   revalidatePath('/settings/iphone');
   return { server, link, qr: await qrSvg(link), code: `${server} ${token}` };
@@ -45,5 +47,6 @@ export async function pairIphoneAction(): Promise<Pairing> {
 export async function unpairIphoneAction(id: string): Promise<void> {
   await requireUser();
   revokeDevice(db(), id);
+  await noteSecurity({ kind: 'phone_unpaired' });
   revalidatePath('/settings/iphone');
 }

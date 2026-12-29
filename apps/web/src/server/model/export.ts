@@ -9,6 +9,8 @@ import {
   companies,
   companyTags,
   contactMethods,
+  customFields,
+  customValues,
   emailMessages,
   emailPeople,
   eq,
@@ -31,6 +33,8 @@ import {
 } from '@crm/db';
 import { BRAND } from '@crm/brand';
 import { toCsv, toVCard, type ContactDetail } from '@crm/core';
+import { firstBy, groupBy } from '@/lib/group';
+import { fieldValuesFor, listFields } from './fields';
 
 export type ExportFormat = 'json' | 'csv' | 'vcard';
 
@@ -56,6 +60,8 @@ export function exportJson(db: Database): string {
       note_mentions: db.select().from(noteMentions).all(),
       talking_points: db.select().from(talkingPoints).all(),
       reminders: db.select().from(reminders).all(),
+      custom_fields: db.select().from(customFields).all(),
+      custom_values: db.select().from(customValues).all(),
       email_messages: db.select().from(emailMessages).all(),
       email_people: db.select().from(emailPeople).all(),
     },
@@ -111,15 +117,27 @@ function gather(db: Database, ids?: string[]): FullPerson[] {
     .from(personTags)
     .innerJoin(tags, eq(tags.id, personTags.tagId))
     .all();
+  // Grouped once: looking through every row for each person took a second
+  // with 5,000 people, and four times that with twice as many.
+  const methodsOf = groupBy(methods, (m) => m.personId);
+  const jobOf = firstBy(
+    jobs.filter((j) => !j.endedOn),
+    (j) => j.personId,
+  );
+  const birthdayOf = firstBy(
+    dates.filter((d) => d.kind === 'birthday'),
+    (d) => d.personId,
+  );
+  const tagsOf = groupBy(tagRows, (t) => t.personId);
   return rows.map((p) => {
-    const mine = methods.filter((m) => m.personId === p.id);
+    const mine = methodsOf.get(p.id) ?? [];
     const pick = (kinds: string[]) =>
       mine
         .filter((m) => kinds.includes(m.kind))
         .sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary))
         .map((m) => ({ value: m.value, label: m.label }));
-    const job = jobs.find((j) => j.personId === p.id && !j.endedOn) ?? null;
-    const bday = dates.find((d) => d.personId === p.id && d.kind === 'birthday');
+    const job = jobOf.get(p.id) ?? null;
+    const bday = birthdayOf.get(p.id);
     return {
       person: p,
       circle: p.circleId ? (circleName.get(p.circleId) ?? null) : null,
@@ -130,7 +148,7 @@ function gather(db: Database, ids?: string[]): FullPerson[] {
       links: pick(['url', 'social']),
       addresses: pick(['address']),
       birthday: bday ? { month: bday.month, day: bday.day, year: bday.year } : null,
-      tags: tagRows.filter((t) => t.personId === p.id).map((t) => t.name),
+      tags: (tagsOf.get(p.id) ?? []).map((t) => t.name),
     };
   });
 }
@@ -138,7 +156,9 @@ function gather(db: Database, ids?: string[]): FullPerson[] {
 const day = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : '');
 const list = (l: ContactDetail[]) => l.map((d) => d.value).join('; ');
 
-/** One row per person. The first email and phone get their own columns, so it re-imports. */
+/**
+ * One row per person, with a column for each custom field at the end. The first email and phone get their own columns, so it re-imports.
+ */
 export function exportCsv(db: Database, ids?: string[]): string {
   const header = [
     'First Name',
@@ -166,6 +186,13 @@ export function exportCsv(db: Database, ids?: string[]): string {
     'Archived',
     'ID',
   ];
+  const fields = listFields(db);
+  const values = fieldValuesFor(db, ids);
+  // A field called "City" mustn't pass for the built-in column.
+  const taken = new Set(header.map((h) => h.toLowerCase()));
+  header.push(
+    ...fields.map((f) => (taken.has(f.name.toLowerCase()) ? `${f.name} (custom)` : f.name)),
+  );
   const rows = gather(db, ids).map((f) => {
     const p = f.person;
     const b = f.birthday;
@@ -196,6 +223,7 @@ export function exportCsv(db: Database, ids?: string[]): string {
       p.starred ? 'yes' : '',
       p.archivedAt ? 'yes' : '',
       p.id,
+      ...fields.map((x) => values.get(p.id)?.get(x.id)),
     ];
   });
   return toCsv([header, ...rows]);

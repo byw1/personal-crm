@@ -94,7 +94,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
             </Section>
           ) : null}
           <Section title="Notes">
-            <NoteForm companyId={id} />
+            <NoteForm companyId={id} about={c.name} />
             {data.timeline.length === 0 ? null : (
               <ol className="mt-6 space-y-5">
                 {data.timeline.map((item) =>

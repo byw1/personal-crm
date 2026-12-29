@@ -122,7 +122,7 @@ export function transcriptSpeakers(text: string): string[] {
     .slice(0, 20);
 }
 
-/** Longest transcript sent to Claude or kept in a note, in characters. */
+/** Longest transcript kept in a note, in characters. */
 export const MAX_TRANSCRIPT_CHARS = 120_000;
 
 /** Files the transcript box takes. */

@@ -7,8 +7,8 @@ message to anyone unless you tap Send on that exact text.**
 
 A stack of cards: birthdays today, texts your week plan put on today, then
 everyone due, most overdue first. Each card shows why they're there, your last
-note, open talking points and a drafted text you can edit (✦ Rewrite asks
-Claude, when AI is on). Send, ⌘↵ or a swipe right sends it; Skip, ← or a
+note, open talking points and a drafted text you can edit (✨ asks your own
+Claude for a better one). Send, ⌘↵ or a swipe right sends it; Skip, ← or a
 swipe left moves on; Snooze a week quiets them. Every send has an Undo.
 `/send?person=<id>` puts one person first (the Text button on their page and on
 notifications).
@@ -36,9 +36,9 @@ when made on a Sunday, otherwise today to Sunday (or next Sunday if fewer than
 three days are left). Everyone due by the window's end is spread over the
 days, at most `perDay` (3) a day, most overdue first; birthdays land on their
 day. A dinner is suggested for 3–4 overdue people in one city (else one
-circle) on a Thursday, Saturday or Friday. With AI on (feature `plan`), Claude
-rewrites each text from that person's notes plus a focus line
-(`server/ai/plan.ts`); who and when stay as the rules decided.
+circle) on a Thursday, Saturday or Friday. **✨ Write the
+texts with Claude** opens your own Claude, which rewrites each text from that
+person's notes (`update_week_plan`, see [claude.md](claude.md)).
 
 The plan is kept in `app_settings` `plan.week` (with your edits) until
 approved or started over. Approve saves each ticked text as an outbox draft

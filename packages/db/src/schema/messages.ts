@@ -58,12 +58,14 @@ export const commThreads = sqliteTable(
 /**
  * Touches this app logged by itself, so a sync that runs again updates the
  * same touch, and one you deleted stays deleted. `key` is
- * `<person id>:<day>` for texts and the call's id for calls.
+ * `<person id>:<day>` for texts and the call's id for calls. Imported history
+ * (WhatsApp chats, another CRM's log) uses it too, so importing the same file
+ * again adds nothing twice.
  */
 export const autoTouches = sqliteTable(
   'auto_touches',
   {
-    source: text('source', { enum: ['messages', 'calls'] }).notNull(),
+    source: text('source', { enum: ['messages', 'calls', 'whatsapp', 'history'] }).notNull(),
     key: text('key').notNull(),
     personId: text('person_id').references(() => people.id, { onDelete: 'cascade' }),
     touchId: text('touch_id').references(() => touches.id, { onDelete: 'set null' }),
@@ -72,5 +74,6 @@ export const autoTouches = sqliteTable(
   (t) => [
     primaryKey({ columns: [t.source, t.key] }),
     index('auto_touches_touch_idx').on(t.touchId),
+    index('auto_touches_person_idx').on(t.personId),
   ],
 );

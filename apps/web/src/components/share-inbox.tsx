@@ -35,11 +35,6 @@ async function takeLatest(): Promise<Shared | null> {
 }
 const forget = () => ('caches' in window ? caches.delete(SHARED) : Promise.resolve(false));
 
-const PROBLEM = {
-  big: 'That was too much to share at once. Export the contacts to a file and use Import instead.',
-  read: 'That didn’t come through. Go back and share it again.',
-};
-
 type View =
   | { kind: 'loading' }
   | { kind: 'nothing' }
@@ -49,15 +44,13 @@ type View =
   | { kind: 'problem'; text: string };
 
 /** Decide what the shared thing is and offer the one or two useful things to do with it. */
-export function ShareInbox({ problem }: { problem?: keyof typeof PROBLEM }) {
-  const [view, setView] = useState<View>(
-    problem ? { kind: 'problem', text: PROBLEM[problem] } : { kind: 'loading' },
-  );
+export function ShareInbox() {
+  const [view, setView] = useState<View>({ kind: 'loading' });
   const router = useRouter();
   const started = useRef(false);
 
   useEffect(() => {
-    if (problem || started.current) return;
+    if (started.current) return;
     started.current = true;
     (async () => {
       const got = await takeLatest();
@@ -81,7 +74,7 @@ export function ShareInbox({ problem }: { problem?: keyof typeof PROBLEM }) {
     })().catch(() =>
       setView({ kind: 'problem', text: 'The CRM couldn’t be reached. Reload to try again.' }),
     );
-  }, [problem, router]);
+  }, [router]);
 
   switch (view.kind) {
     case 'loading':

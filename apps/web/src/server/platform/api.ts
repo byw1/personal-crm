@@ -3,6 +3,7 @@ import { BRAND } from '@crm/brand';
 import { InputError } from '../model/mutations';
 import {
   circlesJson,
+  fieldsJson,
   listPeopleJson,
   notesJson,
   remindersJson,
@@ -12,6 +13,7 @@ import {
 import { eventJson, eventsAfter, EVENT_TYPES, latestEventSeq } from './events';
 import type { KeyScope } from './keys';
 import * as ops from './ops';
+import { isVisibleEvent } from './private';
 import { createWebhook, deleteWebhook, listWebhooks } from './webhooks';
 import { and, desc, events, lte } from '@crm/db';
 
@@ -253,6 +255,19 @@ const routes: Route[] = [
       json({ results: ops.search(db, query.get('q') ?? '', num(query.get('limit'), 20)) }),
   },
   { method: 'GET', pattern: ['tags'], run: (db) => json({ tags: tagsJson(db) }) },
+  { method: 'GET', pattern: ['fields'], run: (db) => json({ fields: fieldsJson(db) }) },
+  {
+    method: 'POST',
+    pattern: ['fields'],
+    write: true,
+    run: (db, { body }) => {
+      const id = ops.addField(db, body);
+      return json(
+        fieldsJson(db).find((f) => f.id === id),
+        201,
+      );
+    },
+  },
   { method: 'GET', pattern: ['circles'], run: (db) => json({ circles: circlesJson(db) }) },
   {
     method: 'GET',
@@ -272,15 +287,19 @@ const routes: Route[] = [
           .orderBy(desc(events.seq))
           .limit(limit * 4)
           .all()
-          .filter((e) => !type || e.type === type)
+          .filter((e) => (!type || e.type === type) && isVisibleEvent(db, e))
           .slice(0, limit);
         return json({ events: rows.map((e) => eventJson(db, e)) });
       }
       const after = num(query.get('after'), 0);
-      const rows = eventsAfter(db, after, limit * 4)
-        .filter((e) => !type || e.type === type)
+      const read = eventsAfter(db, after, limit * 4);
+      const rows = read
+        .filter((e) => (!type || e.type === type) && isVisibleEvent(db, e))
         .slice(0, limit);
-      const next = rows.length ? rows[rows.length - 1]!.seq : Math.max(after, 0);
+      // Carry on after the last one read, not the last one sent: a long run of
+      // events left out would otherwise come back forever.
+      const last = rows.length === limit ? rows[rows.length - 1] : read[read.length - 1];
+      const next = last ? last.seq : Math.max(after, 0);
       return json({
         events: rows.map((e) => eventJson(db, e)),
         next,

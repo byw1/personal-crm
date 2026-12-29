@@ -22,6 +22,7 @@ export function PersonPicker({
   required = false,
   placeholder = 'Type a name',
   autoFocus,
+  onChange,
 }: {
   name: string;
   label: string;
@@ -31,6 +32,8 @@ export function PersonPicker({
   required?: boolean;
   placeholder?: string;
   autoFocus?: boolean;
+  /** For a picker outside a form: hears about every pick and removal. */
+  onChange?: (picked: PickedPerson[]) => void;
 }) {
   const id = useId();
   const listId = `${id}-list`;
@@ -65,15 +68,19 @@ export function PersonPicker({
     };
   }, [text, exclude, picked]);
 
+  const update = (next: PickedPerson[]) => {
+    setPicked(next);
+    onChange?.(next);
+  };
   const choose = (p: PickedPerson) => {
-    setPicked(multiple ? [...picked, p] : [p]);
+    update(multiple ? [...picked, p] : [p]);
     setText('');
     setOptions([]);
     setOpen(false);
     inputRef.current?.focus();
   };
   const remove = (pid: string) => {
-    setPicked(picked.filter((p) => p.id !== pid));
+    update(picked.filter((p) => p.id !== pid));
     inputRef.current?.focus();
   };
 

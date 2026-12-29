@@ -27,11 +27,14 @@ import {
 } from '@crm/db';
 import {
   dateAlert,
+  dayText,
   deliveryTime,
   digestText,
   localClock,
+  parseDay,
   parseTime,
   reminderAlert,
+  weekday,
   type DigestInput,
   type DigestText,
   type NotificationSettings,
@@ -41,6 +44,7 @@ import { meetingsToPing } from '../model/debrief';
 import { buildPlan, planNudgeDue } from '../model/plan';
 import { signAction } from './act';
 import { digestEmail, type EmailMessage, type LineLink } from './email';
+import { keyExpiryAlerts } from './security';
 import { checkReplies, newDigestMessageId, replySettings, type MailReader } from './reply';
 import { appUrl, loadNotifySettings, MAC_SEEN_KEY, openSecret } from './settings';
 
@@ -63,6 +67,7 @@ export async function notifyTick(db: Database, senders: Senders, now = new Date(
   const settings = loadNotifySettings(db);
   scheduleToday(db, settings, now);
   makeMeetingPings(db, settings, now);
+  keyExpiryAlerts(db, settings, now);
   await runJobs(db, settings, senders, now);
   await deliverPush(db, settings, senders, now);
   if (senders.readReplies && settings.channels.email) {
@@ -155,12 +160,11 @@ export function digestInput(db: Database, day: string, now: Date): DigestInput {
 }
 
 export function dayLabel(day: string): string {
-  return new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', {
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric',
-    timeZone: 'UTC',
-  });
+  const p = parseDay(day)!;
+  return dayText(
+    { month: p.month, day: p.day, weekday: weekday(day) },
+    { weekday: 'long', month: 'long' },
+  );
 }
 
 /** Make the digest row (unless nothing is due) and queue its email. */

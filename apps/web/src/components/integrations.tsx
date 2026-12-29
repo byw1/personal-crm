@@ -7,6 +7,7 @@ import {
   createWebhookAction,
   deleteWebhookAction,
   revealWebhookSecretAction,
+  renewApiKeyAction,
   revokeApiKeyAction,
   setWebhookEnabledAction,
   testWebhookAction,
@@ -20,6 +21,7 @@ import {
   quietButtonClass,
 } from './ui';
 import { ago } from './settings-ui';
+import { expiry } from '@/lib/key-expiry';
 
 export interface KeyView {
   id: string;
@@ -27,6 +29,7 @@ export interface KeyView {
   prefix: string;
   scope: 'read' | 'write';
   lastUsedAt: string | null;
+  expiresAt: string | null;
   createdAt: string;
 }
 
@@ -71,6 +74,13 @@ function CopyButton({ text }: { text: string }) {
   );
 }
 
+const LIFETIMES: { days: number | null; label: string }[] = [
+  { days: 30, label: '30 days' },
+  { days: 90, label: '90 days' },
+  { days: 365, label: '1 year' },
+  { days: null, label: 'Never' },
+];
+
 type Msg = { tone: 'good' | 'bad'; text: string } | null;
 
 function Message({ msg }: { msg: Msg }) {
@@ -107,9 +117,11 @@ export function Integrations({
   keys,
   hooks,
   eventTypes,
+  privatePeople,
 }: {
   origin: string;
   keys: KeyView[];
+  privatePeople: { id: string; name: string }[];
   hooks: HookView[];
   eventTypes: { type: string; label: string }[];
 }) {
@@ -117,6 +129,7 @@ export function Integrations({
   const [pending, start] = useTransition();
   const [name, setName] = useState('');
   const [scope, setScope] = useState<'read' | 'write'>('write');
+  const [days, setDays] = useState<number | null>(90);
   const [fresh, setFresh] = useState<{ name: string; key: string } | null>(null);
   const [keyMsg, setKeyMsg] = useState<Msg>(null);
   const key = fresh?.key ?? PLACEHOLDER;
@@ -125,7 +138,7 @@ export function Integrations({
   const makeKey = (preset?: string) =>
     start(async () => {
       setKeyMsg(null);
-      const res = await createApiKeyAction(preset ?? name, scope);
+      const res = await createApiKeyAction(preset ?? name, scope, days);
       if (!res.ok) return setKeyMsg({ tone: 'bad', text: res.error });
       setFresh({ name: preset ?? name, key: res.value.key });
       setName('');
@@ -135,8 +148,8 @@ export function Integrations({
   return (
     <div className="space-y-6">
       <p className="text-sm text-neutral-600 dark:text-neutral-400">
-        Connect Claude, the browser extension, Zapier, n8n or your own scripts. Each one uses an API
-        key; make one per app so you can turn one off without touching the others.
+        Connect other AI apps, the browser extension, Zapier, n8n or your own scripts. Each one uses
+        an API key; make one per app so you can turn one off without touching the others.
       </p>
 
       <Section title="API keys" id="keys">
@@ -195,6 +208,29 @@ export function Integrations({
                 </button>
               ))}
             </div>
+            <div className="flex basis-full flex-wrap items-center gap-1.5">
+              <span id="key-lifetime" className="mr-1 text-sm text-neutral-500">
+                Stops working after
+              </span>
+              <div
+                role="radiogroup"
+                aria-labelledby="key-lifetime"
+                className="flex flex-wrap gap-1.5"
+              >
+                {LIFETIMES.map((l) => (
+                  <button
+                    key={l.label}
+                    type="button"
+                    role="radio"
+                    aria-checked={days === l.days}
+                    onClick={() => setDays(l.days)}
+                    className={chipClass(days === l.days)}
+                  >
+                    {l.label}
+                  </button>
+                ))}
+              </div>
+            </div>
             <button className={buttonClass} disabled={pending || !name.trim()}>
               Make key
             </button>
@@ -209,11 +245,43 @@ export function Integrations({
                   <span className="font-mono text-xs text-neutral-500">crm_{k.prefix}_…</span>
                   <span className="text-xs text-neutral-500">
                     {k.scope === 'write' ? 'Read and change' : 'Read only'} ·{' '}
-                    {k.lastUsedAt ? `used ${ago(k.lastUsedAt)}` : 'never used'}
+                    {k.lastUsedAt ? `used ${ago(k.lastUsedAt)}` : 'never used'} ·{' '}
+                    <span
+                      className={
+                        expiry(k.expiresAt).tone === 'over'
+                          ? 'font-medium text-red-700 dark:text-red-400'
+                          : expiry(k.expiresAt).tone === 'soon'
+                            ? 'font-medium text-amber-700 dark:text-amber-400'
+                            : ''
+                      }
+                    >
+                      {expiry(k.expiresAt).text}
+                    </span>
                   </span>
+                  {k.expiresAt ? (
+                    <button
+                      type="button"
+                      className={`${linkButtonClass} ml-auto`}
+                      disabled={pending}
+                      title="Start its time again. The key stays the same."
+                      onClick={() =>
+                        start(async () => {
+                          const res = await renewApiKeyAction(k.id);
+                          setKeyMsg(
+                            res.ok
+                              ? { tone: 'good', text: `Renewed “${k.name}”.` }
+                              : { tone: 'bad', text: res.error },
+                          );
+                          router.refresh();
+                        })
+                      }
+                    >
+                      Renew
+                    </button>
+                  ) : null}
                   <button
                     type="button"
-                    className={`${linkButtonClass} ml-auto`}
+                    className={`${linkButtonClass} ${k.expiresAt ? '' : 'ml-auto'}`}
                     disabled={pending}
                     onClick={() =>
                       start(async () => {
@@ -230,39 +298,58 @@ export function Integrations({
           ) : (
             <p className="text-sm text-neutral-500">No keys yet.</p>
           )}
+          <p className="text-xs text-neutral-500">
+            You get a reminder a week before a key expires. See where each one was used in the{' '}
+            <a className="underline" href="/settings/sign-in/activity?show=keys">
+              security log
+            </a>
+            .
+          </p>
         </div>
       </Section>
 
-      <Section title="Claude (MCP)" id="claude">
+      <Section title="Private people" id="private">
+        <div className="space-y-3 text-sm text-neutral-600 dark:text-neutral-400">
+          <p>
+            Choose “Make private” on someone’s page to hide them from every key: the API, Claude,
+            the browser extension, webhooks, your iOS Shortcut and Comms. Touches, notes and
+            reminders that involve them are hidden too. Their name typed as plain text in someone
+            else’s notes isn’t caught, so mention them with @ instead.
+          </p>
+          {privatePeople.length ? (
+            <ul className="flex flex-wrap gap-x-4 gap-y-1" aria-label="Private people">
+              {privatePeople.map((p) => (
+                <li key={p.id}>
+                  <a
+                    href={`/people/${p.id}`}
+                    className="font-medium text-neutral-900 hover:underline dark:text-neutral-100"
+                  >
+                    {p.name}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p>Nobody is private yet.</p>
+          )}
+        </div>
+      </Section>
+
+      <Section title="Claude and other AI apps (MCP)" id="mcp">
         <div className="space-y-4 text-sm text-neutral-600 dark:text-neutral-400">
           <p>
-            Let Claude look people up, see who’s due, log calls and add notes for you: “who should I
-            catch up with this week?”, “log that I had coffee with Sam, we talked about his move”.
-            {fresh ? null : ' Make a key above first and it’s filled in here.'}
+            Claude connects in one click, without a key, in{' '}
+            <a className="underline" href="/settings/claude">
+              Settings → Claude
+            </a>
+            . Any other MCP app works with this address and a key as{' '}
+            <span className="font-mono">Authorization: Bearer …</span>.
           </p>
+          <Code label="Address" text={mcpUrl} />
           <Code
-            label="Claude Code: run this in a terminal"
+            label="Claude Code with a key, for an address without https"
             text={`claude mcp add --transport http crm ${mcpUrl} --header "Authorization: Bearer ${key}"`}
           />
-          <Code
-            label="Claude Desktop: Settings → Developer → Edit Config, add inside “mcpServers”"
-            text={JSON.stringify(
-              {
-                crm: {
-                  command: 'npx',
-                  args: ['-y', 'mcp-remote', mcpUrl, '--header', `Authorization: Bearer ${key}`],
-                },
-              },
-              null,
-              2,
-            )}
-          />
-          <p className="text-xs">
-            Claude Desktop needs Node.js for <span className="font-mono">npx</span>. The server
-            address must be reachable from that computer: use the Tailscale address from the Access
-            tab to use it away from home. Any other MCP client works with{' '}
-            <span className="font-mono">{mcpUrl}</span> and the same header.
-          </p>
         </div>
       </Section>
 

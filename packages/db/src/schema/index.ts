@@ -1,4 +1,5 @@
 export * from './system.js';
+export * from './security.js';
 export * from './people.js';
 export * from './relations.js';
 export * from './notifications.js';
@@ -8,3 +9,4 @@ export * from './platform.js';
 export * from './messages.js';
 export * from './email.js';
 export * from './outbox.js';
+export * from './fields.js';

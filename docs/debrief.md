@@ -25,19 +25,16 @@ Untick anything wrong, then **Save all**: one touch for everyone who was
 there, plus the notes, talking points and reminders. The toast's **Undo**
 takes all of it back, including anyone it added.
 
-## With and without AI
+## How it sorts
 
-- **AI on** (Settings → AI, "Debriefs and meeting notes"): Claude splits the
-  text per person: a note for each, things to bring up next time, and
-  reminders with days. It gets the text, today's date, the meeting title and
-  the names of the people already known to be there. Never phone numbers,
-  emails or addresses. Unknown people who were only talked about are left
-  out by default.
-- **AI off, or Claude unreachable**: the built-in rules find the people (the
-  ones you picked, the meeting's attendees, "with Sarah" phrases, transcript
-  speakers like `Sarah Chen: …`), how you met, and a follow-up ("follow up in
-  2 weeks"). What you said is kept as one note on the first person,
-  mentioning the rest so it shows on every timeline.
+The built-in rules find the people (the ones you picked, the meeting's
+attendees, "with Sarah" phrases, transcript speakers like `Sarah Chen: …`), how
+you met, and a follow-up ("follow up in 2 weeks"). What you said is kept as one
+note on the first person, mentioning the rest so it shows on every timeline.
+
+For a note per person, things to bring up and reminders with days, ask your own
+Claude: the **✨** button on the page opens it with your words filled in
+([claude.md](claude.md)).
 
 ## Sending notes in
 
@@ -64,7 +61,7 @@ too. The answer includes `url`, the page that sorts it.
 ## Rules
 
 - Code: `server/model/debrief.ts` (draft, save, undo, meeting queue, pings),
-  `server/ai/debrief.ts` (Claude's reading), `server/debrief-actions.ts`,
+  `server/debrief-actions.ts`,
   `components/debrief.tsx`, `packages/core/src/transcript.ts` (cleaning
   captions, finding speakers).
 - Meetings come from the Mac app's calendar sync (`sync_suggestions`, kind

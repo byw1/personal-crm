@@ -18,27 +18,28 @@ are defined in `packages/db/src/schema/` and created by the migrations in
 
 ## Tables
 
-| Table                                 | What it holds                                                                                                                                                                                                                                     |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `people`                              | Name, nickname, summary, how you met (`how_we_met`, `met_on`, `introduced_by_id`), where they live (`city`, `region`, `country`, `time_zone`, `latitude`, `longitude`), circle and cadence, `last_touch_at`, `snoozed_until`, `starred`, `source` |
-| `contact_methods`                     | Emails, phones, links, addresses; `normalized` for lookups and duplicate finding                                                                                                                                                                  |
-| `companies`, `positions`              | Companies and who works there; `ended_on` null means current                                                                                                                                                                                      |
-| `circles`                             | Inner circle (14 days), Close (30), Network (90), Acquaintances (none), seeded by the migration                                                                                                                                                   |
-| `touches`, `touch_people`             | Each time you were in touch (call, text, meet…), with everyone who was there                                                                                                                                                                      |
-| `notes`, `note_mentions`              | Markdown notes about a person or company; every `@[Name](per_…)` in the body is a mention row                                                                                                                                                     |
-| `talking_points`                      | "Talk about next time", ticked off (`done_at`, `touch_id`) when you log a touch                                                                                                                                                                   |
-| `reminders`                           | To-dos by day, with `repeat` and `snoozed_until`                                                                                                                                                                                                  |
-| `important_dates`                     | Birthdays, anniversaries, other yearly dates; year optional; `remind_days_before` (null = none)                                                                                                                                                   |
-| `relationships`                       | "B is A's partner/child/…": stored once, read from both sides; `related_name` when B isn't in the CRM                                                                                                                                             |
-| `tags`, `person_tags`, `company_tags` | Tags, case-insensitively unique                                                                                                                                                                                                                   |
-| `jobs`                                | Background work queue (see `packages/db/src/jobs.ts`)                                                                                                                                                                                             |
-| `search_index`, `search_fts`          | One row per searchable record, and the FTS5 index over it, both kept current by triggers                                                                                                                                                          |
-| `app_settings`, `users`, `sessions`   | Settings, the owner account, sign-ins (`remember`: 90 days sliding)                                                                                                                                                                               |
-| `external_links`                      | Which Apple Contacts card is which person (`source`, `external_id`); a null `person_id` means "don't bring this card in"                                                                                                                          |
-| `sync_suggestions`                    | The review queue on /suggestions: people to add, details to fill in, meetings to log. See "Contacts and calendar sync" below                                                                                                                      |
-| `open_loops`                          | Promises found in notes and touch logs ("I'll send her the deck"), open until turned into a reminder, done or dismissed. `key` (source id + task) keeps a rescan from adding one twice. See "The smarter daily loop" below                        |
-| `email_messages`, `email_people`      | Emails with people here (headers, subject, a 200-character snippet; never the body) and who each was from or to. See "Email and the job-change radar" below                                                                                       |
-| `passkeys`, `auth_challenges`         | Face ID / Touch ID passkeys, each bound to the host name it was made on (`rp_id`); one-time WebAuthn challenges. See docs/passkeys.md                                                                                                             |
+| Table                                 | What it holds                                                                                                                                                                                                                                        |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `people`                              | Name, nickname, summary, how you met (`how_we_met`, `met_on`, `introduced_by_id`), where they live (`city`, `region`, `country`, `time_zone`, `latitude`, `longitude`), circle and cadence, `last_touch_at`, `snoozed_until`, `starred`, `source`    |
+| `contact_methods`                     | Emails, phones, links, addresses; `normalized` for lookups and duplicate finding                                                                                                                                                                     |
+| `companies`, `positions`              | Companies and who works there; `ended_on` null means current                                                                                                                                                                                         |
+| `circles`                             | Inner circle (14 days), Close (30), Network (90), Acquaintances (none), seeded by the migration                                                                                                                                                      |
+| `touches`, `touch_people`             | Each time you were in touch (call, text, meet…), with everyone who was there                                                                                                                                                                         |
+| `notes`, `note_mentions`              | Markdown notes about a person or company; every `@[Name](per_…)` in the body is a mention row                                                                                                                                                        |
+| `talking_points`                      | "Talk about next time", ticked off (`done_at`, `touch_id`) when you log a touch                                                                                                                                                                      |
+| `reminders`                           | To-dos by day, with `repeat` and `snoozed_until`                                                                                                                                                                                                     |
+| `important_dates`                     | Birthdays, anniversaries, other yearly dates; year optional; `remind_days_before` (null = none)                                                                                                                                                      |
+| `relationships`                       | "B is A's partner/child/…": stored once, read from both sides; `related_name` when B isn't in the CRM                                                                                                                                                |
+| `tags`, `person_tags`, `company_tags` | Tags, case-insensitively unique                                                                                                                                                                                                                      |
+| `custom_fields`, `custom_values`      | Details you add yourself ("Diet"), and what each person has. Values are text in one shape per kind (`parseFieldValue` in `@crm/core`): numbers plain, dates `YYYY-MM-DD`, yes/no `yes`/`no`. Write them with `setFieldValue(s)` in `model/fields.ts` |
+| `jobs`                                | Background work queue (see `packages/db/src/jobs.ts`)                                                                                                                                                                                                |
+| `search_index`, `search_fts`          | One row per searchable record, and the FTS5 index over it, both kept current by triggers                                                                                                                                                             |
+| `app_settings`, `users`, `sessions`   | Settings, the owner account, sign-ins (`remember`: 90 days sliding)                                                                                                                                                                                  |
+| `external_links`                      | Which Apple Contacts card is which person (`source`, `external_id`); a null `person_id` means "don't bring this card in"                                                                                                                             |
+| `sync_suggestions`                    | The review queue on /suggestions: people to add, details to fill in, meetings to log. See "Contacts and calendar sync" below                                                                                                                         |
+| `open_loops`                          | Promises found in notes and touch logs ("I'll send her the deck"), open until turned into a reminder, done or dismissed. `key` (source id + task) keeps a rescan from adding one twice. See "The smarter daily loop" below                           |
+| `email_messages`, `email_people`      | Emails with people here (headers, subject, a 200-character snippet; never the body) and who each was from or to. See "Email and the job-change radar" below                                                                                          |
+| `passkeys`, `auth_challenges`         | Face ID / Touch ID passkeys, each bound to the host name it was made on (`rp_id`); one-time WebAuthn challenges. See docs/passkeys.md                                                                                                                |
 
 ## Rules the code keeps
 
@@ -121,8 +122,8 @@ Settings → Daily loop edits them. Pure logic is in `@crm/core` (`loops.ts`,
 
 - **Open loops** (`server/model/loops.ts`): `scanOpenLoops` reads notes and
   touches changed since `loops.scanned_at` (first run: last 30 days) with
-  the text rules; Today and a person's page call it on load. Claude's pass
-  (AI feature `loops`) runs nightly and from Today's "Look for more".
+  the text rules; Today and a person's page call it on load, and it runs
+  nightly. Claude can add ones the rules miss (`add_open_loop`).
   "Remind me" adds a reminder; Undo deletes it and reopens the loop.
 - **Even out the load** (`server/model/load.ts`): plans who's due in the
   next 14 days into about `perDay` a day, most overdue first, and snoozes
@@ -146,7 +147,7 @@ Settings → Daily loop edits them. Pure logic is in `@crm/core` (`loops.ts`,
   reminders 90+ days late are only listed, for one-tap action.
 - **Search by meaning** (`server/model/meaning.ts`, page `/people/meaning`):
   widens the question into related words and searches notes (FTS) and touch
-  logs; with AI feature `meaning`, Claude widens it further and rereads.
+  logs. Claude can use the same search (`search_notes`).
 
 ## Insights
 
@@ -186,6 +187,13 @@ until a suggestion is accepted.
   `contact_new` links the card to null so it never comes back; a dismissed
   update comes back only when the card gains something new. Cards that leave
   Contacts drop their pending suggestions; nothing is ever deleted here.
+- **Google Contacts** (`server/google/`) goes through the same matching with
+  source `google-contacts`. The People API is read in full every hour (a page per
+  1,000 people), so there's no sync token to expire. Settings and the encrypted
+  sign-in live in app_settings `google`; after each read, `applyGoogleBook` accepts
+  what the owner said not to ask about. Accepting a `contact_new` first looks for
+  someone with the same email, phone or profile, so a person in both address books
+  is made once.
 - **Calendar.** A past, timed event whose guests include people here (by
   email), that you didn't decline and that has at most `maxAttendees` guests,
   becomes a `meeting` (accepting logs a `meet` or `video` touch at its start
@@ -195,6 +203,25 @@ until a suggestion is accepted.
   `<calendar id>@<start epoch>`, so each repeat of a repeating event counts.
 - Last-run summaries live in app_settings `sync.contacts.last` and
   `sync.calendar.last`. Merging people moves their links and suggestions.
+
+## Imported history
+
+`server/model/history-import.ts` logs WhatsApp chats and another CRM's activity
+file. Files are read in the browser (`whatsapp.ts`, `columns.ts`, `xlsx.ts` and
+`unzip.ts` in `@crm/core`); only the result is posted.
+
+- WhatsApp: one `text` touch per person per day you wrote something, one `call` or
+  `video` touch per call that connected. In a group, a day counts for each person
+  who wrote on a day you did.
+- Every touch has a key in `auto_touches` (source `whatsapp` or `history`), so the
+  same file twice adds nothing and a deleted touch stays deleted. Undo removes the
+  keys too.
+- A spreadsheet column can fill a custom field (`field:<id>`) or make one
+  (`newField`, its kind guessed from every cell by `guessFieldKind`). `importContacts`
+  makes the missing fields, never writes over a value someone already has, and what
+  doesn't fit its field goes in the note. Our own CSV export reads back the same way.
+- `dropEvents` takes these touches and notes out of `events` in the same
+  transaction: rules and webhooks are about what happens now.
 
 ## Network
 

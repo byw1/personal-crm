@@ -133,7 +133,7 @@ export async function handleCommsRequest(
     switch (body.type) {
       case 'test': {
         const n = db.$client
-          .prepare('select count(*) as n from people where deleted_at is null')
+          .prepare('select count(*) as n from people where deleted_at is null and private = 0')
           .get() as { n: number };
         result = {
           ok: true,

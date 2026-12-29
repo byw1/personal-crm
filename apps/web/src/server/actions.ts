@@ -21,6 +21,8 @@ import {
 import { db } from './db';
 import { requireUser } from './session';
 import * as m from './model/mutations';
+import { setPersonPrivate } from './platform/private';
+import { setFieldValue } from './model/fields';
 import { moveToTrash, restoreFromTrash } from './model/trash';
 import { startFollowUps } from './model/intake';
 import { removeDetail, restoreDetail, type DetailKind } from './model/detail-rows';
@@ -154,6 +156,9 @@ export async function updatePersonAction(_prev: ActionState, form: FormData): Pr
         cadenceDays: cadenceRaw === '' ? null : Number.parseInt(cadenceRaw, 10) || 0,
       });
       m.setPersonTags(t, id, str(form, 'tags').split(','));
+      for (const [key, value] of form) {
+        if (key.startsWith('field:')) setFieldValue(t, id, key.slice(6), String(value));
+      }
     });
   });
   if (res?.error) return res;
@@ -164,6 +169,13 @@ export async function updatePersonAction(_prev: ActionState, form: FormData): Pr
 export async function setStarred(id: string, starred: boolean) {
   await requireUser();
   m.updatePerson(db(), id, { starred });
+  refreshPerson(id);
+}
+
+/** Hide someone from API keys, Claude over MCP, webhooks and Comms, or stop hiding them. */
+export async function setPrivate(id: string, isPrivate: boolean) {
+  await requireUser();
+  setPersonPrivate(db(), id, isPrivate);
   refreshPerson(id);
 }
 

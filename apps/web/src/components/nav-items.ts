@@ -1,67 +1,72 @@
 /**
- * The app's sections, in order. The header, the phone tab bar, the command
- * palette's "Go to" group and the `g` shortcuts all read this list, so a new
- * screen (Today, Reminders…) is one entry here.
+ * The app's sections. The menu, the phone tab bar, the command palette's
+ * "Go to" group and the `g` shortcuts all read this list, so a new screen is
+ * one entry here. It shows up under More; people pin the ones they use most in
+ * Settings → Menu (`lib/menu.ts` holds what's pinned).
  */
+export type NavGroup = 'daily' | 'people' | 'tools' | 'app';
+
 export interface NavItem {
   href: string;
   label: string;
+  /** Which heading it sits under in the More menu. */
+  group: NavGroup;
   /** Shorter label for the phone tab bar. */
   tabLabel?: string;
-  /** Keyboard shortcut, e.g. `g p`. */
+  /** Keyboard shortcut, e.g. `g p`. Each one can be used once (a test checks). */
   shortcut?: string;
-  /** Show in the phone tab bar (keep it to about four). */
-  tab?: boolean;
-  /** Show in the desktop header. */
-  header?: boolean;
-  /** Single-character icon for the tab bar. */
+  /** Single-character icon, for a section `brand/icons.tsx` doesn't draw. */
   icon: string;
   keywords?: string[];
 }
+
+/** Headings of the More menu, in order. */
+export const NAV_GROUPS: { id: NavGroup; label: string }[] = [
+  { id: 'daily', label: 'Keep in touch' },
+  { id: 'people', label: 'People' },
+  { id: 'tools', label: 'Tools' },
+  { id: 'app', label: 'App' },
+];
 
 export const NAV_ITEMS: NavItem[] = [
   {
     href: '/',
     label: 'Today',
+    group: 'daily',
     shortcut: 'g t',
-    tab: true,
-    header: true,
     icon: '☀',
     keywords: ['home', 'due', 'check in', 'review'],
   },
   {
     href: '/people',
     label: 'People',
+    group: 'people',
     shortcut: 'g p',
-    tab: true,
-    header: true,
     icon: '☺',
     keywords: ['contacts', 'friends'],
   },
   {
     href: '/companies',
     label: 'Companies',
+    group: 'people',
     shortcut: 'g c',
-    tab: true,
-    header: true,
     icon: '▦',
     keywords: ['organizations', 'work'],
   },
   {
     href: '/lists',
     label: 'Smart lists',
+    group: 'people',
     tabLabel: 'Lists',
     shortcut: 'g l',
-    tab: true,
-    header: true,
     icon: '≡',
     keywords: ['saved filters', 'views'],
   },
   {
     href: '/debrief',
     label: 'Debrief',
+    group: 'daily',
     shortcut: 'g d',
-    header: true,
     icon: '◉',
     keywords: [
       'voice',
@@ -79,16 +84,16 @@ export const NAV_ITEMS: NavItem[] = [
   {
     href: '/insights',
     label: 'Insights',
+    group: 'people',
     shortcut: 'g n',
-    header: true,
     icon: '◔',
     keywords: ['stats', 'trends', 'streak', 'recap', 'year', 'drifting', 'circle health'],
   },
   {
     href: '/network',
     label: 'Network',
+    group: 'people',
     shortcut: 'g w',
-    header: true,
     icon: '⁂',
     keywords: [
       'graph',
@@ -110,6 +115,7 @@ export const NAV_ITEMS: NavItem[] = [
   {
     href: '/send',
     label: 'Send texts',
+    group: 'daily',
     shortcut: 'g m',
     icon: '✉',
     keywords: ['text', 'message', 'imessage', 'sms', 'batch', 'check in', 'swipe'],
@@ -117,6 +123,7 @@ export const NAV_ITEMS: NavItem[] = [
   {
     href: '/plan',
     label: 'Plan the week',
+    group: 'daily',
     shortcut: 'g k',
     icon: '▤',
     keywords: ['week', 'sunday', 'chief of staff', 'schedule', 'dinner', 'plan'],
@@ -124,6 +131,7 @@ export const NAV_ITEMS: NavItem[] = [
   {
     href: '/suggestions',
     label: 'Suggestions',
+    group: 'daily',
     shortcut: 'g i',
     icon: '✦',
     keywords: [
@@ -139,13 +147,15 @@ export const NAV_ITEMS: NavItem[] = [
   {
     href: '/waiting',
     label: 'Waiting on you',
-    shortcut: 'g w',
+    group: 'daily',
+    shortcut: 'g y',
     icon: '↩',
     keywords: ['unreplied', 'reply', 'messages', 'texts', 'missed calls', 'inbox'],
   },
   {
     href: '/rules',
     label: 'Rules',
+    group: 'tools',
     shortcut: 'g r',
     icon: '⚡',
     keywords: ['automation', 'when', 'if', 'then', 'workflow', 'auto', 'trigger'],
@@ -153,6 +163,7 @@ export const NAV_ITEMS: NavItem[] = [
   {
     href: '/follow-ups',
     label: 'Follow-ups',
+    group: 'daily',
     shortcut: 'g f',
     icon: '↻',
     keywords: ['sequence', 'thank you', 'new people', 'drafts', 'met', 'after the event'],
@@ -160,6 +171,7 @@ export const NAV_ITEMS: NavItem[] = [
   {
     href: '/events',
     label: 'Event mode',
+    group: 'tools',
     shortcut: 'g e',
     icon: '◎',
     keywords: ['conference', 'meetup', 'networking', 'badge', 'rapid add', 'met people'],
@@ -167,15 +179,15 @@ export const NAV_ITEMS: NavItem[] = [
   {
     href: '/data',
     label: 'Import & export',
-    header: true,
+    group: 'tools',
     icon: '⇅',
     keywords: ['import', 'export', 'vcard', 'csv', 'backup', 'capture'],
   },
   {
     href: '/settings',
     label: 'Settings',
+    group: 'app',
     shortcut: 'g s',
-    header: true,
     icon: '⚙',
     keywords: [
       'backups',
@@ -198,6 +210,7 @@ export const NAV_ITEMS: NavItem[] = [
   {
     href: '/help',
     label: 'Help',
+    group: 'app',
     shortcut: 'g h',
     icon: '?',
     keywords: ['guide', 'shortcuts', 'keyboard', 'iphone', 'shortcut', 'siri', 'tour', 'how to'],
@@ -205,6 +218,7 @@ export const NAV_ITEMS: NavItem[] = [
   {
     href: '/trash',
     label: 'Trash',
+    group: 'app',
     shortcut: 'g x',
     icon: '⌫',
     keywords: ['deleted', 'restore', 'bin'],

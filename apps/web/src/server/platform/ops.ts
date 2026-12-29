@@ -1,8 +1,10 @@
 import { eq, people, personTags, searchIndex, sql, tags, and, type Database } from '@crm/db';
 import { addDays, fullName, guessContactKind, parseDay, todayIn } from '@crm/core/shared';
 import * as m from '../model/mutations';
+import { createField, setFieldValues } from '../model/fields';
 import { moveToTrash } from '../model/trash';
 import { duePeople, dueReminders } from '../model/today';
+import { isVisiblePerson, isVisibleReminder, visibleSearch } from './private';
 import { capturePerson, resolvePerson, TOUCH_KINDS } from '../capture';
 import {
   findCircle,
@@ -47,7 +49,8 @@ const list = (v: unknown): string[] =>
 
 function requirePerson(db: Database, id: string) {
   const p = db.select().from(people).where(eq(people.id, id)).get();
-  if (!p || p.deletedAt) throw new NotFound('No one with that id.');
+  // Someone private answers exactly like someone who isn't here.
+  if (!p || p.deletedAt || p.private) throw new NotFound('No one with that id.');
   return p;
 }
 
@@ -56,7 +59,7 @@ export function whoIs(db: Database, who: string): string {
   const q = who.trim();
   if (!q) throw new m.InputError('Say who: a name, email, phone or person id.');
   if (/^per_/.test(q)) return requirePerson(db, q).id;
-  const found = resolvePerson(q);
+  const found = resolvePerson(q, { byKey: true });
   if ('id' in found) return found.id;
   if (found.candidates.length) {
     throw new Ambiguous(
@@ -83,9 +86,14 @@ export function personDetail(db: Database, id: string) {
 /**
  * Add someone, or fill in who you already have (same email, phone or
  * profile link). Accepts `name` or `firstName`/`lastName`, plus email,
- * phone, company, title, link, note, city, tags and circle.
+ * phone, company, title, link, note, city, tags, circle and custom `fields`.
+ * If any of it is wrong, nobody is added.
  */
 export function addPerson(db: Database, b: Body): { id: string; created: boolean } {
+  return db.transaction((tx) => addPersonIn(tx as unknown as Database, b));
+}
+
+function addPersonIn(db: Database, b: Body): { id: string; created: boolean } {
   const name = str(b.name) || [str(b.firstName), str(b.lastName)].filter(Boolean).join(' ');
   const res = capturePerson({
     name,
@@ -96,6 +104,7 @@ export function addPerson(db: Database, b: Body): { id: string; created: boolean
     link: str(b.link) || str(b.linkedin) || str(b.url),
     note: str(b.note),
     text: str(b.text),
+    byKey: true,
   });
   const patch: m.PersonPatch = {};
   if (str(b.city)) patch.city = str(b.city);
@@ -109,7 +118,22 @@ export function addPerson(db: Database, b: Body): { id: string; created: boolean
   if (Object.keys(patch).length) m.updatePerson(db, res.id, patch);
   const tagNames = list(b.tags);
   if (tagNames.length) m.addPersonTags(db, [res.id], tagNames);
+  setFields(db, res.id, b);
   return { id: res.id, created: res.created };
+}
+
+/** `fields: { Diet: 'Vegan', 'Shoe size': null }`: sets those, leaves the rest alone. */
+function setFields(db: Database, id: string, b: Body): void {
+  if (b.fields === undefined) return;
+  if (!b.fields || typeof b.fields !== 'object' || Array.isArray(b.fields)) {
+    throw new m.InputError('fields is an object, like { "Diet": "Vegan" }.');
+  }
+  setFieldValues(db, id, b.fields as Record<string, unknown>);
+}
+
+/** Add a custom field everyone can have. */
+export function addField(db: Database, b: Body): string {
+  return createField(db, { name: str(b.name), kind: str(b.kind), options: list(b.options) });
 }
 
 const PATCHABLE = [
@@ -145,6 +169,7 @@ export function editPerson(db: Database, id: string, b: Body): void {
   db.transaction((tx) => {
     const t = tx as unknown as Database;
     if (Object.keys(patch).length) m.updatePerson(t, id, patch);
+    setFields(t, id, b);
     const email = str(b.addEmail);
     if (email && !findPersonByContact(t, { email })) {
       m.addContact(t, id, { kind: 'email', value: email });
@@ -252,27 +277,32 @@ export function today(db: Database, now = new Date()) {
   const day = todayIn(undefined, now);
   return {
     date: day,
-    dueToReachOut: duePeople(db, now).map((p) => ({
-      id: p.id,
-      name: p.name,
-      circle: p.circle?.name ?? null,
-      lastTouchAt: p.lastTouchAt ? p.lastTouchAt.toISOString() : null,
-      daysOverdue: Math.max(0, -p.dueInDays),
-      openTalkingPoints: p.openPoints,
-    })),
-    reminders: dueReminders(db, day).map((r) => ({
-      id: r.id,
-      title: r.title,
-      dueOn: r.dueOn,
-      daysLate: r.lateBy,
-      person: r.person,
-    })),
+    dueToReachOut: duePeople(db, now)
+      .filter((p) => isVisiblePerson(db, p.id))
+      .map((p) => ({
+        id: p.id,
+        name: p.name,
+        circle: p.circle?.name ?? null,
+        lastTouchAt: p.lastTouchAt ? p.lastTouchAt.toISOString() : null,
+        daysOverdue: Math.max(0, -p.dueInDays),
+        openTalkingPoints: p.openPoints,
+      })),
+    reminders: dueReminders(db, day)
+      .filter((r) => isVisibleReminder(db, r.id))
+      .map((r) => ({
+        id: r.id,
+        title: r.title,
+        dueOn: r.dueOn,
+        daysLate: r.lateBy,
+        person: r.person,
+      })),
   };
 }
 
 export function search(db: Database, q: string, limit = 20) {
   if (!q.trim()) throw new m.InputError('Give something to search for (q).');
-  return searchIndex(db, q, { limit: Math.min(Math.max(limit, 1), 50) });
+  const max = Math.min(Math.max(limit, 1), 50);
+  return searchIndex(db, q, { limit: max, only: visibleSearch });
 }
 
 /** For the browser extension: is the person on this page already here? */
@@ -285,7 +315,7 @@ export function lookup(db: Database, b: Body) {
   if (id) return { person: personDetail(db, id), candidates: [] };
   const name = str(b.name);
   if (!name) return { person: null, candidates: [] };
-  const found = resolvePerson(name);
+  const found = resolvePerson(name, { byKey: true });
   if ('id' in found) {
     // A name alone is a guess: offer it, don't claim it.
     return { person: null, candidates: [found] };

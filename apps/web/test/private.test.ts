@@ -19,6 +19,7 @@ vi.mock('../src/server/db', () => ({ db: () => db }));
 vi.mock('../src/server/session', () => ({ currentUser: async () => null }));
 
 const m = await import('../src/server/model/mutations');
+const { createField, setFieldValue } = await import('../src/server/model/fields');
 const { handleApi } = await import('../src/server/platform/api');
 const { handleMcpBody, MCP_TOOL_NAMES } = await import('../src/server/platform/mcp');
 const { openApiSpec } = await import('../src/server/platform/openapi');
@@ -95,9 +96,21 @@ beforeEach(async () => {
     repeat: 'none',
   });
   m.addTalkingPoint(db, hidden, `${SECRET}'s move`);
+  const diet = createField(db, { name: 'Diet' });
+  setFieldValue(db, hidden, diet, `Vegan like all of ${SECRET}’s family`);
+  setFieldValue(db, ana, diet, 'Vegan on weekdays');
 });
 
 describe('private people', () => {
+  it('search finds other people’s custom fields for a key, and never theirs', async () => {
+    const all = searchIndex(db, 'vegan').map((h) => h.parentId);
+    expect(all.sort()).toEqual([ana, hidden].sort());
+    const { text } = await api('GET', 'search?q=vegan');
+    expect(text).toContain('Vegan');
+    expect(text).toContain(ana);
+    expect(text).not.toContain(hidden);
+  });
+
   it('no read route shows them, or anything that involves them', async () => {
     // Every GET route in the API description, with ids that point at them.
     const spec = openApiSpec('http://crm.test') as { paths: Record<string, object> };
@@ -186,7 +199,15 @@ describe('private people', () => {
       .run();
     // You find each kind; a key finds none of them.
     const kinds = new Set(searchIndex(db, SECRET).map((h) => h.kind));
-    expect([...kinds].sort()).toEqual(['email', 'note', 'person', 'point', 'reminder', 'touch']);
+    expect([...kinds].sort()).toEqual([
+      'email',
+      'field',
+      'note',
+      'person',
+      'point',
+      'reminder',
+      'touch',
+    ]);
     for (const q of [SECRET, 'zephyrin', 'zephyrine engaged', 'budget', 'deck', 'engaged']) {
       expect(JSON.parse((await api('GET', `search?q=${encodeURIComponent(q)}`)).text), q).toEqual({
         results: [],

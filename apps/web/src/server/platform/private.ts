@@ -65,6 +65,7 @@ const unless = (table: string, visible: string) =>
 export const visibleSearch: Record<SearchKind, string> = {
   person: `not ${personIsPrivate('d.ref_id')}`,
   company: '1',
+  field: `not ${personIsPrivate('d.parent_id')}`,
   note: unless('notes', NOTE),
   touch: unless('touches', TOUCH),
   reminder: unless('reminders', REMINDER),

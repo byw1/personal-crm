@@ -11,6 +11,7 @@ import {
   type Database,
 } from '@crm/db';
 import { buildIndex, searchNames } from '../src/lib/name-index';
+import { createField, setFieldValue } from '../src/server/model/fields';
 import * as m from '../src/server/model/mutations';
 import { nameList, nameListJson } from '../src/server/model/names';
 import { MARK, searchEverything, shortDay } from '../src/server/model/search';
@@ -56,6 +57,24 @@ describe('searchEverything', () => {
         href: `/people/${sam}`,
       },
     ]);
+  });
+
+  it('shows custom fields as people read them', () => {
+    const sam = m.createPerson(db, { firstName: 'Sam', lastName: 'Reed' });
+    setFieldValue(db, sam, createField(db, { name: 'Visa expires', kind: 'date' }), '2027-03-09');
+    setFieldValue(db, sam, createField(db, { name: 'Story' }), `${'word '.repeat(40)}falcon`);
+    expect(searchEverything(db, 'sam visa')).toMatchObject([
+      {
+        kind: 'field',
+        text: 'Visa expires: March 9, 2027',
+        about: 'Sam Reed',
+        href: `/people/${sam}#details`,
+      },
+    ]);
+    const [long] = searchEverything(db, 'falcon');
+    expect(long!.text).toMatch(/^Story: ….*\u0002falcon\u0003$/);
+    expect(long!.text.length).toBeLessThan(100);
+    expect(searchEverything(db, 'story')[0]!.text).toMatch(/^Story: word word/);
   });
 
   it('shows bare days as they are, and the year when it isn’t this one', () => {

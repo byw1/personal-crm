@@ -13,6 +13,7 @@ type Search = Promise<Record<string, string | string[] | undefined>>;
 const GROUPS: { kind: SearchKind; title: string }[] = [
   { kind: 'person', title: 'People' },
   { kind: 'company', title: 'Companies' },
+  { kind: 'field', title: 'Custom fields' },
   { kind: 'note', title: 'Notes' },
   { kind: 'touch', title: 'Calls and meetings' },
   { kind: 'reminder', title: 'Reminders' },
@@ -52,7 +53,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
     <div className="mx-auto max-w-3xl space-y-4">
       <PageHeader
         title="Search"
-        subtitle="People, companies, notes, calls and meetings, reminders, emails and things to bring up."
+        subtitle="People, companies, notes, calls and meetings, reminders, emails, things to bring up and custom fields."
       />
       <form action="/search" role="search" className="flex gap-2">
         {only ? <input type="hidden" name="kind" value={only} /> : null}

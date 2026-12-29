@@ -70,7 +70,7 @@ rather than writing the tables directly, so derived data stays right:
   `app_settings` (`capture.keyHash`); see `server/capture.ts`.
 - **Search.** Triggers keep one `search_index` row per person (with emails,
   phones, city and employer), company, note, touch with a body, reminder,
-  email and talking point, and `search_fts` over it. Query it with
+  email, talking point and filled-in custom field, and `search_fts` over it. Query it with
   `searchIndex()` from `@crm/db` (`search.ts`): it tries the words as typed,
   then nicknames ("bob" finds Robert), then a name plus a topic
   ("sarah pricing"), and typos only when nothing else matches. Each hit's

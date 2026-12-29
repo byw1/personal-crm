@@ -119,3 +119,26 @@ test('⌘K runs commands', async ({ page, isMobile }) => {
   await dialog.getByRole('combobox').press('Enter');
   await expect(page).toHaveURL(/\/people\/new/);
 });
+
+test('finds what’s filled in for a custom field', async ({ page, isMobile }) => {
+  const name = uniqueName('Dana');
+  const url = await addPerson(page, name);
+  const field = `Diet ${name.last}`;
+  const details = page.locator('#details');
+  await details.getByRole('button', { name: '+ Add a detail' }).click();
+  // Asked only once there's a field to choose from.
+  const which = details.getByLabel('Which detail');
+  if (await which.count()) await which.selectOption({ label: 'New field…' });
+  await details.getByLabel('Field name').fill(field);
+  await details.getByLabel('Value').fill('Pescatarian');
+  await details.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(details.getByText('Pescatarian', { exact: true })).toBeVisible();
+
+  await page.goto('/');
+  const dialog = await openPalette(page, isMobile);
+  await dialog.getByRole('combobox').fill(`${name.last} pescatarian`);
+  const hit = dialog.getByRole('option', { name: `${field}: Pescatarian` });
+  await expect(hit).toContainText(name.full);
+  await hit.click();
+  await expect(page).toHaveURL(`${url}#details`);
+});

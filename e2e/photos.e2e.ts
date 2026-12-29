@@ -34,7 +34,9 @@ test('faces from Apple Photos link to people and show on their page', async ({ p
   expect((await page.request.get('/api/local/photos')).status()).toBe(404);
 
   await page.goto(url);
-  const card = page.locator('section', { has: page.getByRole('heading', { name: 'Photos' }) });
+  const card = page.locator('section', {
+    has: page.getByRole('heading', { name: 'Photos', exact: true }),
+  });
   await expect(card).toContainText('12 photos since 2021');
 
   await page.goto('/settings/photos');

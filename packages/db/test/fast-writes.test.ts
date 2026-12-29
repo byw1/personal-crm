@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { createDb, narrowSearchTrigger, openSqlite, type Database } from '../src/client';
 import { eq } from '../src/index';
 import { upgradeOpen } from '../src/upgrade';
-import { circles, contactMethods, people, touches } from '../src/schema';
+import { circles, companies, contactMethods, people, positions, touches } from '../src/schema';
 
 const migrationsFolder = fileURLToPath(new URL('../migrations', import.meta.url));
 
@@ -81,6 +81,32 @@ describe('the search trigger', () => {
       const e = entry(id);
       expect(`${e.title} ${e.body}`, field).toContain(value);
     }
+  });
+
+  it('follows a renamed company to the people who work there', () => {
+    const personId = add();
+    const companyId = db
+      .insert(companies)
+      .values({ name: 'Oldco' })
+      .returning({ id: companies.id })
+      .get().id;
+    db.insert(positions).values({ personId, companyId }).run();
+    expect(entry(personId).body).toContain('Oldco');
+    db.update(companies).set({ name: 'Newco' }).where(eq(companies.id, companyId)).run();
+    expect(entry(personId).body).toContain('Newco');
+    expect(entry(personId).body).not.toContain('Oldco');
+  });
+
+  it('replaces a list of columns that is out of date', () => {
+    const read = () =>
+      all<{ sql: string }>(`select sql from sqlite_master where name = 'search_people_update'`)[0]!
+        .sql;
+    const right = read();
+    db.$client.exec('drop trigger search_people_update');
+    db.$client.exec(right.replace('`id`, ', ''));
+    expect(read()).not.toBe(right);
+    narrowSearchTrigger(db.$client);
+    expect(read()).toBe(right);
   });
 
   it('is only changed once', () => {

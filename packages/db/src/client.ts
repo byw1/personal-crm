@@ -124,19 +124,24 @@ export function narrowSearchTrigger(sqlite: Sqlite.Database): void {
         .prepare(`select sql from sqlite_master where type = 'trigger' and name = ?`)
         .get('search_people_update') as { sql: string } | undefined
     )?.sql;
-  const everyUpdate = /after update on `people`/i;
-  if (!everyUpdate.test(read() ?? '')) return;
+  const narrowed = (sql: string) => {
+    // The columns the trigger itself reads. `id` stays: renaming a company sets
+    // each of its people's id to itself, to have them indexed again.
+    const columns = [...new Set([...sql.matchAll(/\bp\.([a-z_]+)/g)].map((m) => m[1]!))];
+    const list = columns.map((c) => `\`${c}\``).join(', ');
+    return sql.replace(
+      /after update (of .+? )?on `people`/i,
+      `AFTER UPDATE OF ${list} ON \`people\``,
+    );
+  };
+  const before = read();
+  if (!before || narrowed(before) === before) return;
   sqlite
     .transaction(() => {
       const sql = read();
-      if (!sql || !everyUpdate.test(sql)) return; // the other process got here first
-      // The columns the trigger itself reads.
-      const columns = [...new Set([...sql.matchAll(/\bp\.([a-z_]+)/g)].map((m) => m[1]!))].filter(
-        (c) => c !== 'id',
-      );
-      const list = columns.map((c) => `\`${c}\``).join(', ');
+      if (!sql || narrowed(sql) === sql) return; // the other process got here first
       sqlite.exec('drop trigger `search_people_update`');
-      sqlite.exec(sql.replace(everyUpdate, `AFTER UPDATE OF ${list} ON \`people\``));
+      sqlite.exec(narrowed(sql));
     })
     .immediate();
 }

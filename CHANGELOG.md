@@ -10,6 +10,13 @@ gives those lines a version number and shows them in Settings → Updates.
   school) as text, a number, a date, a link, a list to pick from or yes/no. Add
   them on anyone's page; manage them in Settings → Fields. They're in exports,
   the API and Claude's tools too.
+- Today opens about ten times faster with a big address book, and long pages
+  (circle suggestions, circles, email, gifts and dates, duplicates) are a
+  fraction of their old size.
+- Email sync, backups and nightly jobs run in the background on their own, so
+  they no longer hold up your taps. Settings → Status shows how they're doing.
+- Sort circles for me names the first 40 people in each circle and moves the
+  rest with one tick.
 - ⌘K searches everything: call and meeting notes, reminders, email subjects and
   things to bring up, as well as people, companies and notes. A new Search page
   shows every match. Try a name and a topic together, like "sarah pricing".

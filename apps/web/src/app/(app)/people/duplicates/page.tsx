@@ -8,7 +8,7 @@ import { requireUser } from '@/server/session';
 export const metadata = { title: 'Duplicates' };
 
 /** Pairs shown at once; merging or dismissing brings up the next ones. */
-const SHOW = 50;
+const SHOW = 25;
 
 export default async function DuplicatesPage() {
   await requireUser();

@@ -32,7 +32,7 @@ are defined in `packages/db/src/schema/` and created by the migrations in
 | `relationships`                       | "B is A's partner/child/…": stored once, read from both sides; `related_name` when B isn't in the CRM                                                                                                                                             |
 | `tags`, `person_tags`, `company_tags` | Tags, case-insensitively unique                                                                                                                                                                                                                   |
 | `jobs`                                | Background work queue (see `packages/db/src/jobs.ts`)                                                                                                                                                                                             |
-| `search_index`                        | FTS5 over people, companies and notes, kept current by triggers                                                                                                                                                                                   |
+| `search_index`, `search_fts`          | One row per searchable record, and the FTS5 index over it, both kept current by triggers                                                                                                                                                          |
 | `app_settings`, `users`, `sessions`   | Settings, the owner account, sign-ins (`remember`: 90 days sliding)                                                                                                                                                                               |
 | `external_links`                      | Which Apple Contacts card is which person (`source`, `external_id`); a null `person_id` means "don't bring this card in"                                                                                                                          |
 | `sync_suggestions`                    | The review queue on /suggestions: people to add, details to fill in, meetings to log. See "Contacts and calendar sync" below                                                                                                                      |
@@ -67,9 +67,22 @@ rather than writing the tables directly, so derived data stays right:
   transaction.
 - **Capture key.** The iOS Shortcut's key is stored hashed in
   `app_settings` (`capture.keyHash`); see `server/capture.ts`.
-- **Search.** Needs nothing: triggers update `search_index` on every write,
-  including a person's emails, phones, city and employer. Query it with
-  `searchIndex()` from `@crm/db`.
+- **Search.** Triggers keep one `search_index` row per person (with emails,
+  phones, city and employer), company, note, touch with a body, reminder,
+  email and talking point, and `search_fts` over it. Query it with
+  `searchIndex()` from `@crm/db` (`search.ts`): it tries the words as typed,
+  then nicknames ("bob" finds Robert), then a name plus a topic
+  ("sarah pricing"), and typos only when nothing else matches. Each hit's
+  `match` says which. Pass `exact: true` where a guess would do harm, and never
+  write to a person found by a `nickname` or `typo` match without asking.
+- **Making something else searchable.** Add triggers that keep its
+  `search_index` row (`kind`, `ref_id`, `parent_id` for the person or company,
+  `title`, `body`), and its kind to `SEARCH_KINDS` and `SOURCES` in `search.ts`,
+  `searchEverything()` in the web app's `server/model/search.ts`, `HIT_GROUP` in
+  the palette and `GROUPS` on `/search`. Don't drop or change the triggers from
+  0002: an undo can't put a trigger back.
+- **Names and typos** are in `packages/db/src/names.ts`, shared with the browser
+  as `@crm/db/names`.
 
 ## Adding to the schema
 

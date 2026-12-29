@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { bestScore } from '@/lib/fuzzy';
+import { nameIndex, refreshNames, searchNames } from '@/lib/name-index';
 import { shortcutLabel } from '@/lib/shortcuts';
 import { paletteSearch, quickAddPerson, type PaletteHit } from '@/server/shell-actions';
 import {
@@ -16,9 +17,11 @@ import { pushRecent, readRecents, type Recent } from './recents';
 import type { Command } from './types';
 
 /**
- * ⌘K / Ctrl+K: one box to find anyone and do anything. Type a name to jump
- * to a person, company or note (full-text search); type a command ("new
- * person", "trash"); or type a new name and press Enter to add them.
+ * ⌘K / Ctrl+K: one box to find anyone and do anything. Names come from the
+ * copy on this device with each key (lib/name-index.ts); notes, calls,
+ * reminders, emails and everything else follow from the server a moment later,
+ * below them. Type a command ("new person", "trash") to run it, or a new name
+ * and press Enter to add them.
  */
 
 interface Row {
@@ -28,6 +31,8 @@ interface Row {
   subtitle?: string | null;
   shortcut?: string;
   perform: () => void | Promise<void>;
+  /** Known without the server, so Enter needn't wait for it. */
+  ready?: boolean;
 }
 
 const GROUP_ORDER = [
@@ -36,11 +41,24 @@ const GROUP_ORDER = [
   'People',
   'Companies',
   'Notes',
+  'Calls and meetings',
+  'Reminders',
+  'Emails',
+  'To bring up',
   'This page',
   'Go to',
   'Create',
   'Lists',
 ];
+const HIT_GROUP: Record<PaletteHit['kind'], string> = {
+  person: 'People',
+  company: 'Companies',
+  note: 'Notes',
+  touch: 'Calls and meetings',
+  reminder: 'Reminders',
+  email: 'Emails',
+  point: 'To bring up',
+};
 const groupRank = (g: string) => {
   const i = GROUP_ORDER.indexOf(g);
   return i < 0 ? GROUP_ORDER.length : i;
@@ -57,14 +75,26 @@ export function Palette() {
   const [hitsFor, setHitsFor] = useState('');
   const [enterQueued, setEnterQueued] = useState(false);
   const [recents, setRecents] = useState<Recent[]>([]);
-  const [active, setActive] = useState(0);
+  const [names, setNames] = useState(nameIndex);
+  // The highlighted row, by key: results that arrive later don't move it.
+  const [picked, setPicked] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const fresh = hitsFor === query.trim();
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [mac, setMac] = useState(true);
 
   useEffect(() => setMac(/Mac|iPhone|iPad/.test(navigator.userAgent)), []);
+
+  // Load the names once the page has settled, and check them on every open.
+  useEffect(() => {
+    const t = setTimeout(() => void refreshNames(setNames), 1500);
+    return () => clearTimeout(t);
+  }, []);
+  useEffect(() => {
+    if (paletteOpen) void refreshNames(setNames).then(setNames);
+  }, [paletteOpen]);
 
   useEffect(() => {
     if (!paletteOpen) return;
@@ -72,7 +102,7 @@ export function Palette() {
     setHits([]);
     setAct(null);
     setError(null);
-    setActive(0);
+    setPicked(null);
     setRecents(readRecents());
     inputRef.current?.focus();
   }, [paletteOpen, initialQuery]);
@@ -194,13 +224,33 @@ export function Palette() {
       });
     }
 
-    const hitRows: Row[] = hits.map((h) => ({
+    // Names on this device first, then what only the server knows. A name a
+    // typo away waits below people the server found as typed ("Boston" is a
+    // city before it's a slip for Bolton).
+    const local = names ? searchNames(names, q) : [];
+    const hitRow = (h: Pick<PaletteHit, 'kind' | 'id' | 'title' | 'subtitle' | 'href'>): Row => ({
       key: `${h.kind}:${h.id}`,
-      group: h.kind === 'person' ? 'People' : h.kind === 'company' ? 'Companies' : 'Notes',
+      group: HIT_GROUP[h.kind],
       title: h.title,
       subtitle: h.subtitle,
-      perform: () => go(h.href, h.kind === 'note' ? undefined : { href: h.href, title: h.title }),
-    }));
+      perform: () =>
+        go(
+          h.href,
+          h.kind === 'person' || h.kind === 'company'
+            ? { href: h.href, title: h.title }
+            : undefined,
+        ),
+    });
+    const sure = local.filter((h) => h.match !== 'typo');
+    const seen = new Set<string>();
+    const hitRows = [
+      ...sure.map((h) => ({ ...hitRow(h), ready: true })),
+      ...hits.filter((h) => !h.typo).map(hitRow),
+      ...local.filter((h) => h.match === 'typo').map(hitRow),
+      ...hits.filter((h) => h.typo).map(hitRow),
+    ]
+      .filter((r) => !seen.has(r.key) && seen.add(r.key))
+      .sort((a, b) => groupRank(a.group) - groupRank(b.group));
     const cmdRows = visible
       .map((c) => ({ c, score: bestScore(q, c.title, c.keywords) }))
       .filter((x) => x.score > 0)
@@ -218,7 +268,7 @@ export function Palette() {
     const topCmd = cmdRows.length && bestScore(q, cmdRows[0]!.title) >= 600;
     const extra: Row[] = [];
     const looksLikeName = /\p{L}/u.test(q) && q.length <= 60;
-    const exactPerson = hits.some(
+    const exactPerson = [...local, ...hits].some(
       (h) => h.kind === 'person' && h.title.toLowerCase() === q.toLowerCase(),
     );
     if (looksLikeName && !exactPerson && act?.kind !== 'command') {
@@ -238,6 +288,12 @@ export function Palette() {
       });
     }
     extra.push({
+      key: 'search-all',
+      group: 'Lists',
+      title: `See everything for “${q}”`,
+      perform: () => go(`/search?q=${encodeURIComponent(q)}`),
+    });
+    extra.push({
       key: 'search-people',
       group: 'Lists',
       title: `Search people for “${q}”`,
@@ -248,13 +304,26 @@ export function Palette() {
     const doFirst = actRows.filter((r) => r.key !== 'meaning');
     const meaning = actRows.filter((r) => r.key === 'meaning');
     return topCmd
-      ? [...doFirst, ...cmdRows, ...hitRows, ...meaning, ...extra]
+      ? [
+          ...doFirst,
+          ...cmdRows.map((r) => ({ ...r, ready: true })),
+          ...hitRows,
+          ...meaning,
+          ...extra,
+        ]
       : [...doFirst, ...hitRows, ...cmdRows, ...meaning, ...extra];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, hits, act, commands, recents, ctx]);
+  }, [query, hits, act, commands, recents, ctx, names]);
 
-  useEffect(() => setActive(0), [query, hits, act]);
-  const searching = query.trim() !== '' && hitsFor !== query.trim();
+  const active = Math.max(
+    0,
+    rows.findIndex((r) => r.key === picked),
+  );
+  const setActive = (i: number) => setPicked(rows[i]?.key ?? null);
+  const searching = query.trim() !== '' && !fresh;
+  // A person found on this device, or a command that matches well, stays first
+  // whatever the server adds. Something like "snooze all Network" doesn't.
+  const firstIsFinal = rows[0]?.ready === true && !looksLikeAct(query.trim());
   useEffect(() => {
     listRef.current
       ?.querySelector(`[data-index="${active}"]`)
@@ -284,10 +353,10 @@ export function Palette() {
     const up = e.key === 'ArrowUp' || (e.ctrlKey && e.key === 'p');
     if (down || up) {
       e.preventDefault();
-      setActive((a) => (rows.length ? (a + (down ? 1 : -1) + rows.length) % rows.length : 0));
+      if (rows.length) setActive((active + (down ? 1 : -1) + rows.length) % rows.length);
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      if (searching && active === 0) setEnterQueued(true);
+      if (searching && active === 0 && !firstIsFinal) setEnterQueued(true);
       else perform(rows[active]);
     } else if (e.key === 'Escape') {
       e.preventDefault();
@@ -320,11 +389,12 @@ export function Palette() {
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
+              setPicked(null);
               setEnterQueued(false);
             }}
             onKeyDown={onKeyDown}
             placeholder="Find someone, or type a command like “snooze Network till January”…"
-            aria-label="Search people, companies, notes and commands"
+            aria-label="Search people, notes, calls, emails and commands"
             aria-controls="palette-list"
             aria-activedescendant={rows[active] ? `palette-row-${active}` : undefined}
             role="combobox"

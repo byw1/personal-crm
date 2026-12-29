@@ -10,6 +10,12 @@ gives those lines a version number and shows them in Settings → Updates.
   school) as text, a number, a date, a link, a list to pick from or yes/no. Add
   them on anyone's page; manage them in Settings → Fields. They're in exports,
   the API and Claude's tools too.
+- ⌘K searches everything: call and meeting notes, reminders, email subjects and
+  things to bring up, as well as people, companies and notes. A new Search page
+  shows every match. Try a name and a topic together, like "sarah pricing".
+- Search knows nicknames ("Bob" finds Robert), forgives typos ("micheal") and
+  finds phone numbers however they're written.
+- Names in ⌘K appear as you type, with no wait for the server, and work offline.
 
 ## 0.1.1 (2026-12-25)
 

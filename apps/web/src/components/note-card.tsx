@@ -22,7 +22,7 @@ export function NoteCard({
   const [editing, setEditing] = useState(false);
   const done = useCallback(() => setEditing(false), []);
   return (
-    <article className="group">
+    <article id={id} className="group scroll-mt-20">
       <div className="mb-1 flex items-center justify-between gap-2 text-xs text-neutral-500">
         <div className="flex items-center gap-1.5">{meta}</div>
         {!editing ? (

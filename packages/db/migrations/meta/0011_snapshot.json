@@ -1,8 +1,8 @@
 {
+  "id": "296d0365-a30b-42ee-b526-b83b21cde133",
+  "prevId": "c55b02d4-befd-4a7f-b70c-f6244e3970dd",
   "version": "6",
   "dialect": "sqlite",
-  "id": "fefdb5bb-7141-48f7-99a4-f1b12e46946b",
-  "prevId": "c55b02d4-befd-4a7f-b70c-f6244e3970dd",
   "tables": {
     "app_settings": {
       "name": "app_settings",
@@ -87,15 +87,15 @@
         "auth_challenges_user_id_users_id_fk": {
           "name": "auth_challenges_user_id_users_id_fk",
           "tableFrom": "auth_challenges",
-          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -336,15 +336,15 @@
         "passkeys_user_id_users_id_fk": {
           "name": "passkeys_user_id_users_id_fk",
           "tableFrom": "passkeys",
-          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -428,15 +428,15 @@
         "sessions_user_id_users_id_fk": {
           "name": "sessions_user_id_users_id_fk",
           "tableFrom": "sessions",
-          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -718,28 +718,28 @@
         "company_tags_company_id_companies_id_fk": {
           "name": "company_tags_company_id_companies_id_fk",
           "tableFrom": "company_tags",
-          "tableTo": "companies",
           "columnsFrom": [
             "company_id"
           ],
+          "tableTo": "companies",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "company_tags_tag_id_tags_id_fk": {
           "name": "company_tags_tag_id_tags_id_fk",
           "tableFrom": "company_tags",
-          "tableTo": "tags",
           "columnsFrom": [
             "tag_id"
           ],
+          "tableTo": "tags",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -853,15 +853,15 @@
         "contact_methods_person_id_people_id_fk": {
           "name": "contact_methods_person_id_people_id_fk",
           "tableFrom": "contact_methods",
-          "tableTo": "people",
           "columnsFrom": [
             "person_id"
           ],
+          "tableTo": "people",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -966,15 +966,15 @@
         "important_dates_person_id_people_id_fk": {
           "name": "important_dates_person_id_people_id_fk",
           "tableFrom": "important_dates",
-          "tableTo": "people",
           "columnsFrom": [
             "person_id"
           ],
+          "tableTo": "people",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -1051,41 +1051,41 @@
         "note_mentions_note_id_notes_id_fk": {
           "name": "note_mentions_note_id_notes_id_fk",
           "tableFrom": "note_mentions",
-          "tableTo": "notes",
           "columnsFrom": [
             "note_id"
           ],
+          "tableTo": "notes",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "note_mentions_person_id_people_id_fk": {
           "name": "note_mentions_person_id_people_id_fk",
           "tableFrom": "note_mentions",
-          "tableTo": "people",
           "columnsFrom": [
             "person_id"
           ],
+          "tableTo": "people",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "note_mentions_company_id_companies_id_fk": {
           "name": "note_mentions_company_id_companies_id_fk",
           "tableFrom": "note_mentions",
-          "tableTo": "companies",
           "columnsFrom": [
             "company_id"
           ],
+          "tableTo": "companies",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -1188,41 +1188,41 @@
         "notes_person_id_people_id_fk": {
           "name": "notes_person_id_people_id_fk",
           "tableFrom": "notes",
-          "tableTo": "people",
           "columnsFrom": [
             "person_id"
           ],
+          "tableTo": "people",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "notes_company_id_companies_id_fk": {
           "name": "notes_company_id_companies_id_fk",
           "tableFrom": "notes",
-          "tableTo": "companies",
           "columnsFrom": [
             "company_id"
           ],
+          "tableTo": "companies",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "notes_touch_id_touches_id_fk": {
           "name": "notes_touch_id_touches_id_fk",
           "tableFrom": "notes",
-          "tableTo": "touches",
           "columnsFrom": [
             "touch_id"
           ],
+          "tableTo": "touches",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {},
@@ -1454,28 +1454,28 @@
         "people_introduced_by_id_people_id_fk": {
           "name": "people_introduced_by_id_people_id_fk",
           "tableFrom": "people",
-          "tableTo": "people",
           "columnsFrom": [
             "introduced_by_id"
           ],
+          "tableTo": "people",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         },
         "people_circle_id_circles_id_fk": {
           "name": "people_circle_id_circles_id_fk",
           "tableFrom": "people",
-          "tableTo": "circles",
           "columnsFrom": [
             "circle_id"
           ],
+          "tableTo": "circles",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {},
@@ -1513,28 +1513,28 @@
         "person_tags_person_id_people_id_fk": {
           "name": "person_tags_person_id_people_id_fk",
           "tableFrom": "person_tags",
-          "tableTo": "people",
           "columnsFrom": [
             "person_id"
           ],
+          "tableTo": "people",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "person_tags_tag_id_tags_id_fk": {
           "name": "person_tags_tag_id_tags_id_fk",
           "tableFrom": "person_tags",
-          "tableTo": "tags",
           "columnsFrom": [
             "tag_id"
           ],
+          "tableTo": "tags",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -1631,28 +1631,28 @@
         "positions_person_id_people_id_fk": {
           "name": "positions_person_id_people_id_fk",
           "tableFrom": "positions",
-          "tableTo": "people",
           "columnsFrom": [
             "person_id"
           ],
+          "tableTo": "people",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "positions_company_id_companies_id_fk": {
           "name": "positions_company_id_companies_id_fk",
           "tableFrom": "positions",
-          "tableTo": "companies",
           "columnsFrom": [
             "company_id"
           ],
+          "tableTo": "companies",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -1741,28 +1741,28 @@
         "relationships_person_id_people_id_fk": {
           "name": "relationships_person_id_people_id_fk",
           "tableFrom": "relationships",
-          "tableTo": "people",
           "columnsFrom": [
             "person_id"
           ],
+          "tableTo": "people",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "relationships_related_person_id_people_id_fk": {
           "name": "relationships_related_person_id_people_id_fk",
           "tableFrom": "relationships",
-          "tableTo": "people",
           "columnsFrom": [
             "related_person_id"
           ],
+          "tableTo": "people",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -1879,28 +1879,28 @@
         "reminders_person_id_people_id_fk": {
           "name": "reminders_person_id_people_id_fk",
           "tableFrom": "reminders",
-          "tableTo": "people",
           "columnsFrom": [
             "person_id"
           ],
+          "tableTo": "people",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "reminders_company_id_companies_id_fk": {
           "name": "reminders_company_id_companies_id_fk",
           "tableFrom": "reminders",
-          "tableTo": "companies",
           "columnsFrom": [
             "company_id"
           ],
+          "tableTo": "companies",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -2032,28 +2032,28 @@
         "talking_points_person_id_people_id_fk": {
           "name": "talking_points_person_id_people_id_fk",
           "tableFrom": "talking_points",
-          "tableTo": "people",
           "columnsFrom": [
             "person_id"
           ],
+          "tableTo": "people",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "talking_points_touch_id_touches_id_fk": {
           "name": "talking_points_touch_id_touches_id_fk",
           "tableFrom": "talking_points",
-          "tableTo": "touches",
           "columnsFrom": [
             "touch_id"
           ],
+          "tableTo": "touches",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {},
@@ -2091,28 +2091,28 @@
         "touch_people_touch_id_touches_id_fk": {
           "name": "touch_people_touch_id_touches_id_fk",
           "tableFrom": "touch_people",
-          "tableTo": "touches",
           "columnsFrom": [
             "touch_id"
           ],
+          "tableTo": "touches",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "touch_people_person_id_people_id_fk": {
           "name": "touch_people_person_id_people_id_fk",
           "tableFrom": "touch_people",
-          "tableTo": "people",
           "columnsFrom": [
             "person_id"
           ],
+          "tableTo": "people",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -2474,15 +2474,15 @@
         "external_links_person_id_people_id_fk": {
           "name": "external_links_person_id_people_id_fk",
           "tableFrom": "external_links",
-          "tableTo": "people",
           "columnsFrom": [
             "person_id"
           ],
+          "tableTo": "people",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {},
@@ -2609,28 +2609,28 @@
         "sync_suggestions_person_id_people_id_fk": {
           "name": "sync_suggestions_person_id_people_id_fk",
           "tableFrom": "sync_suggestions",
-          "tableTo": "people",
           "columnsFrom": [
             "person_id"
           ],
+          "tableTo": "people",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "sync_suggestions_touch_id_touches_id_fk": {
           "name": "sync_suggestions_touch_id_touches_id_fk",
           "tableFrom": "sync_suggestions",
-          "tableTo": "touches",
           "columnsFrom": [
             "touch_id"
           ],
+          "tableTo": "touches",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {},
@@ -2770,28 +2770,28 @@
         "open_loops_person_id_people_id_fk": {
           "name": "open_loops_person_id_people_id_fk",
           "tableFrom": "open_loops",
-          "tableTo": "people",
           "columnsFrom": [
             "person_id"
           ],
+          "tableTo": "people",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "open_loops_reminder_id_reminders_id_fk": {
           "name": "open_loops_reminder_id_reminders_id_fk",
           "tableFrom": "open_loops",
-          "tableTo": "reminders",
           "columnsFrom": [
             "reminder_id"
           ],
+          "tableTo": "reminders",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {},
@@ -3158,15 +3158,15 @@
         "webhook_deliveries_webhook_id_webhooks_id_fk": {
           "name": "webhook_deliveries_webhook_id_webhooks_id_fk",
           "tableFrom": "webhook_deliveries",
-          "tableTo": "webhooks",
           "columnsFrom": [
             "webhook_id"
           ],
+          "tableTo": "webhooks",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -3320,28 +3320,28 @@
         "auto_touches_person_id_people_id_fk": {
           "name": "auto_touches_person_id_people_id_fk",
           "tableFrom": "auto_touches",
-          "tableTo": "people",
           "columnsFrom": [
             "person_id"
           ],
+          "tableTo": "people",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "auto_touches_touch_id_touches_id_fk": {
           "name": "auto_touches_touch_id_touches_id_fk",
           "tableFrom": "auto_touches",
-          "tableTo": "touches",
           "columnsFrom": [
             "touch_id"
           ],
+          "tableTo": "touches",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {
@@ -3645,15 +3645,15 @@
         "email_messages_touch_id_touches_id_fk": {
           "name": "email_messages_touch_id_touches_id_fk",
           "tableFrom": "email_messages",
-          "tableTo": "touches",
           "columnsFrom": [
             "touch_id"
           ],
+          "tableTo": "touches",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {},
@@ -3698,28 +3698,28 @@
         "email_people_email_id_email_messages_id_fk": {
           "name": "email_people_email_id_email_messages_id_fk",
           "tableFrom": "email_people",
-          "tableTo": "email_messages",
           "columnsFrom": [
             "email_id"
           ],
+          "tableTo": "email_messages",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "email_people_person_id_people_id_fk": {
           "name": "email_people_person_id_people_id_fk",
           "tableFrom": "email_people",
-          "tableTo": "people",
           "columnsFrom": [
             "person_id"
           ],
+          "tableTo": "people",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -3868,206 +3868,28 @@
         "outbox_person_id_people_id_fk": {
           "name": "outbox_person_id_people_id_fk",
           "tableFrom": "outbox",
-          "tableTo": "people",
           "columnsFrom": [
             "person_id"
           ],
+          "tableTo": "people",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "outbox_touch_id_touches_id_fk": {
           "name": "outbox_touch_id_touches_id_fk",
           "tableFrom": "outbox",
-          "tableTo": "touches",
           "columnsFrom": [
             "touch_id"
           ],
+          "tableTo": "touches",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "custom_fields": {
-      "name": "custom_fields",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'text'"
-        },
-        "options": {
-          "name": "options",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'[]'"
-        },
-        "sort": {
-          "name": "sort",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 0
-        },
-        "deleted_at": {
-          "name": "deleted_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "(cast(unixepoch('subsec') * 1000 as integer))"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "(cast(unixepoch('subsec') * 1000 as integer))"
-        }
-      },
-      "indexes": {
-        "custom_fields_name_uq": {
-          "name": "custom_fields_name_uq",
-          "columns": [
-            "\"name\" collate nocase"
-          ],
-          "isUnique": true,
-          "where": "\"custom_fields\".\"deleted_at\" is null"
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "custom_values": {
-      "name": "custom_values",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "field_id": {
-          "name": "field_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "person_id": {
-          "name": "person_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "value": {
-          "name": "value",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "(cast(unixepoch('subsec') * 1000 as integer))"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "(cast(unixepoch('subsec') * 1000 as integer))"
-        }
-      },
-      "indexes": {
-        "custom_values_person_field_uq": {
-          "name": "custom_values_person_field_uq",
-          "columns": [
-            "person_id",
-            "field_id"
-          ],
-          "isUnique": true
-        },
-        "custom_values_field_idx": {
-          "name": "custom_values_field_idx",
-          "columns": [
-            "field_id",
-            "value"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "custom_values_field_id_custom_fields_id_fk": {
-          "name": "custom_values_field_id_custom_fields_id_fk",
-          "tableFrom": "custom_values",
-          "tableTo": "custom_fields",
-          "columnsFrom": [
-            "field_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "custom_values_person_id_people_id_fk": {
-          "name": "custom_values_person_id_people_id_fk",
-          "tableFrom": "custom_values",
-          "tableTo": "people",
-          "columnsFrom": [
-            "person_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {},
@@ -4078,9 +3900,9 @@
   "views": {},
   "enums": {},
   "_meta": {
+    "columns": {},
     "schemas": {},
-    "tables": {},
-    "columns": {}
+    "tables": {}
   },
   "internal": {
     "indexes": {
@@ -4109,13 +3931,6 @@
         }
       },
       "tags_name_uq": {
-        "columns": {
-          "\"name\" collate nocase": {
-            "isExpression": true
-          }
-        }
-      },
-      "custom_fields_name_uq": {
         "columns": {
           "\"name\" collate nocase": {
             "isExpression": true

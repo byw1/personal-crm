@@ -30,10 +30,11 @@ export function searchByTerms(db: Database, terms: string[], limit = 40): Meanin
   try {
     noteRows = db.$client
       .prepare(
-        `select n.id, n.body, n.created_at as at, n.person_id as personId, s.rank as rank
-           from search_index s join notes n on n.id = s.ref_id
-          where search_index match ? and s.kind = 'note' and n.deleted_at is null
-          order by s.rank limit ?`,
+        `select n.id, n.body, n.created_at as at, n.person_id as personId, f.rank as rank
+           from search_fts f join search_index s on s.id = f.rowid
+           join notes n on s.kind = 'note' and n.id = s.ref_id
+          where search_fts match ? and n.deleted_at is null
+          order by f.rank limit ?`,
       )
       .all(fts, limit * 2) as typeof noteRows;
   } catch {
@@ -87,7 +88,7 @@ export function searchByTerms(db: Database, terms: string[], limit = 40): Meanin
     });
   }
 
-  // Touch logs aren't in the search index; a LIKE over the latest is plenty.
+  // Touch logs by plain text, newest first: recent talks answer best.
   const likeTerms = terms.slice(0, 12);
   const touchRows = db.$client
     .prepare(

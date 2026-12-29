@@ -3,6 +3,7 @@
 import { useCallback, useState } from 'react';
 import { deleteNote, pinNote } from '@/server/actions';
 import { EditNoteForm } from './forms';
+import { AttachButton, FileList, type FileView } from './files';
 import { UndoButton } from './shell/toast';
 
 /** A note with its menu: pin, edit, delete. The rendered markdown comes in as children. */
@@ -11,12 +12,14 @@ export function NoteCard({
   body,
   pinned,
   meta,
+  files,
   children,
 }: {
   id: string;
   body: string;
   pinned: boolean;
   meta: React.ReactNode;
+  files?: FileView[];
   children: React.ReactNode;
 }) {
   const [editing, setEditing] = useState(false);
@@ -41,6 +44,7 @@ export function NoteCard({
             >
               Edit
             </button>
+            <AttachButton noteId={id} />
             <UndoButton action={deleteNote.bind(null, id)} className="hover:text-red-600">
               Delete
             </UndoButton>
@@ -48,6 +52,7 @@ export function NoteCard({
         ) : null}
       </div>
       {editing ? <EditNoteForm id={id} body={body} onDone={done} /> : children}
+      {files?.length ? <FileList files={files} className="mt-2" /> : null}
     </article>
   );
 }

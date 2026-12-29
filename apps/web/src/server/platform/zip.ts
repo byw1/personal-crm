@@ -1,6 +1,7 @@
 /**
- * A minimal zip writer (stored, not compressed) for the extension download.
- * Small files, so compression isn't worth a dependency.
+ * A minimal zip writer (stored, not compressed) for the extension download
+ * and the export with files. Photos and PDFs barely shrink and the extension
+ * is tiny, so compression isn't worth a dependency.
  */
 
 const CRC_TABLE = (() => {
@@ -19,15 +20,28 @@ export function crc32(buf: Uint8Array): number {
   return (c ^ 0xffffffff) >>> 0;
 }
 
+/** The most a zip without 64-bit extensions can hold. */
+export const MAX_ZIP_BYTES = 0xffffffff;
+export const MAX_ZIP_FILES = 0xffff;
+
 /** Zip these files (path → bytes) into one buffer. */
 export function zip(files: [string, Uint8Array][]): Buffer {
-  const parts: Buffer[] = [];
+  return Buffer.concat([...zipParts(files.map(([path, data]) => [path, () => data]))]);
+}
+
+/**
+ * The same zip a piece at a time. Each file's bytes are asked for only when
+ * its turn comes, so a big export never sits in memory whole.
+ */
+export function* zipParts(files: Iterable<[string, () => Uint8Array]>): Generator<Buffer> {
   const central: Buffer[] = [];
   let offset = 0;
+  let count = 0;
   // 1 Jan 2025, 00:00, in DOS time; fixed so the same files make the same zip.
   const dosTime = 0;
   const dosDate = ((2025 - 1980) << 9) | (1 << 5) | 1;
-  for (const [path, data] of files) {
+  for (const [path, read] of files) {
+    const data = read();
     const name = Buffer.from(path, 'utf8');
     const crc = crc32(data);
     const local = Buffer.alloc(30);
@@ -42,7 +56,9 @@ export function zip(files: [string, Uint8Array][]): Buffer {
     local.writeUInt32LE(data.length, 22);
     local.writeUInt16LE(name.length, 26);
     local.writeUInt16LE(0, 28);
-    parts.push(local, name, Buffer.from(data));
+    yield local;
+    yield name;
+    yield Buffer.from(data.buffer, data.byteOffset, data.byteLength);
 
     const cen = Buffer.alloc(46);
     cen.writeUInt32LE(0x02014b50, 0);
@@ -59,13 +75,17 @@ export function zip(files: [string, Uint8Array][]): Buffer {
     cen.writeUInt32LE(offset, 42);
     central.push(cen, name);
     offset += 30 + name.length + data.length;
+    count++;
   }
-  const cenSize = central.reduce((n, b) => n + b.length, 0);
+  yield* central;
   const end = Buffer.alloc(22);
   end.writeUInt32LE(0x06054b50, 0);
-  end.writeUInt16LE(files.length, 8);
-  end.writeUInt16LE(files.length, 10);
-  end.writeUInt32LE(cenSize, 12);
+  end.writeUInt16LE(count, 8);
+  end.writeUInt16LE(count, 10);
+  end.writeUInt32LE(
+    central.reduce((n, b) => n + b.length, 0),
+    12,
+  );
   end.writeUInt32LE(offset, 16);
-  return Buffer.concat([...parts, ...central, end]);
+  yield end;
 }

@@ -14,6 +14,7 @@ import {
   updateNoteAction,
   type ActionState,
 } from '@/server/actions';
+import { NoteFiles } from './files';
 import { MentionTextarea } from './mention-textarea';
 import { PersonPicker } from './person-picker';
 import { buttonClass, chipClass, inputClass, linkButtonClass, quietButtonClass } from './ui';
@@ -100,9 +101,12 @@ export function NoteForm({ personId, companyId }: { personId?: string; companyId
       <MentionTextarea key={round} name="body" placeholder="Add a note…" />
       <ErrorText state={state} />
       <div className="flex items-center justify-between">
-        <label className="flex items-center gap-2 text-sm text-neutral-600 dark:text-neutral-400">
-          <input type="checkbox" name="pinned" /> Pin to the top
-        </label>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <label className="flex items-center gap-2 text-sm text-neutral-600 dark:text-neutral-400">
+            <input type="checkbox" name="pinned" /> Pin to the top
+          </label>
+          <NoteFiles state={state} />
+        </div>
         <SubmitButton>Save note</SubmitButton>
       </div>
     </form>

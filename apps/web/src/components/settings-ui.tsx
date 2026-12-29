@@ -1,18 +1,8 @@
-import { timeAgo } from '@crm/core/shared';
+import { formatBytes as bytes, timeAgo } from '@crm/core/shared';
 
 /** Small display helpers for the Settings pages. Server-safe. */
 
-export function formatBytes(n: number | null | undefined): string {
-  if (n === null || n === undefined) return '—';
-  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-  let i = 0;
-  let v = n;
-  while (v >= 1024 && i < units.length - 1) {
-    v /= 1024;
-    i++;
-  }
-  return `${v >= 10 || i === 0 ? Math.round(v) : v.toFixed(1)} ${units[i]}`;
-}
+export const formatBytes = (n: number | null | undefined) => (n == null ? '—' : bytes(n));
 
 export function formatDuration(sec: number): string {
   const d = Math.floor(sec / 86400);

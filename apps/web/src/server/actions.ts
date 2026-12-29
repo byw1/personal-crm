@@ -33,7 +33,7 @@ import { rememberUndo, type UndoResult } from './undo';
  * Form actions return `{ error }` for the form to show, and keep what was typed.
  */
 export type ActionState =
-  { error?: string; ok?: boolean; values?: Record<string, string> } | undefined;
+  { error?: string; ok?: boolean; id?: string; values?: Record<string, string> } | undefined;
 
 const str = (form: FormData, key: string) => String(form.get(key) ?? '').trim();
 const opt = (form: FormData, key: string) => str(form, key) || null;
@@ -332,8 +332,9 @@ const refreshSubject = (personId: string | null, companyId: string | null) => {
 export async function createNoteAction(_prev: ActionState, form: FormData): Promise<ActionState> {
   const personId = opt(form, 'personId');
   const companyId = opt(form, 'companyId');
+  let id = '';
   const res = await attempt(form, () => {
-    m.createNote(db(), {
+    id = m.createNote(db(), {
       body: String(form.get('body') ?? ''),
       personId,
       companyId,
@@ -341,7 +342,8 @@ export async function createNoteAction(_prev: ActionState, form: FormData): Prom
     });
   });
   refreshSubject(personId, companyId);
-  return res;
+  // The form attaches files to it next.
+  return res?.ok ? { ...res, id } : res;
 }
 
 export async function updateNoteAction(_prev: ActionState, form: FormData): Promise<ActionState> {

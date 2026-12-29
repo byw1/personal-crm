@@ -18,6 +18,8 @@ const IGNORED = new Set([
   'passkeys',
   // Follows the records it indexes, which count already.
   'search_index',
+  // The bytes behind `files`, which is watched.
+  'file_data',
   '__drizzle_migrations',
 ]);
 

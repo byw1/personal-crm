@@ -23,6 +23,9 @@ gives those lines a version number and shows them in Settings → Updates.
 - Search knows nicknames ("Bob" finds Robert), forgives typos ("micheal") and
   finds phone numbers however they're written.
 - Names in ⌘K appear as you type, with no wait for the server, and work offline.
+- Files and photos: add them to anyone's page or to a note, by picking or
+  dropping them. They're covered by backup and restore, and Import & export can
+  download everything in one zip.
 
 ## 0.1.1 (2026-12-25)
 

@@ -30,3 +30,4 @@ export * from './reply.js';
 export * from './texts.js';
 export * from './plan.js';
 export * from './fields.js';
+export * from './files.js';

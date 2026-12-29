@@ -9,3 +9,4 @@ export * from './messages.js';
 export * from './email.js';
 export * from './outbox.js';
 export * from './fields.js';
+export * from './files.js';

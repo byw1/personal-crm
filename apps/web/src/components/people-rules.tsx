@@ -8,7 +8,10 @@ import {
   RULE_CHOICES,
   RULE_FIELDS,
   TOUCH_WORDS,
+  blankCustomRule,
   blankRule,
+  customOps,
+  customValue,
   encodeRules,
   needsValue,
   opsOf,
@@ -16,6 +19,7 @@ import {
   touchValue,
   type PeopleRules,
   type Rule,
+  type RuleCustomField,
   type RuleField,
   type RuleNames,
   type RuleOp,
@@ -91,7 +95,12 @@ export function RulesBuilder({
     }));
   const inner = rules.match === 'all' ? 'or' : 'and';
   const outer = rules.match === 'all' ? 'and' : 'or';
-  const fresh = (field: RuleField) => blankRule(field, names.circles[0]?.id, names.tags[0]?.id);
+  const fresh = (field: RuleField, customId?: string) => {
+    const custom = names.fields.find((f) => f.id === customId);
+    return custom
+      ? blankCustomRule(custom)
+      : blankRule(field === 'custom' ? 'city' : field, names.circles[0]?.id, names.tags[0]?.id);
+  };
 
   return (
     <form
@@ -171,7 +180,10 @@ export function RulesBuilder({
             <button
               type="button"
               className={linkButtonClass}
-              onClick={() => setGroup(g, [...group, fresh(group.at(-1)!.field)])}
+              onClick={() => {
+                const last = group.at(-1)!;
+                setGroup(g, [...group, fresh(last.field, customValue(last.value).fieldId)]);
+              }}
             >
               + {inner}…
             </button>
@@ -218,11 +230,14 @@ function RuleRow({
   rule: Rule;
   names: RuleNames;
   cityList: string;
-  fresh: (field: RuleField) => Rule;
+  fresh: (field: RuleField, customId?: string) => Rule;
   onChange: (rule: Rule) => void;
 }) {
   const shape = shapeOf(rule.field);
-  const label = RULE_FIELDS[rule.field].label;
+  const own = shape === 'custom' ? customValue(rule.value) : null;
+  const ownField = names.fields.find((f) => f.id === own?.fieldId);
+  const label = own ? (ownField?.name ?? 'Deleted field') : RULE_FIELDS[rule.field].label;
+  const ops = own ? customOps(ownField?.kind) : opsOf(rule.field);
   const value = (v: string) => onChange({ ...rule, value: v });
   const pick = (options: [string, string][]) => (
     <select
@@ -260,7 +275,7 @@ function RuleRow({
       value={rule.op}
       onChange={(e) => onChange({ ...rule, op: e.target.value as RuleOp })}
     >
-      {Object.entries(opsOf(rule.field)).map(([k, text]) => (
+      {Object.entries(ops).map(([k, text]) => (
         <option key={k} value={k}>
           {text}
         </option>
@@ -273,14 +288,31 @@ function RuleRow({
       <select
         aria-label="What to look at"
         className={select}
-        value={rule.field}
-        onChange={(e) => onChange(fresh(e.target.value as RuleField))}
+        value={own ? `custom:${own.fieldId}` : rule.field}
+        onChange={(e) => {
+          const [field, customId] = e.target.value.split(':');
+          onChange(fresh(field as RuleField, customId));
+        }}
       >
-        {Object.entries(RULE_FIELDS).map(([k, f]) => (
-          <option key={k} value={k}>
-            {f.label}
-          </option>
-        ))}
+        {Object.entries(RULE_FIELDS)
+          .filter(([k]) => k !== 'custom')
+          .map(([k, f]) => (
+            <option key={k} value={k}>
+              {f.label}
+            </option>
+          ))}
+        {names.fields.length || own ? (
+          <optgroup label={RULE_FIELDS.custom.label}>
+            {names.fields.map((f) => (
+              <option key={f.id} value={`custom:${f.id}`}>
+                {f.name}
+              </option>
+            ))}
+            {own && !ownField ? (
+              <option value={`custom:${own.fieldId}`}>Deleted field</option>
+            ) : null}
+          </optgroup>
+        ) : null}
       </select>
       {shape === 'touch' ? (
         <>
@@ -304,7 +336,14 @@ function RuleRow({
       ) : (
         <>
           {op}
-          {!needsValue(rule) ? null : shape === 'words' ? (
+          {!needsValue(rule) ? null : own ? (
+            <CustomValueInput
+              label={label}
+              field={ownField}
+              value={own.text}
+              onChange={(v) => value(`${own.fieldId}:${v}`)}
+            />
+          ) : shape === 'words' ? (
             <input
               required
               aria-label={label}
@@ -334,5 +373,51 @@ function RuleRow({
         </>
       )}
     </>
+  );
+}
+
+/** What to compare one of your own fields with. */
+function CustomValueInput({
+  label,
+  field,
+  value,
+  onChange,
+}: {
+  label: string;
+  field: RuleCustomField | undefined;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  if (field?.kind === 'choice' || field?.kind === 'yesno') {
+    const options = field.kind === 'yesno' ? ['yes', 'no'] : field.options;
+    // A choice taken off the list since stays visible, so the rule reads as it works.
+    const shown = !value || options.includes(value) ? options : [...options, value];
+    return (
+      <select
+        aria-label={label}
+        className={select}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      >
+        {shown.map((o) => (
+          <option key={o} value={o}>
+            {field.kind === 'yesno' ? (o === 'yes' ? 'Yes' : 'No') : o}
+          </option>
+        ))}
+      </select>
+    );
+  }
+  const type = field?.kind === 'number' ? 'number' : field?.kind === 'date' ? 'date' : 'text';
+  return (
+    <input
+      required
+      type={type}
+      step={type === 'number' ? 'any' : undefined}
+      aria-label={label}
+      className={`${inline} ${type === 'number' ? 'w-28' : 'w-44'}`}
+      value={value}
+      maxLength={type === 'text' ? 100 : undefined}
+      onChange={(e) => onChange(e.target.value)}
+    />
   );
 }

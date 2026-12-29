@@ -7,12 +7,15 @@
  * is in `server/model/people-rules.ts`.
  */
 
-export type RuleOp = 'is' | 'not' | 'filled' | 'empty' | 'in' | 'notin' | 'never';
+import { formatFieldValue, type FieldKind } from '@crm/core/shared';
+
+export type RuleOp =
+  'is' | 'not' | 'filled' | 'empty' | 'in' | 'notin' | 'never' | 'atleast' | 'atmost';
 
 export interface Rule {
   field: RuleField;
   op: RuleOp;
-  /** Text, an id, a number of days, or `kind:days` for a touch. */
+  /** Text, an id, a number of days, `kind:days` for a touch, or `fieldId:value` for a custom field. */
   value: string;
 }
 
@@ -21,7 +24,7 @@ export interface PeopleRules {
   groups: Rule[][];
 }
 
-type Shape = 'words' | 'circle' | 'tag' | 'choice' | 'flag' | 'touch' | 'days';
+type Shape = 'words' | 'circle' | 'tag' | 'choice' | 'flag' | 'touch' | 'days' | 'custom';
 
 export const RULE_FIELDS = {
   city: {
@@ -70,6 +73,19 @@ export const RULE_FIELDS = {
     shape: 'words',
     ops: { is: 'mentions', not: 'doesn’t mention' },
   },
+  /** Any of your own fields. Which comparisons make sense depends on its kind: `customOps`. */
+  custom: {
+    label: 'Your fields',
+    shape: 'custom',
+    ops: {
+      is: 'is',
+      not: 'is not',
+      atleast: 'is at least',
+      atmost: 'is at most',
+      filled: 'is filled in',
+      empty: 'is empty',
+    },
+  },
 } as const satisfies Record<
   string,
   { label: string; shape: Shape; ops: Partial<Record<RuleOp, string>> }
@@ -99,6 +115,46 @@ export const TOUCH_WORDS: Record<string, string> = {
   social: 'messaged on social',
 };
 
+export interface RuleCustomField {
+  id: string;
+  name: string;
+  kind: FieldKind;
+  options: string[];
+}
+
+const FILLED = { filled: 'is filled in', empty: 'is empty' };
+const SAME = { is: 'is', not: 'is not' };
+
+/** How a custom field of this kind can be compared, in words. */
+export function customOps(kind: FieldKind | undefined): Partial<Record<RuleOp, string>> {
+  switch (kind) {
+    case 'number':
+      return { ...SAME, atleast: 'is at least', atmost: 'is at most', ...FILLED };
+    case 'date':
+      return { atleast: 'is on or after', atmost: 'is on or before', is: 'is', ...FILLED };
+    case 'choice':
+    case 'yesno':
+      return { ...SAME, ...FILLED };
+    default:
+      return { is: 'includes', not: 'doesn’t include', ...FILLED };
+  }
+}
+
+/** A new rule on one of your own fields. */
+export function blankCustomRule(field: RuleCustomField): Rule {
+  const first =
+    field.kind === 'choice' ? (field.options[0] ?? '') : field.kind === 'yesno' ? 'yes' : '';
+  const op = Object.keys(customOps(field.kind))[0] as RuleOp;
+  return { field: 'custom', op, value: `${field.id}:${first}` };
+}
+
+export function customValue(value: string): { fieldId: string; text: string } {
+  const at = value.indexOf(':');
+  return at < 0
+    ? { fieldId: value, text: '' }
+    : { fieldId: value.slice(0, at), text: value.slice(at + 1) };
+}
+
 const MAX_GROUPS = 12;
 const MAX_IN_GROUP = 12;
 const MAX_DAYS = 3650;
@@ -119,6 +175,7 @@ export function blankRule(field: RuleField, circleId = 'none', tagId = ''): Rule
     flag: '',
     touch: 'text:60',
     days: '30',
+    custom: '',
   }[shapeOf(field)];
   return { field, op, value };
 }
@@ -137,6 +194,13 @@ function cleanRule(raw: unknown): Rule | null {
   if (typeof field !== 'string' || !Object.hasOwn(RULE_FIELDS, field)) return null;
   const rule = { field: field as RuleField, op: op as RuleOp, value: String(v ?? '').trim() };
   if (typeof op !== 'string' || !Object.hasOwn(opsOf(rule.field), op)) return null;
+  if (rule.field === 'custom') {
+    const { fieldId, text } = customValue(rule.value);
+    if (!/^[\w-]{1,64}$/.test(fieldId)) return null;
+    if (!needsValue(rule)) return { ...rule, value: `${fieldId}:` };
+    const v = text.trim().slice(0, 100);
+    return v ? { ...rule, value: `${fieldId}:${v}` } : null;
+  }
   if (!needsValue(rule)) return { ...rule, value: '' };
   switch (shapeOf(rule.field)) {
     case 'touch': {
@@ -191,11 +255,26 @@ export function encodeRules(rules: PeopleRules): string {
 export interface RuleNames {
   circles: { id: string; name: string }[];
   tags: { id: string; name: string }[];
+  fields: RuleCustomField[];
 }
 
 const daysText = (n: number | string) => `${n} day${Number(n) === 1 ? '' : 's'}`;
 
+function describeCustom(r: Rule, names: RuleNames): string {
+  const { fieldId, text } = customValue(r.value);
+  const field = names.fields.find((f) => f.id === fieldId);
+  const name = field?.name ?? 'deleted field';
+  if (r.op === 'filled') return `${name} filled in`;
+  if (r.op === 'empty') return `no ${name}`;
+  const kind = field?.kind ?? 'text';
+  const words = customOps(kind)[r.op] ?? RULE_FIELDS.custom.ops[r.op as 'is'];
+  return kind === 'text' || kind === 'link'
+    ? `${name} ${words} “${text}”`
+    : `${name} ${words} ${formatFieldValue(kind, text)}`;
+}
+
 function describeRule(r: Rule, names: RuleNames): string {
+  if (r.field === 'custom') return describeCustom(r, names);
   const no = r.op === 'not' ? 'not ' : '';
   const label = RULE_FIELDS[r.field].label.toLowerCase();
   if (r.op === 'filled') return `${label} filled in`;

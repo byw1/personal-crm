@@ -73,7 +73,9 @@ it from the address), and then it can be saved in lists too.
 And/or rules are the `rules` key: groups of rules, joined one way inside a
 group and the other way between them (`lib/people-rules.ts`). To add a field,
 give it an entry in `RULE_FIELDS`, words in `describeRule`, and a yes/no
-question in SQL in `server/model/people-rules.ts`. "Not" is always the exact
+question in SQL in `server/model/people-rules.ts`. Custom
+fields are all one rule field, `custom`, with `fieldId:value` as its value;
+`customOps` says how each kind compares. "Not" is always the exact
 opposite, so someone with no city counts as not in Austin.
 
 ## Unsaved drafts

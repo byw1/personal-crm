@@ -3,6 +3,7 @@ import { LoadSampleButton } from '@/components/onboarding';
 import { personListRow } from '@/lib/person-row';
 import { allCircles, allTags, cityCounts, filterFromQuery, pagePeople } from '@/server/people';
 import { db } from '@/server/db';
+import { listFields } from '@/server/model/fields';
 import { allSmartLists } from '@/server/model/smart-lists';
 import { cleanPeopleQuery, isFiltered, peopleHref, type PeopleQuery } from '@/lib/people-query';
 import {
@@ -57,6 +58,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Searc
   const names = {
     circles: circles.map((c) => ({ id: c.id, name: c.name })),
     tags: tags.map((t) => ({ id: t.id, name: t.name })),
+    fields: listFields(db()).map(({ id, name, kind, options }) => ({ id, name, kind, options })),
   };
   const lists = allSmartLists(db());
   const dupes = duplicateCount(db());

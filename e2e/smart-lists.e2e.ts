@@ -48,3 +48,27 @@ test('build a list with and/or rules, save it, then change it', async ({ page })
   await page.goto('/lists');
   await expect(page.getByRole('link', { name: new RegExp(`^Texas ${tag} ?1$`) })).toBeVisible();
 });
+
+test('a rule can use a custom field', async ({ page }) => {
+  const name = uniqueName('Vera');
+  const field = `Diet ${name.last}`;
+  await addPerson(page, name);
+  const details = page.locator('#details');
+  await details.getByRole('button', { name: '+ Add a detail' }).click();
+  const which = details.getByLabel('Which detail');
+  if (await which.count()) await which.selectOption({ label: 'New field…' });
+  await details.getByLabel('Field name').fill(field);
+  await details.getByLabel('Kind').selectOption({ label: 'Text' });
+  await details.getByLabel('Value').fill('Vegan');
+  await details.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(details.getByText('Vegan')).toBeVisible();
+
+  await page.goto('/people?edit=1');
+  const form = page.getByRole('form', { name: 'Rules' });
+  await form.getByLabel('What to look at').selectOption({ label: field });
+  await form.getByRole('textbox', { name: field, exact: true }).fill('vegan');
+  await expectNoSideScroll(page);
+  await form.getByRole('button', { name: 'Show 1 person' }).click();
+  await expect(page.getByText(`${field} includes “vegan”`)).toBeVisible();
+  await expect(page.getByRole('main').getByText(name.full).first()).toBeVisible();
+});

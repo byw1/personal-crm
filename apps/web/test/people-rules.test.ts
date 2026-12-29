@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import {
   createDb,
+  customFields,
   eq,
   importantDates,
   openSqlite,
@@ -30,6 +31,7 @@ let db: Database;
 vi.mock('../src/server/db', () => ({ db: () => db }));
 
 const { filterFromQuery, pagePeople } = await import('../src/server/people');
+const { createField, setFieldValue } = await import('../src/server/model/fields');
 const m = await import('../src/server/model/mutations');
 
 const migrationsFolder = join(
@@ -82,7 +84,24 @@ describe('rules in the address', () => {
     const names = {
       circles: [{ id: 'c1', name: 'Close' }],
       tags: [{ id: 't1', name: 'climbing' }],
+      fields: [
+        { id: 'f1', name: 'Diet', kind: 'choice' as const, options: ['Vegan'] },
+        { id: 'f2', name: 'Met on', kind: 'date' as const, options: [] },
+      ],
     };
+    expect(
+      describeRules(
+        {
+          match: 'all',
+          groups: [
+            [r('custom', 'is', 'f1:Vegan')],
+            [r('custom', 'atleast', 'f2:2026-01-03')],
+            [r('custom', 'empty', 'gone:')],
+          ],
+        },
+        names,
+      ),
+    ).toBe('Diet is Vegan, and Met on is on or after January 3, 2026, and no deleted field');
     expect(
       describeRules(
         {
@@ -162,9 +181,51 @@ describe('finding people by rules', () => {
     expect(find('all', [r('added', 'notin', '30')])).toEqual(['Ann']);
   });
 
+  it('compares custom fields by their kind', () => {
+    const ann = m.createPerson(db, { firstName: 'Ann' });
+    const bob = m.createPerson(db, { firstName: 'Bob' });
+    m.createPerson(db, { firstName: 'Cat' });
+    const field = (name: string, kind: string, a: string, b: string, options?: string[]) => {
+      const id = createField(db, { name, kind, options });
+      setFieldValue(db, ann, id, a);
+      setFieldValue(db, bob, id, b);
+      return id;
+    };
+    const size = field('Size', 'number', '9', '10');
+    const met = field('Met on', 'date', '2025-05-01', '2026-05-01');
+    const diet = field('Diet', 'choice', 'Vegan', 'Halal', ['Vegan', 'Halal']);
+    const kids = field('Kids', 'yesno', 'yes', 'no');
+    const school = field('School', 'text', 'Rice: 50%', 'Baylor');
+    const own = (op: RuleOp, id: string, text = '') =>
+      find('all', [r('custom', op, `${id}:${text}`)]);
+
+    // As numbers: as text, "9" would sort after "10".
+    expect(own('atleast', size, '10')).toEqual(['Bob']);
+    expect(own('atmost', size, '9.5')).toEqual(['Ann']);
+    expect(own('is', size, '9.0')).toEqual(['Ann']);
+    expect(own('is', size, 'big')).toEqual([]);
+    expect(own('atleast', met, '2026-01-01')).toEqual(['Bob']);
+    expect(own('atmost', met, '2025-05-01')).toEqual(['Ann']);
+    expect(own('is', diet, 'Vegan')).toEqual(['Ann']);
+    expect(own('not', diet, 'Vegan')).toEqual(['Bob', 'Cat']);
+    expect(own('is', kids, 'no')).toEqual(['Bob']);
+    expect(own('is', school, 'rice: 50%')).toEqual(['Ann']);
+    expect(own('is', school, '%')).toEqual(['Ann']);
+    expect(own('filled', school)).toEqual(['Ann', 'Bob']);
+    expect(own('empty', school)).toEqual(['Cat']);
+
+    db.update(customFields).set({ deletedAt: new Date() }).where(eq(customFields.id, diet)).run();
+    expect(own('is', diet, 'Vegan')).toEqual([]);
+    expect(own('filled', diet)).toEqual([]);
+    expect(parseRules('["all",[["custom","is","no value:"]]]')).toBeNull();
+    expect(parseRules(`["all",[["custom","is","${diet}: "]]]`)).toBeNull();
+  });
+
   it('runs every field with every comparison', () => {
     m.createPerson(db, { firstName: 'Ann' });
     for (const field of Object.keys(RULE_FIELDS) as RuleField[]) {
+      // Needs a field to exist; it has its own test above.
+      if (field === 'custom') continue;
       const base = blankRule(field, 'cir_inner', 'tag_x');
       const ops = Object.keys(opsOf(field)) as RuleOp[];
       const sizes = ops.map(

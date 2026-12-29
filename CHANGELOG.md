@@ -6,6 +6,8 @@ gives those lines a version number and shows them in Settings → Updates.
 
 ## Unreleased
 
+- Safer packages: every package with a known security hole is updated, including
+  the ones that read incoming email. GitHub now checks for new ones every week.
 - Custom fields: keep any detail you like about people (diet, shirt size, kids'
   school) as text, a number, a date, a link, a list to pick from or yes/no. Add
   them on anyone's page; manage them in Settings → Fields. They're in exports,
@@ -23,6 +25,15 @@ gives those lines a version number and shows them in Settings → Updates.
 - Search knows nicknames ("Bob" finds Robert), forgives typos ("micheal") and
   finds phone numbers however they're written.
 - Names in ⌘K appear as you type, with no wait for the server, and work offline.
+- Change your password in Settings → Sign-in. Forgot it? The sign-in page takes
+  a recovery code: from the ten you can save ahead of time, by email, or from
+  the Mac app's menu (Reset Password…).
+- A security log of sign-ins, wrong passwords, key use and exports, and an alert
+  asking "Was this you?" when a new device signs in.
+- API keys can expire, 90 days by default, with a reminder a week before and a
+  Renew button. Keys you already have keep working and never expire.
+- Make someone private to hide them from every key: the API, Claude, webhooks,
+  the browser extension, the iOS Shortcut and Comms.
 - Files and photos: add them to anyone's page or to a note, by picking or
   dropping them. They're covered by backup and restore, and Import & export can
   download everything in one zip.

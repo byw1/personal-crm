@@ -14,12 +14,14 @@ import {
   type RegistrationResponseJSON,
 } from '@simplewebauthn/server';
 import { BRAND } from '@crm/brand';
-import { defaultPasskeyName } from '@crm/core';
+import { defaultPasskeyName, deviceLabel } from '@crm/core';
 import { db } from './db';
 import * as pk from './model/passkeys';
-import { revokeOtherSessions, revokeSession } from './model/sessions';
+import { listSessions, revokeOtherSessions, revokeSession } from './model/sessions';
 import { requestPasskeyContext, safeNext, SKIP_OFFER_COOKIE } from './passkey-context';
 import { clientKey, signInLimiter, waitMessage } from './rate-limit';
+import { passwordProblem, setPassword } from './password';
+import { noteSecurity } from './security-context';
 import { createSession, currentSessionId, isHttps, requireUser } from './session';
 
 const SKIP_OFFER_SECONDS = 90 * 24 * 60 * 60;
@@ -65,10 +67,11 @@ export async function passkeyLoginOptions(): Promise<
   return { ok: true, options };
 }
 
-export async function passkeyLogin(
-  response: AuthenticationResponseJSON,
-  remember: boolean,
-): Promise<{ ok: true } | (Fail & { unknownCredential?: { id: string; rpId: string } })> {
+type Verified =
+  { ok: true; userId: string } | (Fail & { unknownCredential?: { id: string; rpId: string } });
+
+/** Check a signed passkey challenge, inside the sign-in limits. */
+async function verifyPasskey(response: AuthenticationResponseJSON): Promise<Verified> {
   const ctx = await requestPasskeyContext();
   if (!ctx.supported) return fail(ctx.reason);
 
@@ -105,6 +108,7 @@ export async function passkeyLogin(
     });
     if (!verified) {
       signInLimiter.fail(client);
+      await noteSecurity({ kind: 'sign_in_failed', detail: 'Passkey' });
       return fail('That passkey didn’t check out. Try again.');
     }
     pk.markPasskeyUsed(db(), key.id, {
@@ -114,11 +118,36 @@ export async function passkeyLogin(
   } catch (e) {
     console.warn('[passkeys] sign-in failed:', (e as Error).message);
     signInLimiter.fail(client);
+    await noteSecurity({ kind: 'sign_in_failed', detail: 'Passkey' });
     return fail('That passkey didn’t check out. Try again.');
   }
 
   signInLimiter.succeed(client);
-  await createSession(key.userId, { remember, method: 'passkey' });
+  return { ok: true, userId: key.userId };
+}
+
+export async function passkeyLogin(
+  response: AuthenticationResponseJSON,
+  remember: boolean,
+): Promise<{ ok: true } | (Fail & { unknownCredential?: { id: string; rpId: string } })> {
+  const result = await verifyPasskey(response);
+  if (!result.ok) return result;
+  await createSession(result.userId, { remember, method: 'passkey' });
+  return { ok: true };
+}
+
+/** A new password without the old one, proven with a passkey just now. */
+export async function changePasswordWithPasskey(
+  response: AuthenticationResponseJSON,
+  password: string,
+): Promise<{ ok: true } | Fail> {
+  const user = await requireUser();
+  const problem = passwordProblem(password);
+  if (problem) return fail(problem);
+  const result = await verifyPasskey(response);
+  if (!result.ok) return fail(result.error);
+  if (result.userId !== user.id) return fail('That passkey is for another account.');
+  await setPassword(user.id, password);
   return { ok: true };
 }
 
@@ -192,6 +221,7 @@ export async function passkeyRegister(
       backedUp: credentialBackedUp,
       name,
     });
+    await noteSecurity({ kind: 'passkey_added', detail: name });
     revalidatePath('/settings/sign-in');
     return { ok: true, name };
   } catch (e) {
@@ -210,14 +240,21 @@ export async function renamePasskeyAction(form: FormData): Promise<void> {
 
 export async function deletePasskeyAction(form: FormData): Promise<void> {
   const user = await requireUser();
-  pk.deletePasskey(db(), user.id, String(form.get('id') ?? ''));
+  const id = String(form.get('id') ?? '');
+  const name = pk.listPasskeys(db(), user.id).find((k) => k.id === id)?.name;
+  if (pk.deletePasskey(db(), user.id, id)) {
+    await noteSecurity({ kind: 'passkey_removed', detail: name });
+  }
   revalidatePath('/settings/sign-in');
 }
 
 export async function signOutDeviceAction(form: FormData): Promise<void> {
   const user = await requireUser();
   const id = String(form.get('id') ?? '');
-  revokeSession(db(), user.id, id);
+  const device = listSessions(db(), user.id).find((s) => s.id === id);
+  if (revokeSession(db(), user.id, id)) {
+    await noteSecurity({ kind: 'device_signed_out', detail: deviceLabel(device?.userAgent) });
+  }
   if (id === (await currentSessionId())) redirect('/login');
   revalidatePath('/settings/sign-in');
 }
@@ -225,7 +262,13 @@ export async function signOutDeviceAction(form: FormData): Promise<void> {
 export async function signOutOtherDevicesAction(): Promise<void> {
   const user = await requireUser();
   const keep = await currentSessionId();
-  if (keep) revokeOtherSessions(db(), user.id, keep);
+  const n = keep ? revokeOtherSessions(db(), user.id, keep) : 0;
+  if (n) {
+    await noteSecurity({
+      kind: 'device_signed_out',
+      detail: n === 1 ? '1 other device' : `${n} other devices`,
+    });
+  }
   revalidatePath('/settings/sign-in');
 }
 

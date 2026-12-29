@@ -40,6 +40,14 @@ export const GLOBAL_COMMANDS: Command[] = [
     keywords: ['add', 'organization', 'create'],
   },
   {
+    id: 'search:all',
+    title: 'Search everything',
+    group: 'Go to',
+    href: '/search',
+    keywords: ['find', 'notes', 'calls', 'meetings', 'emails', 'reminders'],
+    order: 60,
+  },
+  {
     id: 'people:due',
     title: 'Who’s due for a check-in',
     group: 'Lists',

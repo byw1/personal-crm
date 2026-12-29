@@ -17,7 +17,14 @@ export { APP_VERSION, PACKAGE_VERSION, compareVersions } from './version.js';
 export { upgradeStatus, type UpgradeStatus } from './status.js';
 export { EXPECTED_MIGRATION_COUNT } from './migrations-meta.js';
 export { enqueueJob, claimJob, completeJob, failJob, type ClaimedJob } from './jobs.js';
-export { searchIndex, type SearchHit } from './search.js';
+export {
+  searchIndex,
+  SEARCH_KINDS,
+  type SearchHit,
+  type SearchKind,
+  type SearchOptions,
+} from './search.js';
+export { nameVariants, type NameMatch } from './names.js';
 export * as tables from './schema/index.js';
 export * from './schema/index.js';
 

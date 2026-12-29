@@ -1,8 +1,5 @@
 import { getDb } from '@crm/db';
 import { todayIn } from '@crm/core';
-import { ensureAppSecret, type Database } from '@crm/db';
-import { anthropicComplete, type Complete } from '../ai/client';
-import { aiReady, getAiSettings, readApiKey } from '../ai/settings';
 import { lastNightly, nightlyPass } from '../model/nightly';
 
 /**
@@ -16,7 +13,7 @@ const g = globalThis as typeof globalThis & {
   __crmNightlyBusy?: boolean;
 };
 
-export async function nightlyNow(force = false): Promise<void> {
+export function nightlyNow(force = false): void {
   if (g.__crmNightlyBusy) return;
   g.__crmNightlyBusy = true;
   try {
@@ -25,8 +22,7 @@ export async function nightlyNow(force = false): Promise<void> {
     const today = todayIn();
     const last = lastNightly(db);
     if (!force && (now.getHours() < 3 || last?.day === today)) return;
-    const complete = loopsCompleter(db);
-    await nightlyPass(db, now, today, complete);
+    nightlyPass(db, now, today);
   } catch (err) {
     console.error('[nightly] pass failed:', err);
   } finally {
@@ -34,16 +30,9 @@ export async function nightlyNow(force = false): Promise<void> {
   }
 }
 
-/** Claude for the open-loops pass, when that feature is on (same gate as completerFor). */
-function loopsCompleter(db: Database): Complete | null {
-  if (!aiReady(db, 'loops')) return null;
-  const key = readApiKey(db, process.env.APP_SECRET || ensureAppSecret());
-  return key ? anthropicComplete(key, getAiSettings(db).model) : null;
-}
-
 export function startNightlySchedule(): void {
   if (g.__crmNightlyTimer || process.env.CRM_NIGHTLY === '0') return;
-  g.__crmNightlyTimer = setInterval(() => void nightlyNow(), 10 * 60_000);
+  g.__crmNightlyTimer = setInterval(() => nightlyNow(), 10 * 60_000);
   g.__crmNightlyTimer.unref?.();
-  setTimeout(() => void nightlyNow(), 60_000).unref?.();
+  setTimeout(() => nightlyNow(), 60_000).unref?.();
 }

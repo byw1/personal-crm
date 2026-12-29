@@ -36,8 +36,6 @@ import { looseSearch } from '../src/server/model/meaning';
 import { lastNightly, nightlyPass } from '../src/server/model/nightly';
 import { loopSettings, saveLoopSettings } from '../src/server/model/loop-settings';
 import { duePeople } from '../src/server/model/today';
-import type { Complete, CompleteRequest } from '../src/server/ai/client';
-import { aiAct, findLoopsWithClaude, rerankMeaning, widenQuestion } from '../src/server/ai/smart';
 
 const migrationsFolder = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -59,15 +57,6 @@ beforeEach(async () => {
 const NOW = new Date('2026-12-16T12:00:00');
 const TODAY = todayIn(undefined, NOW);
 const DAY = 864e5;
-
-function fake(answer: unknown) {
-  const calls: CompleteRequest[] = [];
-  const complete: Complete = async (req) => {
-    calls.push(req);
-    return typeof answer === 'string' ? answer : JSON.stringify(answer);
-  };
-  return { complete, calls };
-}
 
 const person = (firstName: string, extra: Partial<m.NewPersonInput> = {}) =>
   m.createPerson(db, { firstName, ...extra });
@@ -119,36 +108,6 @@ describe('open loops', () => {
     expect(listOpenLoops(db)[0]).toMatchObject({ title: 'Book the cabin for March' });
     m.mergePeople(db, a, b, {});
     expect(db.select().from(openLoops).get()?.personId).toBe(a);
-  });
-
-  it('keeps Claude’s finds only for entries it was shown', async () => {
-    const { complete } = fake({
-      loops: [
-        { source: 1, title: 'Send Sarah the recruiter’s email', quote: 'asked for', dueOn: null },
-        { source: 9, title: 'Made up', quote: 'x', dueOn: null },
-      ],
-    });
-    const found = await findLoopsWithClaude(
-      complete,
-      [
-        {
-          kind: 'note',
-          id: 'note_1',
-          personId: null,
-          about: 'Sarah',
-          text: 'She asked for my recruiter’s email',
-          at: NOW,
-        },
-      ],
-      TODAY,
-    );
-    expect(found).toEqual([
-      expect.objectContaining({
-        sourceId: 'note_1',
-        title: 'Send Sarah the recruiter’s email',
-        foundBy: 'ai',
-      }),
-    ]);
   });
 });
 
@@ -292,39 +251,6 @@ describe('⌘K commands', () => {
     moved.undo();
     expect(db.select().from(people).where(eq(people.id, a)).get()?.circleId).toBe('cir_network');
   });
-
-  it('checks Claude’s reading against the names the CRM has', async () => {
-    person('Ana', { circleId: 'cir_network', company: 'Stripe' });
-    const v = actVocabulary(db);
-    const base = {
-      understood: true,
-      verb: 'snooze',
-      target: {
-        circle: 'network',
-        company: null,
-        city: null,
-        tag: null,
-        list: null,
-        due: false,
-        starred: false,
-        neverTouched: false,
-      },
-      until: '2027-01-04',
-      tag: null,
-      circle: null,
-      cadence: null,
-    };
-    expect(
-      await aiAct(fake(base).complete, 'hush my network folks till after new year', TODAY, v),
-    ).toEqual({
-      verb: 'snooze',
-      target: { circle: 'Network' },
-      until: '2027-01-04',
-    });
-    const unknown = { ...base, target: { ...base.target, circle: 'Board' } };
-    expect(await aiAct(fake(unknown).complete, 'x', TODAY, v)).toBeNull();
-    expect(await aiAct(fake({ ...base, understood: false }).complete, 'x', TODAY, v)).toBeNull();
-  });
 });
 
 describe('search by meaning', () => {
@@ -342,27 +268,6 @@ describe('search by meaning', () => {
     expect(hits.map((h) => h.people[0]!.name).sort()).toEqual(['Ana', 'Ben']);
     expect(hits.every((h) => !h.text.includes('climbing'))).toBe(true);
   });
-
-  it('keeps only real entries from Claude’s reranking', async () => {
-    const a = person('Ana');
-    m.createNote(db, { personId: a, body: 'Might quit soon.' });
-    const hits = looseSearch(db, 'quit');
-    const out = await rerankMeaning(
-      fake({
-        matches: [
-          { entry: 1, why: 'Said she might quit' },
-          { entry: 7, why: 'nope' },
-        ],
-      }).complete,
-      'who might quit?',
-      hits,
-    );
-    expect(out).toHaveLength(1);
-    expect(out[0]).toMatchObject({ why: 'Said she might quit' });
-    const { complete, calls } = fake({ terms: ['Quit', 'new job', '"x"*'] });
-    expect(await widenQuestion(complete, 'who might quit?')).toEqual(['quit', 'new job']);
-    expect(calls[0]!.prompt).toBe('who might quit?');
-  });
 });
 
 describe('nightly pass', () => {
@@ -371,18 +276,8 @@ describe('nightly pass', () => {
     m.createNote(db, { personId: p, body: 'I will call her back about the job.' });
     saveLoopSettings(db, { autoEvenOut: true, perDay: 1 });
     expect(loopSettings(db)).toMatchObject({ perDay: 1, autoEvenOut: true, nightlyCleanup: true });
-    const { complete } = fake({ loops: [] });
-    const s = await nightlyPass(db, NOW, TODAY, complete);
-    expect(s).toMatchObject({ cleaned: 1, loops: 1, aiLoops: 0, evenedOut: 0, day: TODAY });
+    const s = nightlyPass(db, NOW, TODAY);
+    expect(s).toMatchObject({ cleaned: 1, loops: 1, evenedOut: 0, day: TODAY });
     expect(lastNightly(db)?.day).toBe(TODAY);
-  });
-
-  it('carries on when Claude fails', async () => {
-    const complete: Complete = async () => {
-      throw new Error('offline');
-    };
-    m.createNote(db, { personId: person('Ana'), body: 'She asked for the recruiter’s email.' });
-    const s = await nightlyPass(db, NOW, TODAY, complete);
-    expect(s.aiError).toBe('offline');
   });
 });

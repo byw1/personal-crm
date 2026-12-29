@@ -16,6 +16,8 @@ works on its own or next to [Comms](https://github.com/shifulaboratories/comms).
 - **Person pages** with notes and @mentions, jobs, how you met, dates,
   relationships and things to talk about next time.
 - **⌘K** for everything, keyboard shortcuts, a weekly review, smart lists.
+- **Your own Claude** can plan your week, draft texts and tidy up. One click to
+  connect, no API key, and it never sends anything. → [Claude](docs/claude.md)
 - **Import** from Apple Contacts, Google and LinkedIn; export everything.
 - **A Mac app** with nightly backups, one-click restore and updates, phone
   access over Tailscale, passkeys, and iPhone Shortcuts for Siri.

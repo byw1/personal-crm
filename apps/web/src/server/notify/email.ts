@@ -61,6 +61,24 @@ export async function sendEmail(
 const esc = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
+/** A short message about the account: a new device, a reset code. */
+export function alertEmail(
+  a: { title: string; body: string; url?: string },
+  base: string | null,
+): EmailMessage {
+  const link = base && a.url ? `${base}${a.url}` : null;
+  return {
+    subject: a.title,
+    text: [a.body, link ? `\nOpen: ${link}` : ''].join('\n').trim(),
+    html: `<!doctype html><html><body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#171717;max-width:560px;margin:0 auto;padding:24px">
+<p style="color:#737373;font-size:13px;margin:0 0 4px">${esc(BRAND.name)}</p>
+<h1 style="font-size:20px;margin:0 0 16px">${esc(a.title)}</h1>
+<p style="white-space:pre-line">${esc(a.body)}</p>
+${link ? `<p style="margin-top:28px"><a href="${esc(link)}" style="background:#171717;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none">Open ${esc(BRAND.name)}</a></p>` : ''}
+</body></html>`,
+  };
+}
+
 /**
  * The digest as an email. `links` gives the buttons under each line (Done,
  * Snooze, Text); `replies` adds a line saying you can answer it.

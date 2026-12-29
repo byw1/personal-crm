@@ -21,6 +21,14 @@ import {
   touches,
   type Database,
 } from '@crm/db';
+import { firstBy, groupBy } from '@/lib/group';
+import {
+  visibleNote,
+  visiblePerson,
+  visibleReminder,
+  visibleSearch,
+  visibleTouch,
+} from './private';
 import {
   effectiveCadence,
   fullName,
@@ -33,7 +41,8 @@ import { fieldValuesFor, listFields } from '../model/fields';
 /**
  * Read side of the public API, the MCP server and webhooks: plain JSON shapes
  * that stay stable, whatever the pages do. Every function takes the database,
- * so tests run them against an in-memory one.
+ * so tests run them against an in-memory one. Private people, and whatever
+ * involves them, never come out of here (see ./private.ts).
  */
 
 export interface PersonJson {
@@ -69,7 +78,7 @@ export interface PersonJson {
 
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
 
-/** Full JSON for these people, in the order given. Trashed people are left out. */
+/** Full JSON for these people, in the order given. Trashed and private people are left out. */
 export function peopleJson(db: Database, ids: string[]): PersonJson[] {
   if (ids.length === 0) return [];
   const out: PersonJson[] = [];
@@ -85,7 +94,7 @@ function peopleChunk(db: Database, ids: string[]): PersonJson[] {
     .select({ p: people, c: circles })
     .from(people)
     .leftJoin(circles, eq(circles.id, people.circleId))
-    .where(and(inArray(people.id, ids), isNull(people.deletedAt)))
+    .where(and(inArray(people.id, ids), isNull(people.deletedAt), visiblePerson))
     .all();
   const contactRows = db
     .select()
@@ -107,6 +116,9 @@ function peopleChunk(db: Database, ids: string[]): PersonJson[] {
     .where(inArray(positions.personId, ids))
     .orderBy(sql`${positions.endedOn} is not null`, desc(positions.startedOn))
     .all();
+  const jobOf = firstBy(jobRows, (j) => j.personId);
+  const contactsOf = groupBy(contactRows, (r) => r.personId);
+  const tagsOf = groupBy(tagRows, (t) => t.personId);
   const defs = listFields(db);
   const values = defs.length ? fieldValuesFor(db, ids) : null;
   const now = new Date();
@@ -114,8 +126,8 @@ function peopleChunk(db: Database, ids: string[]): PersonJson[] {
   for (const { p, c } of rows) {
     const cadence = effectiveCadence(p.cadenceDays, c?.cadenceDays);
     const h = touchHealth(p.lastTouchAt ?? p.createdAt, cadence, now, p.snoozedUntil);
-    const job = jobRows.find((j) => j.personId === p.id);
-    const mine = contactRows.filter((r) => r.personId === p.id);
+    const job = jobOf.get(p.id);
+    const mine = contactsOf.get(p.id) ?? [];
     byId.set(p.id, {
       id: p.id,
       name: fullName(p),
@@ -129,7 +141,7 @@ function peopleChunk(db: Database, ids: string[]): PersonJson[] {
       region: p.region,
       country: p.country,
       circle: c ? { id: c.id, name: c.name } : null,
-      tags: tagRows.filter((t) => t.personId === p.id).map((t) => t.name),
+      tags: (tagsOf.get(p.id) ?? []).map((t) => t.name),
       emails: mine.filter((r) => r.kind === 'email').map((r) => r.value),
       phones: mine.filter((r) => r.kind === 'phone').map((r) => r.value),
       links: mine.filter((r) => r.kind === 'url' || r.kind === 'social').map((r) => r.value),
@@ -164,6 +176,8 @@ export interface ListPeopleQuery {
   circle?: string;
   /** Only people overdue (`due`) or due within the next few days too (`soon`). */
   due?: 'due' | 'soon';
+  /** Only these people, in this order unless searching. */
+  only?: string[];
   updatedSince?: Date;
   includeArchived?: boolean;
   limit?: number;
@@ -177,11 +191,13 @@ export function listPeopleJson(
 ): { people: PersonJson[]; total: number } {
   const limit = Math.min(Math.max(q.limit ?? 50, 1), 200);
   const offset = Math.max(q.offset ?? 0, 0);
-  const conds = [isNull(people.deletedAt)];
+  const conds = [isNull(people.deletedAt), visiblePerson];
   if (!q.includeArchived) conds.push(isNull(people.archivedAt));
   let order: string[] | null = null;
   if (q.q?.trim()) {
-    order = searchIndex(db, q.q, { kinds: ['person'], limit: 500 }).map((h) => h.id);
+    order = searchIndex(db, q.q, { kinds: ['person'], limit: 500, only: visibleSearch }).map(
+      (h) => h.id,
+    );
     if (!order.length) return { people: [], total: 0 };
     conds.push(inArray(people.id, order));
   }
@@ -198,23 +214,41 @@ export function listPeopleJson(
     );
   }
   if (q.updatedSince) conds.push(sql`${people.updatedAt} >= ${q.updatedSince.getTime()}`);
-  let ids = db
-    .select({ id: people.id })
+  const matches = db
+    .select({
+      id: people.id,
+      lastTouchAt: people.lastTouchAt,
+      createdAt: people.createdAt,
+      cadenceDays: people.cadenceDays,
+      circleCadence: circles.cadenceDays,
+      snoozedUntil: people.snoozedUntil,
+    })
     .from(people)
+    .leftJoin(circles, eq(circles.id, people.circleId))
     .where(and(...conds))
     .orderBy(desc(people.createdAt))
-    .all()
-    .map((r) => r.id);
+    .all();
+  let ids = matches.map((r) => r.id);
   if (order) {
     const rank = new Map(order.map((id, i) => [id, i]));
     ids.sort((a, b) => rank.get(a)! - rank.get(b)!);
   }
+  if (q.only) {
+    const rank = new Map(q.only.map((id, i) => [id, i]));
+    ids = ids.filter((id) => rank.has(id));
+    if (!order) ids.sort((a, b) => rank.get(a)! - rank.get(b)!);
+  }
   if (q.due) {
+    // Work out who's due from a few columns; full details are for the page asked for.
     const wanted = new Set(q.due === 'soon' ? ['due', 'soon'] : ['due']);
-    ids = peopleJson(db, ids)
-      .filter((p) => wanted.has(p.health))
-      .sort((a, b) => (a.dueInDays ?? 0) - (b.dueInDays ?? 0))
-      .map((p) => p.id);
+    const now = new Date();
+    const dueIn = new Map<string, number>();
+    for (const p of matches) {
+      const cadence = effectiveCadence(p.cadenceDays, p.circleCadence);
+      const h = touchHealth(p.lastTouchAt ?? p.createdAt, cadence, now, p.snoozedUntil);
+      if (wanted.has(h.health)) dueIn.set(p.id, h.dueInDays ?? 0);
+    }
+    ids = ids.filter((id) => dueIn.has(id)).sort((a, b) => dueIn.get(a)! - dueIn.get(b)!);
   }
   return { people: peopleJson(db, ids.slice(offset, offset + limit)), total: ids.length };
 }
@@ -253,6 +287,7 @@ export function findPersonByContact(
       .where(
         and(
           isNull(people.deletedAt),
+          visiblePerson,
           inArray(contactMethods.kind, kinds as ('url' | 'social' | 'email' | 'phone')[]),
           eq(contactMethods.normalized, want),
         ),
@@ -275,7 +310,7 @@ export function touchesJson(
   db: Database,
   q: { personId?: string; since?: Date; ids?: string[]; limit?: number },
 ): TouchJson[] {
-  const conds = [isNull(touches.deletedAt)];
+  const conds = [isNull(touches.deletedAt), visibleTouch];
   if (q.since) conds.push(sql`${touches.occurredAt} >= ${q.since.getTime()}`);
   if (q.ids) {
     if (!q.ids.length) return [];
@@ -331,7 +366,7 @@ export function notesJson(
   db: Database,
   q: { personId?: string; ids?: string[]; limit?: number },
 ): NoteJson[] {
-  const conds = [isNull(notes.deletedAt)];
+  const conds = [isNull(notes.deletedAt), visibleNote];
   if (q.personId) conds.push(eq(notes.personId, q.personId));
   if (q.ids) {
     if (!q.ids.length) return [];
@@ -366,7 +401,7 @@ export function remindersJson(
   db: Database,
   q: { personId?: string; ids?: string[]; open?: boolean; dueBy?: string; limit?: number },
 ): ReminderJson[] {
-  const conds = [isNull(reminders.deletedAt)];
+  const conds = [isNull(reminders.deletedAt), visibleReminder];
   if (q.open !== false && !q.ids) conds.push(isNull(reminders.doneAt));
   if (q.personId) conds.push(eq(reminders.personId, q.personId));
   if (q.dueBy) conds.push(sql`${reminders.dueOn} <= ${q.dueBy}`);
@@ -417,7 +452,8 @@ export function tagsJson(db: Database) {
     .select({
       id: tags.id,
       name: tags.name,
-      people: sql<number>`(select count(*) from ${personTags} where ${personTags.tagId} = ${tags.id})`,
+      people: sql<number>`(select count(*) from person_tags pt join people p on p.id = pt.person_id
+        where pt.tag_id = "tags"."id" and p.private = 0)`,
     })
     .from(tags)
     .orderBy(sql`${tags.name} collate nocase`)

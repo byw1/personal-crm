@@ -9,6 +9,7 @@ import { requireUser } from './session';
 import * as m from './model/mutations';
 import { planImportContacts, type ImportRow } from './model/imports';
 import { createCaptureKey } from './capture';
+import { noteSecurity } from './security-context';
 import { radarFromImport } from './model/job-radar';
 
 /**
@@ -128,5 +129,7 @@ export async function bulkEditAction(
 /** Make a new key for the iOS Shortcut; the old one stops working. Shown once. */
 export async function newCaptureKeyAction(): Promise<string> {
   await requireUser();
-  return createCaptureKey();
+  const key = createCaptureKey();
+  await noteSecurity({ kind: 'key_made', detail: 'Capture key', keyId: 'capture' });
+  return key;
 }

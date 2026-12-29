@@ -12,6 +12,17 @@ gives those lines a version number and shows them in Settings → Updates.
   dial it at home ("06 12 34 56 78") matches texts and calls from its
   international form ("+33 6 12 34 56 78").
 - Text size and spacing, set per device.
+- Claude can now do nearly everything in the CRM: plan your week, draft texts,
+  close open loops, sort a debrief, tidy duplicates and change many people at
+  once. It can't send anything; you still tap Send.
+- Connect Claude in one click in Settings → Claude, with no key to paste. Works
+  with Claude Desktop and Claude Code, and with Claude on the web and your phone
+  if you turn that on.
+- ✨ buttons open your own Claude with the question filled in. The AI features
+  that needed a paid Anthropic API key are gone, and so is the key: Settings →
+  Claude offers to delete a saved one.
+- Safer packages: every package with a known security hole is updated, including
+  the ones that read incoming email. GitHub now checks for new ones every week.
 - Custom fields: keep any detail you like about people (diet, shirt size, kids'
   school) as text, a number, a date, a link, a list to pick from or yes/no. Add
   them on anyone's page; manage them in Settings → Fields. They're in exports,
@@ -19,6 +30,9 @@ gives those lines a version number and shows them in Settings → Updates.
 - Today opens about ten times faster with a big address book, and long pages
   (circle suggestions, circles, email, gifts and dates, duplicates) are a
   fraction of their old size.
+- Starring, moving or deleting many people at once, and exporting a spreadsheet, are
+  about ten times faster with a big address book. Imports and the first email sync
+  take about half as long.
 - Email sync, backups and nightly jobs run in the background on their own, so
   they no longer hold up your taps. Settings → Status shows how they're doing.
 - Sort circles for me names the first 40 people in each circle and moves the
@@ -29,6 +43,15 @@ gives those lines a version number and shows them in Settings → Updates.
 - Search knows nicknames ("Bob" finds Robert), forgives typos ("micheal") and
   finds phone numbers however they're written.
 - Names in ⌘K appear as you type, with no wait for the server, and work offline.
+- Change your password in Settings → Sign-in. Forgot it? The sign-in page takes
+  a recovery code: from the ten you can save ahead of time, by email, or from
+  the Mac app's menu (Reset Password…).
+- A security log of sign-ins, wrong passwords, key use and exports, and an alert
+  asking "Was this you?" when a new device signs in.
+- API keys can expire, 90 days by default, with a reminder a week before and a
+  Renew button. Keys you already have keep working and never expire.
+- Make someone private to hide them from every key: the API, Claude, webhooks,
+  the browser extension, the iOS Shortcut and Comms.
 
 ## 0.1.1 (2026-12-25)
 

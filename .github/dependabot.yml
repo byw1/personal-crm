@@ -1,0 +1,38 @@
+# Package updates, opened as pull requests that CI tests like any other.
+# Security fixes come on their own as soon as they're known (turn on
+# Settings → Advanced Security → Dependabot security updates); everything else
+# arrives once a week in one pull request, so it's one thing to review.
+
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      small-updates:
+        applies-to: version-updates
+        update-types: [minor, patch]
+    ignore:
+      # Big jumps are a project of their own, not a weekly chore.
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: monthly
+    ignore:
+      # Node moves with `engines`, the Mac app's bundled Node and CI together.
+      - dependency-name: node
+        update-types: ['version-update:semver-major']

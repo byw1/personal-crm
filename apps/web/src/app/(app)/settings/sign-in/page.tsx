@@ -1,9 +1,14 @@
+import Link from 'next/link';
 import { deviceLabel, passkeyProvider } from '@crm/core';
 import { timeAgo } from '@crm/core/shared';
+import { savedCodesStatus } from '@crm/db';
+import { ChangePasswordForm, RecoveryCodes } from '@/components/account';
 import { AddPasskeyButton } from '@/components/passkeys';
+import { NewDeviceCard, SecurityEvents } from '@/components/security-log';
 import { Empty, Section, buttonClass, inputClass, linkButtonClass } from '@/components/ui';
 import { db } from '@/server/db';
 import { listPasskeys } from '@/server/model/passkeys';
+import { listSecurity, signInsToReview } from '@/server/model/security-log';
 import { REMEMBER_DAYS, listSessions } from '@/server/model/sessions';
 import {
   deletePasskeyAction,
@@ -17,18 +22,65 @@ import { currentSessionId, requireUser } from '@/server/session';
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Sign-in and devices' };
 
-export default async function SignInSettingsPage() {
+export default async function SignInSettingsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ recovered?: string; stranger?: string }>;
+}) {
   const user = await requireUser();
+  const sp = await searchParams;
   const ctx = await requestPasskeyContext();
   const keys = listPasskeys(db(), user.id);
   const devices = listSessions(db(), user.id);
   const thisSession = await currentSessionId();
+  const codes = savedCodesStatus(db(), user.id);
+  const review = signInsToReview(db(), thisSession);
+  const { events } = listSecurity(db(), { limit: 6 });
   const here = keys.filter((k) => k.rpId === ctx.rpId);
   const elsewhere = keys.filter((k) => k.rpId !== ctx.rpId);
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <h2 className="text-lg font-semibold">Sign-in and devices</h2>
+
+      {sp.recovered ? (
+        <p
+          role="status"
+          className="rounded-md bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200"
+        >
+          Your new password is set and every other device was signed out.
+        </p>
+      ) : null}
+      {sp.stranger ? (
+        <p
+          role="alert"
+          className="rounded-md bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200"
+        >
+          That device is signed out. Change your password now, then check that every passkey, device
+          and{' '}
+          <Link href="/settings/integrations" className="underline">
+            API key
+          </Link>{' '}
+          listed is yours.
+        </p>
+      ) : null}
+      <NewDeviceCard events={review} />
+
+      <Section title="Password" id="password">
+        <ChangePasswordForm hasPasskey={here.length > 0} />
+      </Section>
+
+      <Section title="If you forget your password" id="recovery">
+        <p className="mb-4 text-sm text-neutral-600 dark:text-neutral-400">
+          Keep ten one-time codes somewhere safe, like a password manager or a printout. Any one of
+          them sets a new password from the sign-in page. Without a code, you can still reset it on
+          the computer the CRM runs on.
+        </p>
+        <RecoveryCodes
+          left={codes.left}
+          madeOn={codes.madeAt ? timeAgo(codes.madeAt).toLowerCase() : null}
+        />
+      </Section>
 
       <Section title="Passkeys">
         <p className="mb-4 text-sm text-neutral-600 dark:text-neutral-400">
@@ -87,6 +139,17 @@ export default async function SignInSettingsPage() {
             </li>
           ))}
         </ul>
+      </Section>
+
+      <Section
+        title="Security log"
+        action={
+          <Link href="/settings/sign-in/activity" className={linkButtonClass}>
+            See all
+          </Link>
+        }
+      >
+        {events.length ? <SecurityEvents events={events} /> : <Empty>Nothing here yet.</Empty>}
       </Section>
     </div>
   );

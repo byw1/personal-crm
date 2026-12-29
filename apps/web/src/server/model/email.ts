@@ -73,6 +73,9 @@ export interface EmailOptions {
   now?: Date;
 }
 
+/** Emails saved per transaction. */
+const BATCH = 100;
+
 export interface IngestResult {
   seen: number;
   stored: number;
@@ -215,109 +218,116 @@ export function ingestEmails(
     { e: IncomingEmail; at: Date; who: Known; viaName: boolean }
   >();
 
-  for (const { e, at } of list) {
-    result.seen++;
-    const messageId = bare(e.messageId);
-    const from = lc(e.from.email)!;
-    if (e.bulk || AUTOMATED.test(from)) continue;
-    const out = me.has(from);
-    const recipients = [
-      ...(e.to ?? []).map((a) => ({ a, role: 'to' as const })),
-      ...(e.cc ?? []).map((a) => ({ a, role: 'cc' as const })),
-    ];
+  const keep = (db: Database, batch: typeof list) => {
+    for (const { e, at } of batch) {
+      result.seen++;
+      const messageId = bare(e.messageId);
+      const from = lc(e.from.email)!;
+      if (e.bulk || AUTOMATED.test(from)) continue;
+      const out = me.has(from);
+      const recipients = [
+        ...(e.to ?? []).map((a) => ({ a, role: 'to' as const })),
+        ...(e.cc ?? []).map((a) => ({ a, role: 'cc' as const })),
+      ];
 
-    const involved = new Map<string, 'from' | 'to' | 'cc'>();
-    const sender = out ? null : byEmail.get(from);
-    if (sender) involved.set(sender.id, 'from');
-    for (const { a, role } of recipients) {
-      const key = lc(a?.email);
-      if (!key || me.has(key)) continue;
-      const p = byEmail.get(key);
-      if (p && !involved.has(p.id)) involved.set(p.id, role);
-    }
-
-    if (!out && !sender && opts.radar && e.from.name) {
-      // Someone here by full name, writing from a work address they don't have yet.
-      const who = named(e.from.name);
-      const domain = emailDomain(from);
-      if (
-        who &&
-        isWorkDomain(domain) &&
-        !emailsOf(db, who.id).some((x) => x.endsWith(`@${domain}`))
-      )
-        latestFrom.set(who.id, { e, at, who, viaName: true });
-    }
-    if (sender && opts.radar && e.text)
-      latestFrom.set(sender.id, { e, at, who: sender, viaName: false });
-
-    if (involved.size === 0) continue;
-    const exists = db
-      .select({ id: emailMessages.id })
-      .from(emailMessages)
-      .where(eq(emailMessages.messageId, messageId))
-      .get();
-    if (exists) continue;
-
-    const subject = e.subject?.trim() || null;
-    const ids = [...involved.keys()];
-    db.transaction((tx) => {
-      const t = tx as unknown as Database;
-      const threadKey = threadKeyFor(t, e, messageId);
-      const row = t
-        .insert(emailMessages)
-        .values({
-          messageId,
-          threadKey,
-          direction: out ? 'out' : 'in',
-          fromEmail: from,
-          fromName: e.from.name?.trim() || null,
-          subject,
-          snippet: snippetOf(e.text),
-          sentAt: at,
-        })
-        .returning({ id: emailMessages.id })
-        .get();
-      for (const [personId, role] of involved)
-        t.insert(emailPeople).values({ emailId: row.id, personId, role }).run();
-      result.stored++;
-
-      if (!opts.logTouches || at.getTime() > now.getTime() + 5 * 60_000) return;
-      // One touch per conversation per day: an earlier email in this thread today owns it.
-      const day = localDay(at);
-      const sameDay = t
-        .select({ touchId: emailMessages.touchId, sentAt: emailMessages.sentAt })
-        .from(emailMessages)
-        .innerJoin(touches, eq(touches.id, emailMessages.touchId))
-        .where(
-          and(
-            eq(emailMessages.threadKey, threadKey),
-            isNotNull(emailMessages.touchId),
-            isNull(touches.deletedAt),
-          ),
-        )
-        .all()
-        .find((r) => localDay(r.sentAt) === day);
-      if (sameDay?.touchId) {
-        for (const personId of ids)
-          t.insert(touchPeople)
-            .values({ touchId: sameDay.touchId, personId })
-            .onConflictDoNothing()
-            .run();
-        refreshLastTouch(t, ids);
-        t.update(emailMessages)
-          .set({ touchId: sameDay.touchId })
-          .where(eq(emailMessages.id, row.id))
-          .run();
-        return;
+      const involved = new Map<string, 'from' | 'to' | 'cc'>();
+      const sender = out ? null : byEmail.get(from);
+      if (sender) involved.set(sender.id, 'from');
+      for (const { a, role } of recipients) {
+        const key = lc(a?.email);
+        if (!key || me.has(key)) continue;
+        const p = byEmail.get(key);
+        if (p && !involved.has(p.id)) involved.set(p.id, role);
       }
-      const name = sender ? sender.nickname || sender.firstName : null;
-      const body = out
-        ? (subject ?? '(no subject)')
-        : `${name ?? 'They'} wrote: ${subject ?? '(no subject)'}`;
-      const touchId = logTouch(t, { personIds: ids, kind: 'email', occurredAt: at, body });
-      t.update(emailMessages).set({ touchId }).where(eq(emailMessages.id, row.id)).run();
-      result.logged++;
-    });
+
+      if (!out && !sender && opts.radar && e.from.name) {
+        // Someone here by full name, writing from a work address they don't have yet.
+        const who = named(e.from.name);
+        const domain = emailDomain(from);
+        if (
+          who &&
+          isWorkDomain(domain) &&
+          !emailsOf(db, who.id).some((x) => x.endsWith(`@${domain}`))
+        )
+          latestFrom.set(who.id, { e, at, who, viaName: true });
+      }
+      if (sender && opts.radar && e.text)
+        latestFrom.set(sender.id, { e, at, who: sender, viaName: false });
+
+      if (involved.size === 0) continue;
+      const exists = db
+        .select({ id: emailMessages.id })
+        .from(emailMessages)
+        .where(eq(emailMessages.messageId, messageId))
+        .get();
+      if (exists) continue;
+
+      const subject = e.subject?.trim() || null;
+      const ids = [...involved.keys()];
+      db.transaction((tx) => {
+        const t = tx as unknown as Database;
+        const threadKey = threadKeyFor(t, e, messageId);
+        const row = t
+          .insert(emailMessages)
+          .values({
+            messageId,
+            threadKey,
+            direction: out ? 'out' : 'in',
+            fromEmail: from,
+            fromName: e.from.name?.trim() || null,
+            subject,
+            snippet: snippetOf(e.text),
+            sentAt: at,
+          })
+          .returning({ id: emailMessages.id })
+          .get();
+        for (const [personId, role] of involved)
+          t.insert(emailPeople).values({ emailId: row.id, personId, role }).run();
+        result.stored++;
+
+        if (!opts.logTouches || at.getTime() > now.getTime() + 5 * 60_000) return;
+        // One touch per conversation per day: an earlier email in this thread today owns it.
+        const day = localDay(at);
+        const sameDay = t
+          .select({ touchId: emailMessages.touchId, sentAt: emailMessages.sentAt })
+          .from(emailMessages)
+          .innerJoin(touches, eq(touches.id, emailMessages.touchId))
+          .where(
+            and(
+              eq(emailMessages.threadKey, threadKey),
+              isNotNull(emailMessages.touchId),
+              isNull(touches.deletedAt),
+            ),
+          )
+          .all()
+          .find((r) => localDay(r.sentAt) === day);
+        if (sameDay?.touchId) {
+          for (const personId of ids)
+            t.insert(touchPeople)
+              .values({ touchId: sameDay.touchId, personId })
+              .onConflictDoNothing()
+              .run();
+          refreshLastTouch(t, ids);
+          t.update(emailMessages)
+            .set({ touchId: sameDay.touchId })
+            .where(eq(emailMessages.id, row.id))
+            .run();
+          return;
+        }
+        const name = sender ? sender.nickname || sender.firstName : null;
+        const body = out
+          ? (subject ?? '(no subject)')
+          : `${name ?? 'They'} wrote: ${subject ?? '(no subject)'}`;
+        const touchId = logTouch(t, { personIds: ids, kind: 'email', occurredAt: at, body });
+        t.update(emailMessages).set({ touchId }).where(eq(emailMessages.id, row.id)).run();
+        result.logged++;
+      });
+    }
+  };
+  // Saving to disk after each email took longer than the work, and all of them in
+  // one go would hold up a tap that wants to save: a hundred at a time.
+  for (let i = 0; i < list.length; i += BATCH) {
+    db.transaction((tx) => keep(tx as unknown as Database, list.slice(i, i + BATCH)));
   }
 
   if (opts.radar) {

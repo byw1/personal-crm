@@ -3,6 +3,8 @@ import { allCircles } from '@/server/people';
 import { ImportFlow } from '@/components/import-flow';
 import { LoadSampleButton } from '@/components/onboarding';
 import { linkButtonClass } from '@/components/ui';
+import { db } from '@/server/db';
+import { listFields } from '@/server/model/fields';
 import { requireUser } from '@/server/session';
 import { ImportTabs } from './import-tabs';
 
@@ -39,7 +41,15 @@ export default async function ImportPage({ searchParams }: { searchParams: Searc
         </p>
       ) : null}
       {welcome ? null : <ImportTabs active="/import" />}
-      <ImportFlow circles={allCircles().map((c) => ({ id: c.id, name: c.name }))} />
+      <ImportFlow
+        circles={allCircles().map((c) => ({ id: c.id, name: c.name }))}
+        fields={listFields(db()).map(({ id, name, kind, options }) => ({
+          id,
+          name,
+          kind,
+          options,
+        }))}
+      />
     </div>
   );
 }

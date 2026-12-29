@@ -192,6 +192,29 @@ export function seedDemo(path: string, count: number): void {
         ins.emailPerson.run(id, p.id, incoming ? 'from' : 'to');
       }
     }
+
+    // Custom fields, most of them filled in. Their own random numbers again.
+    const f = rng(11);
+    const field = db.prepare(
+      `insert into custom_fields (id, name, kind, options, sort) values (?, ?, ?, ?, ?)`,
+    );
+    const value = db.prepare(
+      `insert into custom_values (id, field_id, person_id, value) values (?, ?, ?, ?)`,
+    );
+    const DEMO_FIELDS: [string, string, string[]][] = [
+      ['Diet', 'choice', ['Vegan', 'Vegetarian', 'Everything']],
+      ['Shirt size', 'choice', ['S', 'M', 'L', 'XL']],
+      ['Kids’ school', 'text', ['Oakwood', 'St Mary’s', 'Riverside']],
+      ['Coffee order', 'text', ['Flat white', 'Black', 'Oat latte']],
+      ['Likes hiking', 'yesno', ['yes', 'no']],
+    ];
+    DEMO_FIELDS.forEach(([name, kind, values], sort) => {
+      const id = genId('fld')();
+      field.run(id, name, kind, JSON.stringify(kind === 'choice' ? values : []), sort);
+      for (const p of withEmail) {
+        if (f() < 0.7) value.run(genId('cv')(), id, p.id, values[Math.floor(f() * values.length)]!);
+      }
+    });
   })();
   db.exec('analyze');
   db.close();

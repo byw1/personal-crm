@@ -8,6 +8,7 @@ import {
   ZipError,
   type ImportFormat,
   type ImportedContact,
+  type KnownField,
   type Sheet,
 } from '@crm/core/shared';
 import { previewImportAction, runImportAction, type ImportOutcome } from '@/server/data-actions';
@@ -57,7 +58,7 @@ const DEFAULT_TAG: Record<ImportFormat, string> = {
 const PAGE = 200;
 
 /** Pick a file, review who comes in, import. The file is read here, in the browser. */
-export function ImportFlow({ circles }: { circles: Opt[] }) {
+export function ImportFlow({ circles, fields }: { circles: Opt[]; fields: KnownField[] }) {
   const [fileName, setFileName] = useState<string | null>(null);
   const [format, setFormat] = useState<ImportFormat | null>(null);
   const [sheets, setSheets] = useState<Sheet[] | null>(null);
@@ -206,6 +207,7 @@ export function ImportFlow({ circles }: { circles: Opt[] }) {
         <ColumnMatcher
           fileName={fileName ?? ''}
           sheets={sheets}
+          known={fields}
           pending={pending}
           onContacts={(contacts, skipped) => preview(contacts, 'csv', skipped)}
           onReset={reset}

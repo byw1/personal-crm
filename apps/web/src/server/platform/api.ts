@@ -3,6 +3,7 @@ import { BRAND } from '@crm/brand';
 import { InputError } from '../model/mutations';
 import {
   circlesJson,
+  fieldsJson,
   listPeopleJson,
   notesJson,
   remindersJson,
@@ -253,6 +254,19 @@ const routes: Route[] = [
       json({ results: ops.search(db, query.get('q') ?? '', num(query.get('limit'), 20)) }),
   },
   { method: 'GET', pattern: ['tags'], run: (db) => json({ tags: tagsJson(db) }) },
+  { method: 'GET', pattern: ['fields'], run: (db) => json({ fields: fieldsJson(db) }) },
+  {
+    method: 'POST',
+    pattern: ['fields'],
+    write: true,
+    run: (db, { body }) => {
+      const id = ops.addField(db, body);
+      return json(
+        fieldsJson(db).find((f) => f.id === id),
+        201,
+      );
+    },
+  },
   { method: 'GET', pattern: ['circles'], run: (db) => json({ circles: circlesJson(db) }) },
   {
     method: 'GET',

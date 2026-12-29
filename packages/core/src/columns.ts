@@ -7,10 +7,12 @@
 import { emptyContact, tidyContact, type ContactDetail, type ImportedContact } from './contacts.js';
 import { parseAnyDay, parseTimeOfDay, isoDate, type DateOrder } from './day-guess.js';
 import { splitName } from './people.js';
+import { MAX_FIELD_NAME, parseFieldValue, type FieldKind, type FieldShape } from './fields.js';
 
 export const COLUMN_FIELDS = {
   skip: 'Don’t import',
   extra: 'Keep in a note',
+  newField: 'New field',
   fullName: 'Full name',
   firstName: 'First name',
   lastName: 'Last name',
@@ -33,6 +35,14 @@ export const COLUMN_FIELDS = {
   lastContact: 'Last in touch',
 } as const;
 export type ColumnField = keyof typeof COLUMN_FIELDS;
+
+/** A custom field that's already here. */
+export interface KnownField extends FieldShape {
+  id: string;
+  name: string;
+}
+/** One of ours, or a custom field as `field:<id>`. */
+export type ColumnChoice = ColumnField | `field:${string}`;
 
 /** Fields one column at most can fill; the rest may repeat (two emails, two phones). */
 const SINGLE = new Set<ColumnField>([
@@ -167,17 +177,74 @@ function cells(rows: string[][], at: number, max = 50): string[] {
 const most = (list: string[], test: (v: string) => boolean) =>
   list.length > 0 && list.filter(test).length >= list.length * 0.6;
 
+/** The field a column would be: our own export writes "City (custom)" when "City" is taken. */
+export const fieldNameFrom = (header: string) =>
+  header
+    .replace(/\s*\(custom\)\s*$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, MAX_FIELD_NAME)
+    .trim();
+
+const findKnown = (known: readonly KnownField[], header: string) => {
+  const name = fieldNameFrom(header).toLowerCase();
+  return known.find((k) => k.name.toLowerCase() === name);
+};
+
+/** What kind of field these cells would make. Text unless every one of them fits. */
+export function guessFieldKind(sample: string[]): FieldKind {
+  const all = (test: (v: string) => boolean) => sample.length > 0 && sample.every(test);
+  const fits = (kind: FieldKind) =>
+    all((v) => 'value' in parseFieldValue({ kind, options: [] }, v));
+  // A column of 1s and 0s could be a count.
+  if (fits('yesno') && !all((v) => /^[01]$/.test(v))) return 'yesno';
+  // Leading zeros and plus signs are codes and phones, and would be lost.
+  if (fits('number') && !sample.some((v) => /^(0\d|\+)/.test(v))) return 'number';
+  if (all((v) => !!(parseAnyDay(v, 'mdy') ?? parseAnyDay(v, 'dmy')))) return 'date';
+  if (fits('link') && all((v) => /^(https?:\/\/|www\.)/i.test(v))) return 'link';
+  return 'text';
+}
+
+/** The custom field each column goes to, if it's one. */
+export function columnFields(
+  header: string[],
+  rows: string[][],
+  choices: readonly ColumnChoice[],
+  known: readonly KnownField[],
+): (Omit<KnownField, 'id'> | null)[] {
+  return choices.map((c, i) => {
+    if (c.startsWith('field:')) return known.find((k) => `field:${k.id}` === c) ?? null;
+    if (c !== 'newField') return null;
+    const name = fieldNameFrom(header[i] ?? '') || `Column ${i + 1}`;
+    // Already have one by that name: it's the same field.
+    return (
+      findKnown(known, name) ?? {
+        name,
+        kind: guessFieldKind(cells(rows, i, Infinity)),
+        options: [],
+      }
+    );
+  });
+}
+
 /** A first guess at what each column is. */
-export function guessColumns(header: string[], rows: string[][]): ColumnField[] {
-  const used = new Set<ColumnField>();
-  const guesses = header.map((h, i): ColumnField => {
+export function guessColumns(
+  header: string[],
+  rows: string[][],
+  known: readonly KnownField[] = [],
+): ColumnChoice[] {
+  const used = new Set<ColumnChoice>();
+  const guesses = header.map((h, i): ColumnChoice => {
     const name = tidyHeader(h);
     const sample = cells(rows, i);
     if (sample.length === 0) return 'skip';
     const hit = PATTERNS.find(([, re]) => re.test(name))?.[0];
+    const mine = findKnown(known, h);
+    if (/\(custom\)\s*$/i.test(h)) return mine ? `field:${mine.id}` : 'newField';
     // "Email" that holds yes/no is a consent box, not an address.
     if (hit === 'email' && !sample.some((v) => v.includes('@'))) return 'skip';
     if (hit) return hit;
+    if (mine) return `field:${mine.id}`;
     if (most(sample, isEmail) && !/owner/.test(name)) return 'email';
     if (most(sample, isProfile)) return 'link';
     if (SKIP.test(name)) return 'skip';
@@ -185,7 +252,7 @@ export function guessColumns(header: string[], rows: string[][]): ColumnField[] 
     return 'extra';
   });
   return guesses.map((g) => {
-    if (!SINGLE.has(g)) return g;
+    if (!SINGLE.has(g as ColumnField) && !g.startsWith('field:')) return g;
     if (used.has(g)) return 'extra';
     used.add(g);
     return g;
@@ -223,10 +290,17 @@ export function looksLikeHistory(header: string[], rows: string[][]): boolean {
 /** The cells of every column that holds dates, for `guessDateOrder`. */
 export function dateCells(
   rows: string[][],
-  fields: readonly (ColumnField | HistoryField)[],
+  fields: readonly (ColumnChoice | HistoryField)[],
+  custom: readonly (FieldShape | null)[] = [],
 ): string[] {
   const at = fields.flatMap((f, i) =>
-    f === 'birthday' || f === 'metOn' || f === 'lastContact' || f === 'date' ? [i] : [],
+    f === 'birthday' ||
+    f === 'metOn' ||
+    f === 'lastContact' ||
+    f === 'date' ||
+    custom[i]?.kind === 'date'
+      ? [i]
+      : [],
   );
   return rows.flatMap((r) => at.map((i) => r[i]?.trim() ?? '').filter(Boolean));
 }
@@ -283,21 +357,28 @@ export interface MappedContacts {
   contacts: ImportedContact[];
   /** Rows with no name or email. */
   skipped: number;
-  /** Date cells that couldn't be read. They're kept in the note. */
-  badDates: number;
+  /** Cells that didn't fit their column (a date that can't be read). They're kept in the note. */
+  misfits: number;
 }
 
 /** Turn rows into contacts with the columns as matched up. */
 export function contactsFromColumns(
   header: string[],
   rows: string[][],
-  fields: readonly ColumnField[],
+  fields: readonly ColumnChoice[],
   order: DateOrder,
+  known: readonly KnownField[] = [],
 ): MappedContacts {
-  const out: MappedContacts = { contacts: [], skipped: 0, badDates: 0 };
+  const out: MappedContacts = { contacts: [], skipped: 0, misfits: 0 };
+  const customAt = columnFields(header, rows, fields, known);
   for (const row of rows) {
     if (!row.some((v) => v.trim())) continue;
-    const c: ImportedContact = { ...emptyContact(), circle: null, lastContact: null };
+    const c: ImportedContact = {
+      ...emptyContact(),
+      circle: null,
+      lastContact: null,
+      custom: [],
+    };
     const notes: string[] = [];
     const extras: string[] = [];
     let full = '';
@@ -307,12 +388,31 @@ export function contactsFromColumns(
       const v = row[i]?.trim();
       if (!v || field === 'skip') return;
       const name = header[i]?.trim() || `Column ${i + 1}`;
-      const badDate = () => {
-        out.badDates++;
+      const misfit = () => {
+        out.misfits++;
         extras.push(`${name}: ${v}`);
       };
-      switch (field) {
+      const own = customAt[i];
+      if (own) {
+        const day = own.kind === 'date' ? parseAnyDay(v, order) : null;
+        const parsed = parseFieldValue(own, day ?? v);
+        // Two columns can share a name; the second one goes in the note.
+        if ('value' in parsed && parsed.value && !c.custom!.some((x) => x.name === own.name))
+          c.custom!.push({
+            name: own.name,
+            kind: own.kind,
+            options: own.options,
+            value: parsed.value,
+          });
+        else misfit();
+        return;
+      }
+      const ours = field as ColumnField;
+      switch (ours) {
+        case 'skip':
+          break;
         case 'extra':
+        case 'newField':
           extras.push(`${name}: ${v}`);
           break;
         case 'fullName':
@@ -341,15 +441,15 @@ export function contactsFromColumns(
           break;
         case 'birthday':
           c.birthday = birthdayFrom(v, order);
-          if (!c.birthday) badDate();
+          if (!c.birthday) misfit();
           break;
         case 'metOn':
         case 'lastContact':
-          c[field] = parseAnyDay(v, order);
-          if (!c[field]) badDate();
+          c[ours] = parseAnyDay(v, order);
+          if (!c[ours]) misfit();
           break;
         default:
-          c[field] = v;
+          c[ours] = v;
       }
     });
     if (full && !c.firstName && !c.lastName) {

@@ -3,19 +3,22 @@
 import { useMemo, useState, useTransition } from 'react';
 import {
   COLUMN_FIELDS,
+  columnFields,
   contactsFromColumns,
   dateCells,
+  FIELD_KIND_LABELS,
   guessColumns,
   guessDateOrder,
   guessHistoryColumns,
   HISTORY_FIELDS,
   historyFromColumns,
   looksLikeHistory,
-  type ColumnField,
+  type ColumnChoice,
   type DateOrder,
   type HistoryField,
   type HistoryItem,
   type ImportedContact,
+  type KnownField,
   type Sheet,
 } from '@crm/core/shared';
 import { importHistoryAction, matchPeopleAction, type HistoryOutcome } from '@/server/data-actions';
@@ -29,6 +32,7 @@ type Mode = 'people' | 'history';
 const REPEATS = new Set<string>([
   'skip',
   'extra',
+  'newField',
   'email',
   'phone',
   'link',
@@ -62,12 +66,15 @@ function samples(rows: string[][], at: number): string {
 export function ColumnMatcher({
   fileName,
   sheets,
+  known,
   pending,
   onContacts,
   onReset,
 }: {
   fileName: string;
   sheets: Sheet[];
+  /** Custom fields already here. */
+  known: KnownField[];
   pending: boolean;
   onContacts: (contacts: ImportedContact[], skipped: number) => void;
   onReset: () => void;
@@ -77,7 +84,7 @@ export function ColumnMatcher({
   const first = (h: string[], r: string[][]): Mode =>
     looksLikeHistory(h, r) ? 'history' : 'people';
   const [mode, setMode] = useState<Mode>(() => first(header, rows));
-  const [people, setPeople] = useState<ColumnField[]>(() => guessColumns(header, rows));
+  const [people, setPeople] = useState<ColumnChoice[]>(() => guessColumns(header, rows, known));
   const [history, setHistory] = useState<HistoryField[]>(() => guessHistoryColumns(header, rows));
   const [chosenOrder, setOrder] = useState<DateOrder | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -91,9 +98,13 @@ export function ColumnMatcher({
   const [addMissing, setAddMissing] = useState(false);
   const [busy, start] = useTransition();
 
-  const fields: readonly (ColumnField | HistoryField)[] = mode === 'people' ? people : history;
+  const fields: readonly (ColumnChoice | HistoryField)[] = mode === 'people' ? people : history;
   const labels: Record<string, string> = mode === 'people' ? COLUMN_FIELDS : HISTORY_FIELDS;
-  const dates = useMemo(() => dateCells(rows, fields), [rows, fields]);
+  const custom = useMemo(
+    () => (mode === 'people' ? columnFields(header, rows, people, known) : []),
+    [mode, header, rows, people, known],
+  );
+  const dates = useMemo(() => dateCells(rows, fields, custom), [rows, fields, custom]);
   const guessed = useMemo(() => guessDateOrder(dates), [dates]);
   const order = chosenOrder ?? guessed ?? localDateOrder();
   const askOrder = guessed === null && dates.some((d) => /^\d{1,2}[/.-]\d{1,2}/.test(d));
@@ -102,7 +113,7 @@ export function ColumnMatcher({
     const next = read(sheets[i]!);
     setAt(i);
     setMode(first(next.header, next.rows));
-    setPeople(guessColumns(next.header, next.rows));
+    setPeople(guessColumns(next.header, next.rows, known));
     setHistory(guessHistoryColumns(next.header, next.rows));
     setOrder(null);
     setPlan(null);
@@ -123,7 +134,7 @@ export function ColumnMatcher({
         setError('Pick which column has their name or email.');
         return;
       }
-      const r = contactsFromColumns(header, rows, people, order);
+      const r = contactsFromColumns(header, rows, people, order, known);
       onContacts(r.contacts, r.skipped);
       return;
     }
@@ -282,6 +293,11 @@ export function ColumnMatcher({
               <div className="min-w-0 flex-1 basis-48">
                 <p className="truncate text-sm font-medium">{h}</p>
                 <p className="truncate text-xs text-neutral-500">{eg || 'Empty'}</p>
+                {fields[i] === 'newField' && custom[i] ? (
+                  <p className="text-xs text-neutral-500">
+                    Makes the field “{custom[i].name}” ({FIELD_KIND_LABELS[custom[i].kind]})
+                  </p>
+                ) : null}
               </div>
               <select
                 aria-label={`What “${h}” is`}
@@ -294,6 +310,15 @@ export function ColumnMatcher({
                     {label}
                   </option>
                 ))}
+                {mode === 'people' && known.length ? (
+                  <optgroup label="Your fields">
+                    {known.map((f) => (
+                      <option key={f.id} value={`field:${f.id}`}>
+                        {f.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                ) : null}
               </select>
             </li>
           );

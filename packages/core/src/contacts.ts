@@ -7,10 +7,17 @@
 import { parseCsv } from './csv.js';
 import { parseVCards } from './vcard.js';
 import { normalizeContact } from './people.js';
+import type { FieldShape } from './fields.js';
 
 export interface ContactDetail {
   value: string;
   label: string | null;
+}
+
+/** A value for a custom field, from a matched-up column. A field with a new name is made. */
+export interface ImportedField extends FieldShape {
+  name: string;
+  value: string;
 }
 
 export interface ImportedContact {
@@ -38,6 +45,7 @@ export interface ImportedContact {
   circle?: string | null;
   /** `YYYY-MM-DD` you were last in touch, from a matched-up column. */
   lastContact?: string | null;
+  custom?: ImportedField[];
 }
 
 export type ImportFormat = 'vcard' | 'google' | 'linkedin' | 'csv';

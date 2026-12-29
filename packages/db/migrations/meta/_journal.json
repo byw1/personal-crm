@@ -85,6 +85,13 @@
       "when": 1798239917123,
       "tag": "0011_search_everything",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1798526966054,
+      "tag": "0012_custom_fields",
+      "breakpoints": true
     }
   ]
 }

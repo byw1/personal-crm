@@ -54,6 +54,8 @@ test('match up an Excel sheet’s columns, then import its people', async ({ pag
   await expect(page.getByText('Pick which column has their name or email.')).toBeVisible();
   await page.getByLabel('What “Name” is').selectOption('fullName');
   await page.getByLabel('What “Work Email” is').selectOption('email');
+  await page.getByLabel('What “Favourite food” is').selectOption('newField');
+  await expect(page.getByText('Makes the field “Favourite food” (Text)')).toBeVisible();
   await page.getByRole('button', { name: 'Continue' }).click();
 
   await expect(page.getByText('2 contacts')).toBeVisible();
@@ -62,7 +64,8 @@ test('match up an Excel sheet’s columns, then import its people', async ({ pag
   await page.getByRole('link', { name: 'See them' }).click();
   await page.getByRole('link', { name: /^Priya Natarajan/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Priya Natarajan' })).toBeVisible();
-  await expect(page.getByText('Favourite food: Dosa')).toBeVisible();
+  await expect(page.getByText('Favourite food', { exact: true })).toBeVisible();
+  await expect(page.getByText('Dosa', { exact: true })).toBeVisible();
   await expect(page.getByText('Last in touch, from an import.')).toBeVisible();
 });
 

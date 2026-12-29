@@ -46,6 +46,7 @@ import {
   type ImportedContact,
   type RelationshipKind,
 } from '@crm/core';
+import { createField, findField, getFieldValue, mergeFieldValues, setFieldValue } from './fields';
 
 export class InputError extends Error {}
 
@@ -770,6 +771,19 @@ function fillFromImport(db: Database, personId: string, c: ImportedContact, isNe
   }
   if (c.groups.length) addPersonTags(db, [personId], c.groups);
 
+  for (const f of c.custom ?? []) {
+    const field = findField(db, f.name);
+    const id = field?.id ?? createField(db, f);
+    if (getFieldValue(db, personId, id) !== null) continue;
+    try {
+      setFieldValue(db, personId, id, f.value);
+    } catch (err) {
+      // The field changed its kind since the file was read: keep it as a note.
+      if (!(err instanceof InputError)) throw err;
+      createNote(db, { body: `${f.name}: ${f.value}`, personId });
+    }
+  }
+
   const circleName = clean(c.circle);
   if (circleName) {
     const circle = db
@@ -952,6 +966,9 @@ export function mergePeople(
       );
       if (!dup) t.update(positions).set({ personId: keepId }).where(eq(positions.id, pos.id)).run();
     }
+
+    // Custom fields: theirs fill the gaps.
+    mergeFieldValues(t, keepId, dropId);
 
     // Dates: skip the same kind on the same day.
     const keptDates = t

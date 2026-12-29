@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { openAsBlob } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
+  columnFields,
   contactsFromColumns,
   csvSeparator,
   dateCells,
   guessColumns,
   guessDateOrder,
+  guessFieldKind,
   guessHistoryColumns,
   historyFromColumns,
   historyKind,
@@ -119,7 +121,7 @@ describe('matching columns', () => {
     ]);
     expect(dateCells(rows, fields)).toContain('01/05/2026');
     const r = contactsFromColumns(header, rows, fields, 'mdy');
-    expect(r).toMatchObject({ skipped: 1, badDates: 1 });
+    expect(r).toMatchObject({ skipped: 1, misfits: 1 });
     expect(r.contacts[0]).toMatchObject({
       firstName: 'Sam',
       lastName: 'Lee',
@@ -178,6 +180,69 @@ describe('matching columns', () => {
     expect(
       ['Phone Call', 'MEETING', 'SMS', 'Zoom', 'LinkedIn message', 'Task', ''].map(historyKind),
     ).toEqual(['call', 'meet', 'text', 'video', 'social', 'other', 'note']);
+  });
+});
+
+describe('columns that are custom fields', () => {
+  const known = [
+    { id: 'f1', name: 'Diet', kind: 'choice' as const, options: ['Vegan', 'Vegetarian'] },
+    { id: 'f2', name: 'City', kind: 'text' as const, options: [] },
+  ];
+
+  it('finds the ones you have, and reads our own export back', () => {
+    const header = ['Name', 'diet', 'City', 'City (custom)', 'Shoe size (custom)', 'Hobby'];
+    const rows = [['Sam Lee', 'vegan', 'Austin', 'Old town', '42', 'Chess']];
+    const guess = guessColumns(header, rows, known);
+    expect(guess).toEqual(['fullName', 'field:f1', 'city', 'field:f2', 'newField', 'extra']);
+    const { contacts } = contactsFromColumns(header, rows, guess, 'mdy', known);
+    expect(contacts[0]!.city).toBe('Austin');
+    expect(contacts[0]!.custom).toEqual([
+      { name: 'Diet', kind: 'choice', options: ['Vegan', 'Vegetarian'], value: 'Vegan' },
+      { name: 'City', kind: 'text', options: [], value: 'Old town' },
+      { name: 'Shoe size', kind: 'number', options: [], value: '42' },
+    ]);
+    expect(contacts[0]!.note).toBe('Hobby: Chess');
+  });
+
+  it('keeps what doesn’t fit in the note', () => {
+    const r = contactsFromColumns(
+      ['Name', 'Diet', 'Shirt', 'Shirt'],
+      [['Sam Lee', 'Paleo', 'M', 'L']],
+      ['fullName', 'field:f1', 'newField', 'newField'],
+      'mdy',
+      known,
+    );
+    expect(r.misfits).toBe(2);
+    expect(r.contacts[0]!.note).toBe('Diet: Paleo  \nShirt: L');
+    expect(r.contacts[0]!.custom).toMatchObject([{ name: 'Shirt', value: 'M' }]);
+  });
+
+  it('works out the kind from the cells', () => {
+    const kinds: [string[], string][] = [
+      [['yes', 'No'], 'yesno'],
+      [['1', '0'], 'number'],
+      [['1,200', '3.5'], 'number'],
+      [['007', '12'], 'text'],
+      [['+15125550188'], 'text'],
+      [['3/4/2025', '25/12/2024'], 'date'],
+      [['https://a.co/x', 'www.b.co'], 'link'],
+      [['node.js', 'a.b'], 'text'],
+      [['M', 'L'], 'text'],
+      [[], 'text'],
+    ];
+    for (const [cells, kind] of kinds)
+      expect([cells, guessFieldKind(cells)]).toEqual([cells, kind]);
+  });
+
+  it('reads their dates the way round the column is', () => {
+    const header = ['Name', 'Anniversary'];
+    const rows = [['Sam Lee', '03/04/2025']];
+    const pick = ['fullName', 'newField'] as const;
+    const fields = columnFields(header, rows, pick, []);
+    expect(dateCells(rows, pick, fields)).toEqual(['03/04/2025']);
+    expect(contactsFromColumns(header, rows, pick, 'dmy').contacts[0]!.custom).toMatchObject([
+      { kind: 'date', value: '2025-04-03' },
+    ]);
   });
 });
 

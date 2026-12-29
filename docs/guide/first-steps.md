@@ -30,7 +30,8 @@ even if they work at the same company. You can also load or remove them from
 - **LinkedIn**: Settings → Data privacy → Get a copy of your data →
   Connections; drop in the zip, or `Connections.csv` from it.
 - **Another CRM or any spreadsheet**, as CSV or Excel. You say what each column
-  is; most are guessed for you. Columns the CRM has no place for go in a note.
+  is; most are guessed for you. Columns the CRM has no place for go in a note,
+  or pick **New field** to keep one as a detail of its own on every person.
   If the old app also exports calls, meetings and notes, import that file
   second and pick **A call, meeting or note**.
 

@@ -24,6 +24,12 @@ import {
   undoHistoryImport,
 } from '../src/server/model/history-import';
 import { planImportContacts } from '../src/server/model/imports';
+import {
+  createField,
+  fieldsForPerson,
+  listFields,
+  setFieldValue,
+} from '../src/server/model/fields';
 
 const migrationsFolder = fileURLToPath(new URL('../../../packages/db/migrations', import.meta.url));
 
@@ -236,5 +242,33 @@ describe('extra columns on an imported person', () => {
     bring({ lastContact: '2025-03-01' }, id);
     bring({ lastContact: '2024-01-01' }, id);
     expect(touchesOf(id)).toHaveLength(1);
+  });
+
+  it('fills custom fields, makes new ones once, and never writes over yours', () => {
+    const diet = createField(db, { name: 'Diet', kind: 'choice', options: ['Vegan', 'Halal'] });
+    const sam = m.createPerson(db, { firstName: 'Sam' });
+    setFieldValue(db, sam, diet, 'Halal');
+    const custom = (value: string) => [
+      { name: 'diet', kind: 'choice' as const, options: [], value },
+      { name: 'Shoe size', kind: 'number' as const, options: [], value: '42' },
+    ];
+    const bring = (firstName: string, value: string, mergeIntoId?: string) =>
+      m.importContacts(
+        db,
+        [{ contact: { ...emptyContact(), firstName, custom: custom(value) }, mergeIntoId }],
+        { source: 'import:csv' },
+      );
+    bring('Sam', 'Vegan', sam);
+    const kim = bring('Kim', 'Vegan').created[0]!;
+    const jo = bring('Jo', 'Paleo').created[0]!;
+    const has = (id: string) => fieldsForPerson(db, id).map((f) => f.value);
+    expect(listFields(db).map((f) => [f.name, f.kind])).toEqual([
+      ['Diet', 'choice'],
+      ['Shoe size', 'number'],
+    ]);
+    expect(has(sam)).toEqual(['Halal', '42']);
+    expect(has(kim)).toEqual(['Vegan', '42']);
+    expect(has(jo)).toEqual([null, '42']);
+    expect(db.select().from(notes).where(eq(notes.personId, jo)).get()!.body).toBe('diet: Paleo');
   });
 });

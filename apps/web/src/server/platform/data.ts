@@ -22,6 +22,7 @@ import {
   type Database,
 } from '@crm/db';
 import { effectiveCadence, fullName, normalizeContact, touchHealth } from '@crm/core/shared';
+import { fieldValuesFor, listFields } from '../model/fields';
 
 /**
  * Read side of the public API, the MCP server and webhooks: plain JSON shapes
@@ -46,6 +47,8 @@ export interface PersonJson {
   emails: string[];
   phones: string[];
   links: string[];
+  /** Custom fields that are filled in, by name. */
+  fields: Record<string, string | number | boolean>;
   starred: boolean;
   archived: boolean;
   howWeMet: string | null;
@@ -98,6 +101,8 @@ function peopleChunk(db: Database, ids: string[]): PersonJson[] {
     .where(inArray(positions.personId, ids))
     .orderBy(sql`${positions.endedOn} is not null`, desc(positions.startedOn))
     .all();
+  const defs = listFields(db);
+  const values = defs.length ? fieldValuesFor(db, ids) : null;
   const now = new Date();
   const byId = new Map<string, PersonJson>();
   for (const { p, c } of rows) {
@@ -122,6 +127,13 @@ function peopleChunk(db: Database, ids: string[]): PersonJson[] {
       emails: mine.filter((r) => r.kind === 'email').map((r) => r.value),
       phones: mine.filter((r) => r.kind === 'phone').map((r) => r.value),
       links: mine.filter((r) => r.kind === 'url' || r.kind === 'social').map((r) => r.value),
+      fields: Object.fromEntries(
+        defs.flatMap((f) => {
+          const v = values?.get(p.id)?.get(f.id);
+          if (v === undefined) return [];
+          return [[f.name, f.kind === 'number' ? Number(v) : f.kind === 'yesno' ? v === 'yes' : v]];
+        }),
+      ),
       starred: p.starred,
       archived: !!p.archivedAt,
       howWeMet: p.howWeMet,
@@ -368,6 +380,16 @@ export function openTalkingPoints(db: Database, personId: string) {
     .where(and(eq(talkingPoints.personId, personId), isNull(talkingPoints.doneAt)))
     .orderBy(asc(talkingPoints.createdAt))
     .all();
+}
+
+/** The custom fields there are, for `fields` on a person. */
+export function fieldsJson(db: Database) {
+  return listFields(db).map((f) => ({
+    id: f.id,
+    name: f.name,
+    kind: f.kind,
+    ...(f.kind === 'choice' ? { options: f.options } : {}),
+  }));
 }
 
 export function tagsJson(db: Database) {

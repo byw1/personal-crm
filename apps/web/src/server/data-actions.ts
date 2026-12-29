@@ -86,6 +86,8 @@ export async function runImportAction(input: {
         : 0;
     revalidatePath('/people');
     revalidatePath('/companies');
+    // New custom fields show up in the column list and in Settings.
+    if (input.items.some((it) => it.contact.custom?.length)) revalidatePath('/', 'layout');
     if (jobChanges) revalidatePath('/suggestions');
     return {
       ok: true,

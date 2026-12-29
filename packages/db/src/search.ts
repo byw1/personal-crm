@@ -7,7 +7,7 @@ import { foldWord, nameVariants, typoDistance, typoBudget, type NameMatch } from
  * custom fields (the field's name and what's filled in).
  *
  * Triggers keep one row per record in `search_index`, and the full-text index
- * over it, `search_fts` (migrations 0002, 0011 and 0013). A search tries, in order:
+ * over it, `search_fts` (migrations 0002, 0011 and 0016). A search tries, in order:
  *
  * 1. every word as typed, as the start of a word: "sar str" is Sarah at Stripe;
  * 2. other forms of a name: "bob" is Robert, too;
@@ -140,6 +140,12 @@ export interface SearchOptions {
   exact?: boolean;
   /** Put around the matched words in `snippet`. */
   marks?: [string, string];
+  /**
+   * SQL each kind must also meet, where `d.ref_id` is the record. What it
+   * leaves out is as good as absent: it takes no place in the results and
+   * doesn't stop a typo from being forgiven. Never build it from user input.
+   */
+  only?: Partial<Record<SearchKind, string>>;
 }
 
 /** Words that join a name to a topic, and say nothing about either. */
@@ -157,6 +163,11 @@ export function searchIndex(db: Database, input: string, opts: SearchOptions = {
   const names = asked.filter((k) => k === 'person' || k === 'company');
   const kinds = single && names.length ? names : SEARCH_KINDS.filter((k) => asked.includes(k));
 
+  const show = (k: SearchKind) => {
+    const only = opts.only?.[k];
+    return only ? `(${SOURCES[k].show}) and (${only})` : SOURCES[k].show;
+  };
+
   const found = new Map<string, Found>();
   const run = (
     match: string,
@@ -165,7 +176,7 @@ export function searchIndex(db: Database, input: string, opts: SearchOptions = {
     about: string[] = [],
   ) => {
     if (!within.length) return;
-    for (const hit of matches(db, match, within, limit, about)) {
+    for (const hit of matches(db, match, within, limit, about, show)) {
       const key = `${hit.kind}:${hit.id}`;
       if (!found.has(key)) found.set(key, { ...hit, query: match, match: how });
     }
@@ -176,7 +187,7 @@ export function searchIndex(db: Database, input: string, opts: SearchOptions = {
 
   const byPhone = phoneDigits(input);
   if (byPhone && kinds.includes('person')) {
-    for (const hit of peopleByPhone(db, byPhone, limit)) {
+    for (const hit of peopleByPhone(db, byPhone, limit, show('person'))) {
       if (!found.has(`person:${hit.id}`)) found.set(`person:${hit.id}`, hit);
     }
   }
@@ -236,6 +247,7 @@ function matches(
   kinds: readonly SearchKind[],
   limit: number,
   about: string[],
+  show: (k: SearchKind) => string,
 ): Row[] {
   const those = about.length ? `(${about.map(() => '?').join(',')})` : '';
   const involves = about.length
@@ -260,7 +272,7 @@ function matches(
                         where search_fts match ?
                           and d.kind in (${kinds.map(() => '?').join(',')})
                           ${involves}
-                          and ${byKind(kinds, (k) => `(${SOURCES[k].show})`)}) f) best
+                          and ${byKind(kinds, (k) => `(${show(k)})`)}) f) best
          join search_index d on d.id = best.id
         where best.place <= ?
         order by best.score`,
@@ -336,18 +348,23 @@ function phoneDigits(input: string): string | null {
 }
 
 /** "(512) 555-0100", however it was typed or saved. */
-function peopleByPhone(db: Database, digits: string, limit: number): Found[] {
+function peopleByPhone(db: Database, digits: string, limit: number, show: string): Found[] {
   const rows = db.$client
     .prepare(
       `select d.id as rowid, d.ref_id as id, d.title from search_index d
         where d.kind = 'person' and d.ref_id in
               (select person_id from contact_methods
                 where kind = 'phone' and normalized like '%' || ? || '%')
-          and ${SOURCES.person.show}
+          and ${show}
         limit ?`,
     )
-    // Saved with or without a country code: the last ten digits decide.
-    .all(digits.slice(-10), limit) as { rowid: number; id: string; title: string }[];
+    // Saved with or without a country code, and with or without the 0 dialled
+    // at home ("06 12…" is "+33 6 12…"): the last eight digits decide.
+    .all(digits.length > 8 ? digits.slice(-8) : digits, limit) as {
+    rowid: number;
+    id: string;
+    title: string;
+  }[];
   return rows.map((r) => ({
     ...r,
     kind: 'person',

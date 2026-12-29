@@ -9,7 +9,7 @@
  *   "Open in Comms" links on a person's page.
  */
 import { getSetting, setSetting, type Database } from '@crm/db';
-import { decryptKey, encryptKey } from '../ai/settings';
+import { decryptSecret, encryptSecret } from '../secret-box';
 
 export const COMMS_KEY = 'comms';
 /** Comms' signing secrets for remote apps start with this. */
@@ -57,14 +57,14 @@ export function commsState(db: Database): CommsState {
 /** The signing secret in plain text, or null when not connected (or the app secret changed). */
 export function commsSecret(db: Database, appSecret: string): string | null {
   const s = read(db);
-  return s.secret ? decryptKey(s.secret, appSecret) : null;
+  return s.secret ? decryptSecret(s.secret, appSecret) : null;
 }
 
 export function saveCommsSecret(db: Database, secret: string, appSecret: string): CommsState {
   const s = read(db);
   setSetting(db, COMMS_KEY, {
     ...s,
-    secret: encryptKey(secret, appSecret),
+    secret: encryptSecret(secret, appSecret),
     secretHint: secret.slice(-4),
     connectedAt: Date.now(),
     lastError: undefined,

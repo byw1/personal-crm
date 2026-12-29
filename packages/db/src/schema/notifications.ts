@@ -34,7 +34,7 @@ export const notifications = sqliteTable(
   {
     id: text('id').primaryKey().$defaultFn(genId('ntf')),
     kind: text('kind', {
-      enum: ['digest', 'reminder', 'date', 'meeting', 'test', 'plan'],
+      enum: ['digest', 'reminder', 'date', 'meeting', 'test', 'plan', 'security'],
     }).notNull(),
     title: text('title').notNull(),
     body: text('body').notNull(),

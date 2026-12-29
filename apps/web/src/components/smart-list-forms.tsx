@@ -7,7 +7,16 @@ import { useToast } from './shell/toast';
 import { inputClass, linkButtonClass } from './ui';
 
 /** "Save as smart list" under a filtered People list. */
-export function SaveSmartList({ query, suggestion }: { query: string; suggestion: string }) {
+export function SaveSmartList({
+  query,
+  suggestion,
+  updating = false,
+}: {
+  query: string;
+  suggestion: string;
+  /** `suggestion` is an existing list, and saving under its name changes it. */
+  updating?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [state, run] = useActionState(saveSmartListAction, undefined);
   const toast = useToast();
@@ -20,7 +29,7 @@ export function SaveSmartList({ query, suggestion }: { query: string; suggestion
   if (!open) {
     return (
       <button type="button" onClick={() => setOpen(true)} className={linkButtonClass}>
-        Save as a smart list
+        {updating ? `Save changes to “${suggestion}”` : 'Save as a smart list'}
       </button>
     );
   }
@@ -29,7 +38,7 @@ export function SaveSmartList({ query, suggestion }: { query: string; suggestion
       <input type="hidden" name="query" value={query} />
       <input
         name="name"
-        defaultValue={suggestion}
+        defaultValue={suggestion.slice(0, 80)}
         aria-label="List name"
         autoFocus
         onFocus={(e) => e.currentTarget.select()}

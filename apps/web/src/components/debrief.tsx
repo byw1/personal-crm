@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { cleanTranscript, TRANSCRIPT_FILE_TYPES } from '@crm/core/shared';
+import { cleanTranscript, formatDateTime, TRANSCRIPT_FILE_TYPES } from '@crm/core/shared';
 import {
   dismissMeetingAction,
   draftDebriefAction,
@@ -18,6 +18,10 @@ import type {
 } from '@/server/model/debrief';
 import type { TouchKind } from '@/server/model/mutations';
 import { PersonPicker, type PickedPerson } from './person-picker';
+import { useTextDraft } from './drafts';
+import { promptText } from '@/lib/claude-prompts';
+import type { ClaudeReach } from '@/lib/claude-reach';
+import { AskClaude } from './ask-claude';
 import { useToast } from './shell/toast';
 import {
   accentButtonClass,
@@ -39,13 +43,7 @@ const KINDS: { id: TouchKind; label: string }[] = [
 
 function when(iso: string | null) {
   if (!iso) return '';
-  return new Date(iso).toLocaleString('en-US', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+  return formatDateTime(iso, { weekday: 'short', year: false });
 }
 
 // ─── Listening ────────────────────────────────────────────────────────────────
@@ -205,19 +203,20 @@ export function DebriefFlow({
   meeting,
   initialPeople,
   initialMode,
-  ai,
+  claude,
   today,
 }: {
   meeting: DebriefMeeting | null;
   initialPeople: PickedPerson[];
   initialMode: DebriefMode;
-  ai: boolean;
+  claude: ClaudeReach;
   today: string;
 }) {
   const router = useRouter();
   const toast = useToast();
   const [mode, setMode] = useState<DebriefMode>(initialMode);
-  const [text, setText] = useState(meeting?.kind === 'transcript' ? (meeting.text ?? '') : '');
+  const startText = meeting?.kind === 'transcript' ? (meeting.text ?? '') : '';
+  const [text, setText] = useState(startText);
   const [title, setTitle] = useState(meeting?.title ?? '');
   const [draft, setDraft] = useState<DebriefDraft | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -229,6 +228,14 @@ export function DebriefFlow({
   const [pending, startTransition] = useTransition();
   const formRef = useRef<HTMLFormElement>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
+
+  const kept = useTextDraft(
+    `debrief:${meeting?.id ?? 'new'}`,
+    meeting ? `Debrief of ${title || 'a meeting'}` : 'A debrief',
+    startText,
+    text,
+    setText,
+  );
 
   const appendSpoken = useCallback((words: string) => {
     if (!words) return;
@@ -305,6 +312,7 @@ export function DebriefFlow({
         onBack={() => setDraft(null)}
         onSaved={(r) => {
           toast.show({ message: r.message, undo: r.undo });
+          kept.clear();
           setSaved(r);
         }}
       />
@@ -443,6 +451,7 @@ export function DebriefFlow({
               }
             />
           </label>
+          {kept.banner}
 
           <PersonPicker
             name="people"
@@ -467,11 +476,16 @@ export function DebriefFlow({
               {pending ? <Spinner /> : null}
               {pending ? 'Sorting…' : 'Sort it out'}
             </button>
-            <span className="text-xs text-neutral-500">
-              {ai
-                ? 'Claude sorts it. You check everything before it saves.'
-                : 'Nothing saves until you check it. Turn on AI in Settings → AI for a smarter split per person.'}
-            </span>
+            <span className="text-xs text-neutral-500">Nothing saves until you check it.</span>
+            {text.trim() ? (
+              <AskClaude
+                reach={claude}
+                className={linkButtonClass}
+                prompt={() => promptText('debrief', { what_happened: text.trim() })}
+              >
+                Split it per person with Claude
+              </AskClaude>
+            ) : null}
           </div>
         </form>
       )}
@@ -609,13 +623,7 @@ function DraftReview({
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-neutral-500">
-          {draft.source === 'ai'
-            ? 'Claude sorted it. Untick anything wrong, then save.'
-            : draft.aiNote
-              ? `Claude couldn’t help (${draft.aiNote}), so the built-in rules sorted it. Check it, then save.`
-              : 'Check who it’s about, then save.'}
-        </p>
+        <p className="text-sm text-neutral-500">Check who it’s about, then save.</p>
         <button type="button" className={linkButtonClass} onClick={onBack}>
           ← Edit what you said
         </button>

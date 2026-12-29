@@ -31,7 +31,7 @@ export function unlockName(): string {
 }
 
 /** Cancelling the system sheet is not an error worth showing. */
-const cancelled = (e: unknown) =>
+export const passkeyCancelled = (e: unknown) =>
   (e instanceof WebAuthnError && e.code === 'ERROR_CEREMONY_ABORTED') ||
   (e instanceof Error && (e.name === 'NotAllowedError' || e.name === 'AbortError')) ||
   (e instanceof WebAuthnError && (e.cause as Error | undefined)?.name === 'NotAllowedError');
@@ -49,11 +49,12 @@ export function useWebAuthn(): boolean | null {
 async function finishLogin(
   attempt: Promise<Awaited<ReturnType<typeof startAuthentication>>>,
   remember: () => boolean,
+  next: string,
 ): Promise<string | null> {
   const response = await attempt;
   const result = await passkeyLogin(response, remember());
   if (result.ok) {
-    window.location.assign('/');
+    window.location.assign(next);
     return null;
   }
   if ('unknownCredential' in result && result.unknownCredential) {
@@ -72,7 +73,13 @@ async function finishLogin(
  * iPhone and Mac the keyboard / email field offers the saved passkey, so one
  * tap signs in without typing anything.
  */
-export function PasskeySignIn({ remember }: { remember: () => boolean }) {
+export function PasskeySignIn({
+  remember,
+  next = '/',
+}: {
+  remember: () => boolean;
+  next?: string;
+}) {
   const [label, setLabel] = useState('a passkey');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -88,16 +95,17 @@ export function PasskeySignIn({ remember }: { remember: () => boolean }) {
         const err = await finishLogin(
           startAuthentication({ optionsJSON: opts.options, useBrowserAutofill: true }),
           remember,
+          next,
         );
         if (err && live) setError(err);
       } catch (e) {
-        if (!cancelled(e) && live) console.warn('[passkeys] autofill:', e);
+        if (!passkeyCancelled(e) && live) console.warn('[passkeys] autofill:', e);
       }
     })();
     return () => {
       live = false;
     };
-  }, [remember]);
+  }, [remember, next]);
 
   async function signIn() {
     setBusy(true);
@@ -106,10 +114,14 @@ export function PasskeySignIn({ remember }: { remember: () => boolean }) {
       const opts = await passkeyLoginOptions();
       if (!opts.ok) return setError(opts.error);
       // Starting this cancels the autofill request above.
-      const err = await finishLogin(startAuthentication({ optionsJSON: opts.options }), remember);
+      const err = await finishLogin(
+        startAuthentication({ optionsJSON: opts.options }),
+        remember,
+        next,
+      );
       if (err) setError(err);
     } catch (e) {
-      if (!cancelled(e)) setError('That didn’t work. Try again, or use your password.');
+      if (!passkeyCancelled(e)) setError('That didn’t work. Try again, or use your password.');
     } finally {
       setBusy(false);
     }
@@ -152,7 +164,7 @@ export function useAddPasskey(onAdded: (name: string) => void) {
     } catch (e) {
       if (e instanceof WebAuthnError && e.code === 'ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED') {
         setError('This device already has a passkey for this address.');
-      } else if (!cancelled(e)) {
+      } else if (!passkeyCancelled(e)) {
         setError('The passkey couldn’t be made. Try again.');
       }
     } finally {

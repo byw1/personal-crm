@@ -76,8 +76,7 @@ export default async function LoopSettingsPage() {
               Catch open loops
               <span className="block text-xs text-neutral-500">
                 Promises in your notes, like “I’ll send her the deck Friday”, show on Today until
-                you turn them into a reminder. With AI on (Settings → AI → Open loops), Claude looks
-                for subtler ones each night too.
+                you turn them into a reminder.
               </span>
             </span>
           </label>
@@ -118,12 +117,12 @@ export default async function LoopSettingsPage() {
               Last run {timeAgo(new Date(nightly.at))}:{' '}
               {[
                 nightly.cleaned !== null ? `${nightly.cleaned} tidied` : null,
-                `${nightly.loops + (nightly.aiLoops ?? 0)} open loops found`,
+                `${nightly.loops} open loops found`,
                 nightly.evenedOut !== null ? `${nightly.evenedOut} check-ins spread out` : null,
               ]
                 .filter(Boolean)
                 .join(', ')}
-              .{nightly.aiError ? ` Claude couldn’t help: ${nightly.aiError}` : ''}
+              .
             </>
           ) : (
             'It hasn’t run yet.'

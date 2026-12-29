@@ -1,6 +1,6 @@
 # Your network
 
-**Network** in the header (or `g` then `w`) shows how the people you know
+**More → Network** in the menu (or `g` then `w`) shows how the people you know
 know each other, and turns that into things to do. Nothing here sends a
 message: every text is a draft you copy or open in Messages yourself.
 

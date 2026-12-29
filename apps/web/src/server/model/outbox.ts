@@ -210,7 +210,8 @@ export function sendQueue(
   for (const d of upcomingDates(db, today, 0)) {
     if (d.daysAway === 0 && d.kind === 'birthday') add(d.person.id, 'Birthday today', true);
   }
-  for (const d of drafts) add(d.personId, 'On your week plan');
+  for (const d of drafts)
+    add(d.personId, d.source === 'claude' ? 'Drafted by Claude' : 'On your week plan');
   for (const p of duePeople(db, now)) add(p.id, weeksText(-p.dueInDays));
   return out;
 }

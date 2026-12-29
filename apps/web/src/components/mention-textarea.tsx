@@ -66,6 +66,8 @@ export function MentionTextarea({
     const token = `${mentionToken(o.name, o.id)} `;
     el.value = el.value.slice(0, query.start) + token + el.value.slice(caret);
     const pos = query.start + token.length;
+    // Tell the form its text changed (drafts listen for this).
+    el.dispatchEvent(new Event('input', { bubbles: true }));
     el.setSelectionRange(pos, pos);
     el.focus();
     setQuery(null);

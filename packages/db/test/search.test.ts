@@ -234,4 +234,18 @@ describe('nicknames and typos', () => {
     }
     expect(only('5125550199', 'person')).toEqual([]);
   });
+
+  it('finds a French number saved the way it is dialled at home, and the other way round', () => {
+    const lea = person('Léa');
+    const luc = person('Luc');
+    db.insert(contactMethods)
+      .values([
+        { personId: lea, kind: 'phone', value: '06 12 34 56 78', normalized: '0612345678' },
+        { personId: luc, kind: 'phone', value: '+33 6 98 76 54 32', normalized: '+33698765432' },
+      ])
+      .run();
+    for (const q of ['+33 6 12 34 56 78', '0612345678'])
+      expect(only(q, 'person'), q).toEqual([lea]);
+    for (const q of ['06 98 76 54 32', '+33698765432']) expect(only(q, 'person'), q).toEqual([luc]);
+  });
 });

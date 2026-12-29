@@ -11,6 +11,9 @@
  *   contacts. Only people already linked to Comms are sent.
  * - In a Comms conversation, the sidebar shows this CRM's card for the
  *   person (`lookupForComms`): circle, last touch, what's due, talking points.
+ *
+ * Private people have no card and their changes aren't sent. Conversations
+ * Comms sends in are still logged on them.
  */
 import {
   and,
@@ -38,6 +41,7 @@ import {
   touchHealth,
 } from '@crm/core';
 import * as m from '../model/mutations';
+import { isVisiblePerson, visiblePerson } from '../platform/private';
 import type {
   CommsAppSettings,
   CommsSubject,
@@ -115,7 +119,9 @@ export function findPersonForSubject(db: Database, subject: CommsSubject): strin
     if (row) return row.personId;
   }
 
-  const keys = new Set((subject.phones ?? []).map(phoneKey).filter((k): k is string => Boolean(k)));
+  const keys = new Set(
+    (subject.phones ?? []).map((p) => phoneKey(p)).filter((k): k is string => Boolean(k)),
+  );
   if (keys.size) {
     // Phones are stored as typed, so compare on the last 10 digits in code.
     // Only rows whose digits end the same way are read.
@@ -339,6 +345,7 @@ export function pullCommsContacts(
     .where(
       and(
         isNull(people.deletedAt),
+        visiblePerson,
         sql`exists (select 1 from "external_links" xl where xl."person_id" = "people"."id"
           and xl."source" = ${COMMS_CONTACT_SOURCE})`,
         sql`(${changed}, "people"."id") > (${from.ms}, ${from.id})`,
@@ -417,7 +424,8 @@ export function lookupForComms(
 ): LookupResult {
   if (settings.showCard === false) return { cards: [] };
   const id = findPersonForSubject(db, subject);
-  if (!id) return { cards: [] };
+  // Comms can be a shared inbox, so a private person has no card there.
+  if (!id || !isVisiblePerson(db, id)) return { cards: [] };
   const row = db
     .select({ person: people, circle: circles })
     .from(people)

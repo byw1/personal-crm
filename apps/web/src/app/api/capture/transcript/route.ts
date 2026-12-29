@@ -3,6 +3,7 @@ import { InputError } from '@/server/model/mutations';
 import { queueTranscript, type TranscriptIn } from '@/server/model/debrief';
 import { makeMeetingPings } from '@/server/notify/engine';
 import { loadNotifySettings } from '@/server/notify/settings';
+import { isVisiblePerson } from '@/server/platform/private';
 import { captureAllowed, unauthorized } from '../auth';
 
 export const runtime = 'nodejs';
@@ -21,7 +22,8 @@ const MAX_BYTES = 2_000_000;
  * notification) until you sort it, so you check who gets what.
  */
 export async function POST(req: Request) {
-  if (!(await captureAllowed(req))) return unauthorized();
+  const caller = await captureAllowed(req);
+  if (!caller) return unauthorized();
   const length = Number(req.headers.get('content-length') ?? 0);
   if (length > MAX_BYTES) {
     return Response.json({ error: 'That’s too big. Send under 2 MB of text.' }, { status: 413 });
@@ -80,14 +82,16 @@ export async function POST(req: Request) {
     } catch (err) {
       console.error('[notify] transcript ping failed:', err);
     }
+    const matched =
+      caller === 'key' ? res.people.filter((p) => isVisiblePerson(d, p.id)) : res.people;
     return Response.json({
       ok: true,
       id: res.id,
       updated: res.updated,
-      people: res.people,
+      people: matched,
       url: `/debrief?meeting=${res.id}`,
-      message: res.people.length
-        ? `Got it. Matched ${res.people.map((p) => p.name).join(', ')}. Open the CRM to sort it.`
+      message: matched.length
+        ? `Got it. Matched ${matched.map((p) => p.name).join(', ')}. Open the CRM to sort it.`
         : 'Got it. Open the CRM to sort it.',
     });
   } catch (err) {

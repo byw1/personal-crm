@@ -33,7 +33,18 @@ test('texts log touches and unanswered ones wait on you', async ({ page }) => {
   const day = `${yesterday.getFullYear()}-${p(yesterday.getMonth() + 1)}-${p(yesterday.getDate())}`;
 
   const r = await send(page, {
-    days: [{ handle: email.toUpperCase(), day, channel: 'message', inbound: 2, outbound: 3 }],
+    days: [
+      {
+        handle: email.toUpperCase(),
+        day,
+        channel: 'message',
+        inbound: 2,
+        outbound: 3,
+        // Without a time the day counts as its last minute, which just after
+        // midnight is later than the message an hour ago: already answered.
+        firstOutAt: yesterday.toISOString(),
+      },
+    ],
     threads: [{ handle: email, lastInAt: hourAgo, lastInPreview: 'Lunch tomorrow?' }],
   });
   expect(r.touches).toBe(1);

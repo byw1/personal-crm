@@ -29,6 +29,8 @@ export type Brand = typeof BRAND;
 export const STABLE = {
   envPrefix: 'CRM_',
   sessionCookie: 'crm_session',
+  /** Marks a browser that has signed in before; outlives signing out. */
+  deviceCookie: 'crm_device',
   signatureHeader: 'CRM-Signature',
   /** Folder name for the data directory (database, backups). Moving it would orphan installs. */
   dataDirName: 'personal-crm',

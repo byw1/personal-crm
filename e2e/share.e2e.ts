@@ -60,7 +60,10 @@ test('share a contact: add them, and fill them in the second time', async ({ pag
 test('the same name alone is not merged unless you say so', async ({ page }) => {
   const who = uniqueName('Same');
   await addPerson(page, who);
-  await share(page, { vcf: card(who.first, who.last, 'TEL;CELL:+1 512 555 0188\r\n') });
+  // A number nobody else in these tests has: sharing one is a sure match.
+  const last4 = 2000 + Math.floor(Math.random() * 8000);
+  await share(page, { vcf: card(who.first, who.last, `TEL;CELL:+1 737 555 ${last4}\r\n`) });
+  await expect(page.getByText(`Same person as ${who.full}`)).toBeVisible();
   await expect(page.getByRole('checkbox')).not.toBeChecked();
 });
 

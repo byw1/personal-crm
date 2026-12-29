@@ -33,6 +33,11 @@ A snoozed person stays hidden until the snooze ends.
 why (most often the drive isn't plugged in, or macOS needs Full Disk Access
 for the folder).
 
+**It asks for a recovery key.** Your data is encrypted and this machine doesn't
+have its key, which is normal after moving to a new one. Type the key you saved
+when you turned encryption on. If the old machine still works, **Settings →
+Backups → Show recovery key** shows it there.
+
 **Something looks wrong after an update.** Updates put the old version back
 by themselves if the new one doesn't start. If it started but something's
 off, go back to the version you had in **Settings → Updates**, which keeps

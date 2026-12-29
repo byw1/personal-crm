@@ -229,7 +229,8 @@ export default async function HelpPage() {
               Settings → Backups
             </Link>{' '}
             picks the folder (an external drive or iCloud Drive is best) and restores any backup
-            with one click.
+            with one click. It can also keep a second copy somewhere else, and encrypt everything
+            with a recovery key.
           </P>
           <P>
             Bring people in from Apple Contacts, Google, LinkedIn, WhatsApp, another CRM or any

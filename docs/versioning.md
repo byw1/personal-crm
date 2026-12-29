@@ -68,6 +68,10 @@ build starts on that database, it:
 
 If anything fails, the transaction rolls back and the database is unchanged.
 
+**Encrypted data stops at 0.2.0.** Older releases can't open an encrypted
+database, so the version list, the Mac app and `crmctl` refuse to go back past
+0.2.0 (`ENCRYPTION_SINCE`) until encryption is turned off in Settings → Backups.
+
 **Someone has to have chosen it.** Starting an old build by accident, from a
 stale Docker image or a second copy sharing the data folder, changes nothing: it
 refuses to start and says why. Choosing a version in Settings, in the Mac app or

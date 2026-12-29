@@ -88,6 +88,26 @@ jobs:
             exit "$status"
           fi
 
+      # Encrypt a database, find its key again (in the Keychain, or in the private
+      # file when there's no login session), and start the real app on it.
+      - name: Self-test on encrypted data
+        run: |
+          source apps/mac/build/paths.env
+          export CRM_DATA_DIR="$(mktemp -d)"
+          export CRM_APP_FILES_DIR="$(mktemp -d)"
+          cd "$APP_PATH/Contents/Resources/server"
+          node() { "$APP_PATH/Contents/Resources/runtime/node/bin/node" "$@"; }
+          echo "Login session: $(launchctl managername)"
+          node packages/db/dist/migrate.js
+          node packages/db/dist/encryption-cli.js encrypt | grep -v '^Recovery key'
+          node packages/db/dist/encryption-cli.js status | tee "$RUNNER_TEMP/status.json"
+          grep -q '"encrypted":true' "$RUNNER_TEMP/status.json"
+          if [ "$(launchctl managername)" = Aqua ]; then grep -q '"key":"keychain"' "$RUNNER_TEMP/status.json"; fi
+          ! head -c 15 "$CRM_DATA_DIR/crm.sqlite" | grep -q 'SQLite format 3'
+          CRM_UNLOCK_PAGE=0 "$APP_EXE" --self-test || { cat "$CRM_DATA_DIR/logs/crm.log"; exit 1; }
+          node packages/db/dist/encryption-cli.js decrypt
+          head -c 15 "$CRM_DATA_DIR/crm.sqlite" | grep -q 'SQLite format 3'
+
       - name: Check the disk image
         run: |
           source apps/mac/build/paths.env

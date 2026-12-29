@@ -24,6 +24,10 @@ services:
     image: ${CRM_IMAGE:-ghcr.io/byw1/personal-crm}:${CRM_TAG:-latest}
     volumes:
       - ./data:/data
+    environment:
+      # Only for encrypted data: Settings → Backups → Encrypt this CRM gives you
+      # the line to put in .env.
+      CRM_DATABASE_KEY: ${CRM_DATABASE_KEY:-}
     ports:
       - '3100:3100'
     restart: unless-stopped

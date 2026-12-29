@@ -7,7 +7,13 @@ import { Dot, when } from './settings-ui';
 import { Section, buttonClass, quietButtonClass } from './ui';
 
 const BAD = new Set(['sign_in_failed', 'recovery_failed', 'key_refused']);
-const NOTABLE = new Set(['password_recovered', 'recovery_requested', 'exported']);
+const NOTABLE = new Set([
+  'password_recovered',
+  'recovery_requested',
+  'exported',
+  'encryption_off',
+  'recovery_key_shown',
+]);
 
 /** Browsers are named; scripts and apps show the first word of what they send. */
 function sender(e: SecurityEventRow): string | null {

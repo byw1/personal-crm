@@ -2,14 +2,14 @@
  * The background work, and the timers that start it. Runs in the jobs
  * process (main.ts), or inside the web server when there isn't one (host.ts).
  */
-import { getDb, type BackupRun } from '@crm/db';
+import { getDb, type BackupCheck, type BackupRun } from '@crm/db';
 import { emailSyncNow, startEmailSchedule } from '../email/runner';
 import type { EmailRun } from '../email/settings';
 import { googleSyncNow, startGoogleSchedule } from '../google/runner';
 import type { GoogleRun } from '../google/settings';
 import { notifyNow, startNotifySchedule } from '../notify/runner';
-import { backupNow, startBackupSchedule } from '../ops/backup-runner';
 import { loadRegion } from '../model/region';
+import { backupNow, checkNow, startBackupSchedule } from '../ops/backup-runner';
 import { startNightlySchedule } from '../ops/nightly-runner';
 import { platformNow, startPlatformSchedule } from '../platform/runner';
 
@@ -20,6 +20,7 @@ export interface JobResults {
   notify: null;
   platform: null;
   backup: BackupRun;
+  backupCheck: BackupCheck;
   /** Not work, news: the country changed, so dates and phone numbers do too. */
   region: null;
 }
@@ -32,6 +33,7 @@ export const JOBS: { [K in JobName]: () => Promise<JobResults[K]> } = {
   notify: () => notifyNow().then(() => null),
   platform: () => platformNow().then(() => null),
   backup: () => backupNow('manual'),
+  backupCheck: () => checkNow(),
   region: async () => {
     loadRegion(getDb());
     return null;
@@ -62,6 +64,11 @@ export const JOB_FAILED: { [K in JobName]: (error: string) => JobResults[K] } = 
   platform: () => null,
   region: () => null,
   backup: (error) => ({ kind: 'manual', ok: false, at: new Date().toISOString(), error }),
+  backupCheck: (error) => ({
+    at: new Date().toISOString(),
+    ok: false,
+    places: [{ place: 'main', dir: '', ok: false, error }],
+  }),
 };
 
 export function startSchedules(): void {

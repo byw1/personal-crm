@@ -48,6 +48,13 @@ gives those lines a version number and shows them in Settings → Updates.
   Claude offers to delete a saved one.
 - Safer packages: every package with a known security hole is updated, including
   the ones that read incoming email. GitHub now checks for new ones every week.
+- Backups that prove themselves: once a week the newest backup is restored to a
+  scratch copy and checked, and you're told if it doesn't work. Test one any time
+  in Settings → Backups.
+- A second backup folder, so every backup lives in two places.
+- Encrypt this CRM: lock the database and its backups with a recovery key, so a
+  copied folder or a lost drive can't be read. Off until you turn it on. Turn it
+  off before going back to a version older than 0.2.0.
 - Custom fields: keep any detail you like about people (diet, shirt size, kids'
   school) as text, a number, a date, a link, a list to pick from or yes/no. Add
   them on anyone's page; manage them in Settings → Fields. They're in exports,

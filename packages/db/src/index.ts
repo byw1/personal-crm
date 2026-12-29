@@ -5,6 +5,7 @@ export {
   createDb,
   nativeBinding,
   openSqliteReadonly,
+  onCloseDb,
   schema,
   type Database,
 } from './client.js';
@@ -77,6 +78,7 @@ export {
   RestoreError,
   backupsEncrypted,
   setBackupPassphrase,
+  backupsUseRecoveryKey,
   type BackupConfig,
   type BackupRun,
   type BackupFile,
@@ -88,3 +90,29 @@ export {
   MIN_PASSPHRASE_LENGTH,
   isEncryptedBackup,
 } from './backup-crypto.js';
+export {
+  checkBackups,
+  isBackupCheckDue,
+  testRestore,
+  type BackupCheck,
+  type BackupCheckPlace,
+} from './backup-check.js';
+export {
+  ENCRYPTION_SINCE,
+  TOO_OLD,
+  countUnlockedBackups,
+  currentRecoveryKey,
+  decryptDatabase,
+  encryptDatabase,
+  encryptionStatus,
+  lockOlderBackups,
+  type EncryptionStatus,
+} from './encryption.js';
+export {
+  isEncryptedDatabase,
+  keyFromEnvironment,
+  newRecoveryKey,
+  parseRecoveryKey,
+  type KeyPlace,
+} from './database-key.js';
+export { DatabaseLockedError } from './driver.js';

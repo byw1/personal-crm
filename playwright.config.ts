@@ -46,8 +46,19 @@ export default defineConfig({
     },
     {
       name: s.name,
-      testMatch: /(?<!setup|account)\.e2e\.ts$/,
+      testMatch: /(?<!setup|encryption|account)\.e2e\.ts$/,
       dependencies: [`${s.name}-setup`],
+      use: {
+        ...s.use,
+        baseURL: `http://localhost:${s.port}`,
+        storageState: `e2e/.auth/${s.name}.json`,
+      },
+    },
+    {
+      // On its own near the end: it swaps the database file under the server.
+      name: `${s.name}-encryption`,
+      testMatch: /encryption\.e2e\.ts$/,
+      dependencies: [s.name],
       use: {
         ...s.use,
         baseURL: `http://localhost:${s.port}`,
@@ -59,7 +70,7 @@ export default defineConfig({
       // one goes last.
       name: `${s.name}-account`,
       testMatch: /account\.e2e\.ts$/,
-      dependencies: [s.name],
+      dependencies: [`${s.name}-encryption`],
       use: { ...s.use, baseURL: `http://localhost:${s.port}` },
     },
   ]),

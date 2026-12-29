@@ -13,6 +13,7 @@ import {
   setBackupPassphraseAction,
   startUpdateAction,
   switchVersionAction,
+  testBackupsAction,
 } from '@/server/ops/actions';
 import { ErrorText, SubmitButton } from './forms';
 import { buttonClass, inputClass, Label, linkButtonClass, quietButtonClass } from './ui';
@@ -51,8 +52,34 @@ function ActionButton({
   );
 }
 
+function FolderSuggestions({
+  suggestions,
+  pick,
+}: {
+  suggestions: { label: string; path: string }[];
+  pick: (path: string) => void;
+}) {
+  if (suggestions.length === 0) return null;
+  return (
+    <div className="flex flex-wrap gap-2 text-xs">
+      {suggestions.map((s) => (
+        <button
+          key={s.path}
+          type="button"
+          onClick={() => pick(s.path)}
+          className="rounded-full border border-neutral-300 px-2.5 py-1 hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800"
+          title={s.path}
+        >
+          {s.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function BackupSettingsForm({
   dir,
+  secondDir,
   defaultDir,
   keep,
   hour,
@@ -60,6 +87,7 @@ export function BackupSettingsForm({
   suggestions,
 }: {
   dir: string | null;
+  secondDir: string | null;
   defaultDir: string;
   keep: number;
   hour: number;
@@ -68,6 +96,7 @@ export function BackupSettingsForm({
 }) {
   const [state, run] = useActionState(saveBackupSettingsAction, undefined);
   const [value, setValue] = useState(state?.values?.dir ?? dir ?? '');
+  const [second, setSecond] = useState(state?.values?.secondDir ?? secondDir ?? '');
   return (
     <form action={run} className="space-y-4">
       <Label
@@ -83,21 +112,21 @@ export function BackupSettingsForm({
           spellCheck={false}
         />
       </Label>
-      {suggestions.length > 0 ? (
-        <div className="flex flex-wrap gap-2 text-xs">
-          {suggestions.map((s) => (
-            <button
-              key={s.path}
-              type="button"
-              onClick={() => setValue(s.path)}
-              className="rounded-full border border-neutral-300 px-2.5 py-1 hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800"
-              title={s.path}
-            >
-              {s.label}
-            </button>
-          ))}
-        </div>
-      ) : null}
+      <FolderSuggestions suggestions={suggestions} pick={setValue} />
+      <Label
+        text="Second folder (optional)"
+        hint="Every backup is copied here too, on another disk or in a cloud drive, so losing one place never loses your data."
+      >
+        <input
+          name="secondDir"
+          value={second}
+          onChange={(e) => setSecond(e.target.value)}
+          placeholder="None"
+          className={inputClass}
+          spellCheck={false}
+        />
+      </Label>
+      <FolderSuggestions suggestions={suggestions} pick={setSecond} />
       <div className="grid grid-cols-2 gap-4">
         <Label text="Keep" hint="Nightly backups; older ones are deleted.">
           <input
@@ -140,22 +169,46 @@ export function BackupNowButton() {
   );
 }
 
+export function TestBackupsButton() {
+  return (
+    <ActionButton
+      action={testBackupsAction}
+      pendingText="Restoring a copy…"
+      doneText="It restores."
+    >
+      Test now
+    </ActionButton>
+  );
+}
+
 /**
  * Turn passphrase encryption on, change the passphrase, or turn it off. The
  * passphrase itself is never stored; losing it means another Mac can't open
  * these backups (this one still can).
  */
-export function BackupEncryptionForm({ enabled }: { enabled: boolean }) {
+export function BackupEncryptionForm({
+  enabled,
+  recoveryKey = false,
+}: {
+  enabled: boolean;
+  /** Backups are locked with the recovery key; a passphrase would replace it. */
+  recoveryKey?: boolean;
+}) {
   const [state, run] = useActionState(setBackupPassphraseAction, undefined);
   return (
     <form action={run} className="space-y-3">
       <p className="text-sm text-neutral-600 dark:text-neutral-400">
-        {enabled
-          ? 'New backups are locked with your passphrase. This Mac opens them on its own; anywhere else needs the passphrase. Keep it in your password manager.'
-          : 'Lock backups with a passphrase, so a backup on an external drive or in iCloud Drive is useless to anyone who finds it. Your data on this Mac isn’t changed.'}
+        {recoveryKey
+          ? 'Your data is encrypted, so every backup is too. They open with your recovery key. Pick a passphrase only if you’d rather use that for backups.'
+          : enabled
+            ? 'New backups are locked with your passphrase. This Mac opens them on its own; anywhere else needs the passphrase. Keep it in your password manager.'
+            : 'Lock backups with a passphrase, so a backup on an external drive or in iCloud Drive is useless to anyone who finds it. Your data on this Mac isn’t changed.'}
       </p>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Label text={enabled ? 'New passphrase' : 'Passphrase'} hint="At least 12 characters.">
+        <Label
+          text={enabled && !recoveryKey ? 'New passphrase' : 'Passphrase'}
+          hint="At least 12 characters."
+        >
           <input
             name="passphrase"
             type="password"
@@ -176,9 +229,9 @@ export function BackupEncryptionForm({ enabled }: { enabled: boolean }) {
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <SubmitButton name="intent" value="set">
-          {enabled ? 'Change passphrase' : 'Encrypt backups'}
+          {recoveryKey ? 'Use a passphrase' : enabled ? 'Change passphrase' : 'Encrypt backups'}
         </SubmitButton>
-        {enabled ? (
+        {enabled && !recoveryKey ? (
           <SubmitButton name="intent" value="off" quiet formNoValidate>
             Turn off
           </SubmitButton>
@@ -219,7 +272,7 @@ export function RestoreButton({
         backed up first, so you can undo this from the same list.
       </p>
       {encrypted && state?.error && /passphrase/i.test(state.error) ? (
-        <Label text="Backup passphrase">
+        <Label text="Backup passphrase or recovery key">
           <input
             name="passphrase"
             type="password"

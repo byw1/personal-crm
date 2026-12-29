@@ -9,13 +9,13 @@ import {
   checkBackupDir,
   createShortCode,
   getDb,
-  listBackups,
   ownerAccount,
   restoreFromBackup,
   saveBackupConfig,
 } from '@crm/db';
 import { accessUrls, enableTailscaleServe } from '@/server/ops/access';
 import { runJob, withJobsStopped } from '@/server/jobs/host';
+import { allBackups } from '@/server/ops/backup-files';
 import { exclusive } from '@/server/ops/backup-runner';
 import { systemStatus } from '@/server/ops/status';
 import { listVersions, switchVersion } from '@/server/ops/versions';
@@ -111,12 +111,11 @@ const fail = (message: string, status = 400) => Response.json({ error: message }
 function backupsPayload() {
   const db = getDb();
   const config = backupConfig(db);
-  const dirs = [...new Set([config.dir, backupDir()])];
   return {
     config,
     defaultDir: backupDir(),
     ...backupHistory(db),
-    files: dirs.flatMap((d) => listBackups(d)).sort((a, b) => (a.at < b.at ? 1 : -1)),
+    files: allBackups(config),
   };
 }
 

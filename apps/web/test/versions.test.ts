@@ -50,11 +50,15 @@ beforeEach(async () => {
 describe('describeVersions', () => {
   // 0.2.0 is running. 0.1.1 has the same database, 0.1.0 is from before Open
   // loops, 0.0.9 is from before undos existed.
-  const list = (releases: GitHubRelease[], opts: { mode?: 'app' | 'docker'; arch?: string } = {}) =>
+  const list = (
+    releases: GitHubRelease[],
+    opts: { mode?: 'app' | 'docker'; arch?: string; encrypted?: boolean } = {},
+  ) =>
     describeVersions(releases, {
       db,
       mode: opts.mode ?? 'docker',
       arch: opts.arch ?? 'arm64',
+      encrypted: opts.encrypted,
       current: '0.2.0',
       lastMigration: (ref) => ({ 'v0.1.1': last, 'v0.1.0': beforeLoops, 'v0.0.9': 1 })[ref] ?? null,
     });
@@ -81,6 +85,12 @@ describe('describeVersions', () => {
     expect(behind!.loses.at(-1)).toMatch(/Open loops/);
     expect(ancient!.blocked).toMatch(/can’t go back this far/);
     expect(unknown!.blocked).toMatch(/Couldn’t check/);
+  });
+
+  it('won’t go back to a version that can’t open encrypted data', () => {
+    const [current, old] = list([release('0.2.0'), release('0.1.1')], { encrypted: true });
+    expect(current!.blocked).toBeNull();
+    expect(old!.blocked).toMatch(/Turn encryption off first/);
   });
 
   it('hides drafts and test versions', () => {

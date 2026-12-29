@@ -1,9 +1,12 @@
 import SqliteCtor from 'better-sqlite3';
 import type Sqlite from 'better-sqlite3';
-import { mkdirSync, readdirSync, statSync, unlinkSync } from 'node:fs';
+import { mkdirSync, readdirSync, rmSync, statSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { BRAND } from '@crm/brand';
-import { nativeBinding } from './client.js';
+import { ENCRYPTED_SUFFIX, encryptBackupFile } from './backup-crypto.js';
+import { backupKeyFor, recoveryKeyOf } from './backup-key.js';
+import { nativeBinding } from './driver.js';
+import { plainPages } from './pages.js';
 
 /**
  * A consistent copy of a live database, taken with SQLite's online backup
@@ -23,6 +26,34 @@ export async function backupTo(sqlite: Sqlite.Database, file: string): Promise<s
     copy.close();
   }
   return file;
+}
+
+/**
+ * Back up to `target`, locked when this database's backups are: then the file
+ * is `<target>.enc`. Returns the file written. The backup folder may be an
+ * external drive or iCloud, so it never holds an unencrypted copy, not even
+ * for a moment.
+ */
+export async function writeBackup(sqlite: Sqlite.Database, target: string): Promise<string> {
+  const key = backupKeyFor(sqlite);
+  if (!key) return backupTo(sqlite, target);
+  const file = target + ENCRYPTED_SUFFIX;
+  mkdirSync(join(file, '..'), { recursive: true });
+  const recovery = recoveryKeyOf(sqlite);
+  if (recovery) {
+    // Page by page from the live file: nothing plain touches a disk.
+    await encryptBackupFile(plainPages(sqlite, recovery), file, key);
+    return file;
+  }
+  // The database itself is plain, so a plain copy next to it gives nothing away.
+  const scratch = `${sqlite.memory ? file : sqlite.name}.backup-${process.pid}-${Date.now()}`;
+  try {
+    await backupTo(sqlite, scratch);
+    await encryptBackupFile(scratch, file, key);
+    return file;
+  } finally {
+    rmSync(scratch, { force: true });
+  }
 }
 
 /** `personal-crm-<label>-<timestamp>.sqlite` in `dir`. */

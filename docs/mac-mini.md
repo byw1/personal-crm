@@ -130,7 +130,15 @@ the CRM copies its database to the backup folder and keeps the newest 14.
 **Settings → Backups** picks the folder (an external drive or iCloud Drive is
 best), shows when the last backup ran, and restores any backup with one
 click. A restore first backs up what it replaces, so it can be undone from the
-same list, and an older backup is brought forward to the current version.
+same list, and an older backup is brought forward to the current version. A
+second folder gets a copy of every backup, and once a week the newest one is
+restored to a scratch copy to check that it works.
+
+**Encrypt this CRM** on the same page locks the database and its backups with a
+recovery key. The Mac app keeps the key in the Keychain. The command-line install
+starts before anyone signs in, when the Keychain is locked, so it uses a private
+file in `~/.config/personal-crm`; turn FileVault on too. Details:
+[security.md](security.md#encrypted-data).
 
 If macOS blocks the backup folder (external drives and iCloud Drive are
 protected), the page says so. With the Mac app, allow it under System Settings

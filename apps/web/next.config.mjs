@@ -50,8 +50,11 @@ const nextConfig = {
   eslint: { ignoreDuringBuilds: true },
   // The database package and its native SQLite driver load from node_modules
   // at runtime instead of being bundled (bundling breaks the native binding).
+  // The driver is listed twice because `better-sqlite3` is an alias: Next
+  // matches the folder it really lives in, not the name it's imported by.
   serverExternalPackages: [
     'better-sqlite3',
+    'better-sqlite3-multiple-ciphers',
     '@crm/db',
     'web-push',
     'nodemailer',

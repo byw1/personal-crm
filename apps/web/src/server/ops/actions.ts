@@ -14,7 +14,6 @@ import {
   setBackupPassphrase,
   eq,
   getDb,
-  listBackups,
   restoreFromBackup,
   saveBackupConfig,
   users,
@@ -23,6 +22,7 @@ import type { ActionState } from '@/server/actions';
 import { createSession, requireUser } from '@/server/session';
 import { enableTailscaleServe } from './access';
 import { runJob, withJobsStopped } from '../jobs/host';
+import { allBackups } from './backup-files';
 import { exclusive } from './backup-runner';
 import { runMode, runPaths } from './runtime';
 import { canUpdateInPlace, checkForUpdate, startUpdate } from './updates';
@@ -45,7 +45,13 @@ export async function saveBackupSettingsAction(
   const raw = str(form, 'dir');
   const keep = Number.parseInt(str(form, 'keep'), 10);
   const hour = Number.parseInt(str(form, 'hour'), 10);
-  const values = { dir: raw, keep: str(form, 'keep'), hour: str(form, 'hour') };
+  const rawSecond = str(form, 'secondDir');
+  const values = {
+    dir: raw,
+    secondDir: rawSecond,
+    keep: str(form, 'keep'),
+    hour: str(form, 'hour'),
+  };
   if (!Number.isInteger(keep) || keep < 1 || keep > 365) {
     return { error: 'Keep between 1 and 365 backups.', values };
   }
@@ -55,8 +61,17 @@ export async function saveBackupSettingsAction(
   const dir = raw ? expand(raw) : null;
   const problem = checkBackupDir(dir ?? backupDir());
   if (problem) return { error: problem, values };
+  const secondDir = rawSecond ? expand(rawSecond) : null;
+  if (secondDir) {
+    if (secondDir === (dir ?? backupDir())) {
+      return { error: 'The second folder has to be a different one.', values };
+    }
+    const secondProblem = checkBackupDir(secondDir);
+    if (secondProblem) return { error: `Second folder: ${secondProblem}`, values };
+  }
   saveBackupConfig(getDb(), {
     dir: dir && dir !== backupDir() ? dir : null,
+    secondDir,
     keep,
     hour,
     enabled: form.get('enabled') === 'on',
@@ -91,7 +106,19 @@ export async function backupNowAction(): Promise<ActionState> {
   await requireUser();
   const run = await runJob('backup');
   revalidatePath('/settings', 'layout');
+  if (run.second && !run.second.ok) {
+    return { error: `Backed up, but the second copy failed: ${run.second.error}` };
+  }
   return run.ok ? { ok: true } : { error: run.error ?? 'The backup failed.' };
+}
+
+/** Restore the newest backup in each folder somewhere harmless, to see that it works. */
+export async function testBackupsAction(): Promise<ActionState> {
+  await requireUser();
+  const check = await runJob('backupCheck');
+  revalidatePath('/settings', 'layout');
+  const failed = check.places.find((p) => !p.ok);
+  return failed ? { error: failed.error } : { ok: true };
 }
 
 export async function restoreBackupAction(
@@ -101,8 +128,7 @@ export async function restoreBackupAction(
   const user = await requireUser();
   const name = str(form, 'name');
   // Only files from the backup lists on this page, never a typed path.
-  const dirs = [...new Set([backupConfig(getDb()).dir, backupDir()])];
-  const found = dirs.flatMap((d) => listBackups(d)).find((b) => b.name === name);
+  const found = allBackups(backupConfig(getDb())).find((b) => b.name === name);
   if (!found) return { error: 'That backup isn’t there any more.' };
   try {
     const passphrase = String(form.get('passphrase') ?? '') || undefined;

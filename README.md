@@ -78,24 +78,32 @@ Everything lives in one folder:
 - Docker: `./data` (mounted at `/data`)
 
 It holds `crm.sqlite` (the whole CRM) and `backups/`. To move the CRM to
-another machine, stop it and copy the folder.
+another machine, stop it and copy the folder. If you turned encryption on, the
+new machine asks for your recovery key the first time it starts.
 
 A backup runs every night (pick the folder, such as an external drive or
-iCloud Drive, in Settings → Backups), and any backup restores with one click.
+iCloud Drive, in Settings → Backups), and any backup restores with one click. A
+second folder keeps a copy somewhere else too, and once a week the newest backup
+is restored to a scratch copy to prove it works. The same page can encrypt the
+whole database: see [docs/security.md](docs/security.md#encrypted-data).
 
 ## Configuration
 
 Nothing is required. Everything else is set inside the app. New optional
 features ship switched off.
 
-| Variable            | Default             | What it does                                               |
-| ------------------- | ------------------- | ---------------------------------------------------------- |
-| `CRM_DATA_DIR`      | see "Your data"     | Folder for the database and its backups                    |
-| `CRM_DATABASE_PATH` | `<data>/crm.sqlite` | The database file, if it should live somewhere else        |
-| `PORT`              | `3100`              | Port to listen on (3100, so it sits next to Comms on 3000) |
-| `APP_URL`           | derived             | Public URL, when it can't be worked out from the request   |
-| `APP_SECRET`        | generated           | Overrides the secret generated and stored on first boot    |
-| `CRM_BACKUP_DIR`    | `<data>/backups`    | Where backups go, e.g. an external drive                   |
+| Variable                | Default                  | What it does                                                                            |
+| ----------------------- | ------------------------ | --------------------------------------------------------------------------------------- |
+| `CRM_DATA_DIR`          | see "Your data"          | Folder for the database and its backups                                                 |
+| `CRM_DATABASE_PATH`     | `<data>/crm.sqlite`      | The database file, if it should live somewhere else                                     |
+| `PORT`                  | `3100`                   | Port to listen on (3100, so it sits next to Comms on 3000)                              |
+| `APP_URL`               | derived                  | Public URL, when it can't be worked out from the request                                |
+| `APP_SECRET`            | generated                | Overrides the secret generated and stored on first boot                                 |
+| `CRM_BACKUP_DIR`        | `<data>/backups`         | Where backups go, e.g. an external drive                                                |
+| `CRM_DATABASE_KEY`      | none                     | Recovery key of an encrypted database. Needed in Docker; elsewhere the machine keeps it |
+| `CRM_DATABASE_KEY_FILE` | none                     | A file holding that key instead, such as a Docker secret                                |
+| `CRM_KEY_DIR`           | `~/.config/personal-crm` | Keep the machine's copy of the key in a file here, never in the Keychain                |
+| `CRM_UNLOCK_PAGE`       | on                       | `0`: stop when the key is missing, instead of showing a page that asks for it           |
 
 ## Updating
 

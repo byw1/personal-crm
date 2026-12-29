@@ -3,8 +3,11 @@ import {
   APP_VERSION,
   allowDowngradeTo,
   compareVersions,
+  ENCRYPTION_SINCE,
+  encryptionStatus,
   getDb,
   planDowngrade,
+  TOO_OLD,
   type Database,
 } from '@crm/db';
 import { runMode, type RunMode } from './runtime';
@@ -62,6 +65,8 @@ export function describeVersions(
     current?: string;
     arch?: string;
     lastMigration: (ref: string) => number | null;
+    /** The database is encrypted, which versions before 0.2.0 can't read. */
+    encrypted?: boolean;
   },
 ): VersionInfo[] {
   const current = opts.current ?? APP_VERSION;
@@ -82,6 +87,14 @@ export function describeVersions(
       if (!r.assets.some((a) => a.name === macAsset(opts.arch))) {
         blocked = 'There’s no download of this version for this Mac.';
       }
+    }
+    if (
+      direction === 'older' &&
+      !blocked &&
+      opts.encrypted &&
+      compareVersions(r.version, ENCRYPTION_SINCE) < 0
+    ) {
+      blocked = TOO_OLD;
     }
     if (direction === 'older' && !blocked) {
       const last = opts.lastMigration(r.tag_name);
@@ -157,6 +170,7 @@ export async function listVersions(
     const versions = describeVersions(list, {
       db: getDb(),
       mode: runMode(),
+      encrypted: encryptionStatus().on,
       lastMigration: (ref) => found.get(ref) ?? null,
     });
     return { versions, error: null };

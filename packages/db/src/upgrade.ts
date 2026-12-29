@@ -3,8 +3,8 @@ import { readMigrationFiles, type MigrationMeta } from 'drizzle-orm/migrator';
 import { join } from 'node:path';
 import { BRAND } from '@crm/brand';
 import { APP_VERSION } from './version.js';
-import { openSqlite } from './client.js';
-import { backupFileName, backupTo, pruneBackups } from './backup.js';
+import { openSqlite, releaseFile } from './client.js';
+import { backupFileName, pruneBackups, writeBackup } from './backup.js';
 import { planDowngrade, saveUndos, shippedUndos, type UndoStep } from './downgrade.js';
 
 /**
@@ -19,8 +19,8 @@ import { planDowngrade, saveUndos, shippedUndos, type UndoStep } from './downgra
  * 2. **All or nothing.** The whole batch runs in one transaction, and SQLite
  *    DDL is transactional, so a failure part way leaves the database exactly
  *    as it was. The old app keeps working.
- * 3. **A backup first.** SQLite's online backup API copies the file to the
- *    backup folder before anything changes. No external tools needed.
+ * 3. **A backup first**, into the backup folder, before anything changes.
+ *    Encrypted when the database or its backups are.
  * 4. **One migrator at a time.** The batch runs under `BEGIN IMMEDIATE`, which
  *    holds SQLite's write lock, so two processes starting together take turns.
  * 5. **No silent downgrades.** If the database was already upgraded by a
@@ -97,6 +97,7 @@ export async function upgradeDatabase(opts: UpgradeOptions): Promise<UpgradeResu
     return await upgradeOpen(sqlite, opts);
   } finally {
     sqlite.close();
+    releaseFile(opts.databasePath);
   }
 }
 
@@ -206,7 +207,7 @@ async function backUpFirst(
   }
   try {
     const name = backupFileName(`${fromVersion ?? 'before'}-to-${APP_VERSION}`);
-    const file = await backupTo(sqlite, join(opts.backupDir, name));
+    const file = await writeBackup(sqlite, join(opts.backupDir, name));
     log(`backup written to ${file}`);
     return file;
   } catch (err) {

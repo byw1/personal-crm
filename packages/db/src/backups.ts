@@ -1,9 +1,11 @@
-import Sqlite from 'better-sqlite3';
+import type Sqlite from 'better-sqlite3';
 import { readMigrationFiles } from 'drizzle-orm/migrator';
+import { createHash } from 'node:crypto';
 import {
   accessSync,
   constants,
   copyFileSync,
+  createReadStream,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -12,21 +14,31 @@ import {
   unlinkSync,
   writeFileSync,
 } from 'node:fs';
+import { copyFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
+import { pipeline } from 'node:stream/promises';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { BRAND } from '@crm/brand';
-import { closeDb, getDb, nativeBinding, type Database } from './client.js';
+import { closeDb, getDb, type Database } from './client.js';
 import { backupDir as defaultBackupDir, databasePath as defaultDatabasePath } from './paths.js';
-import { backupFileName, backupTo, pruneBackups } from './backup.js';
+import { backupFileName, pruneBackups, writeBackup } from './backup.js';
 import {
-  ENCRYPTED_SUFFIX,
   decryptBackupFile,
   deriveBackupKey,
-  encryptBackupFile,
   isEncryptedBackup,
   type BackupKey,
 } from './backup-crypto.js';
+import {
+  ENCRYPTION_SETTING,
+  readEncryptionSetting,
+  recoveryKeyOf,
+  type EncryptionSetting,
+} from './backup-key.js';
+import type { BackupCheck } from './backup-check.js';
+import { convertCopy } from './convert.js';
+import { parseRecoveryKey } from './database-key.js';
+import { forgetKnownKey, openFile } from './driver.js';
 import { getSetting, setSetting } from './settings.js';
 import { upgradeDatabase } from './upgrade.js';
 
@@ -39,13 +51,15 @@ import { upgradeDatabase } from './upgrade.js';
  * their own and never push nightly ones out.
  */
 
-export type BackupKind = 'nightly' | 'manual' | 'before-restore';
+export type BackupKind = 'nightly' | 'manual' | 'before-restore' | 'before-encryption';
 
 export interface BackupConfig {
   /** Folder backups go to. */
   dir: string;
   /** True when the folder was picked in Settings rather than the default. */
   custom: boolean;
+  /** A second folder that gets a copy of every nightly and manual backup. */
+  secondDir: string | null;
   /** Nightly backups to keep. */
   keep: number;
   /** Local hour (0–23) after which the nightly backup runs. */
@@ -62,6 +76,10 @@ export interface BackupRun {
   sizeBytes?: number;
   durationMs?: number;
   error?: string;
+  /** People in the data when it was taken, for the test restore to compare with. */
+  people?: number;
+  /** The copy in the second folder. A failure there doesn't undo the backup. */
+  second?: { dir: string; ok: boolean; error?: string };
 }
 
 export interface BackupFile {
@@ -78,13 +96,16 @@ export const BACKUP_DEFAULTS = { keep: 14, hour: 3, enabled: true } as const;
 
 const KEY = {
   dir: 'backup.dir',
+  secondDir: 'backup.second_dir',
+  secondOk: 'backup.second_last_ok',
+  check: 'backup.check',
   keep: 'backup.keep',
   hour: 'backup.hour',
   enabled: 'backup.enabled',
   last: 'backup.last',
   lastOk: 'backup.last_ok',
   lastRestore: 'backup.last_restore',
-  encryption: 'backup.encryption',
+  encryption: ENCRYPTION_SETTING,
 } as const;
 
 /** Settings keys that describe this machine, not the data: kept across a restore. */
@@ -98,6 +119,7 @@ export function backupConfig(db: Database, env: NodeJS.ProcessEnv = process.env)
   return {
     dir: dir || defaultBackupDir(env),
     custom: !!dir,
+    secondDir: getSetting<string>(db, KEY.secondDir) || null,
     keep: Number.isInteger(keep) && keep! > 0 ? keep! : BACKUP_DEFAULTS.keep,
     hour: Number.isInteger(hour) && hour! >= 0 && hour! < 24 ? hour! : BACKUP_DEFAULTS.hour,
     enabled: enabled ?? BACKUP_DEFAULTS.enabled,
@@ -106,54 +128,65 @@ export function backupConfig(db: Database, env: NodeJS.ProcessEnv = process.env)
 
 export function saveBackupConfig(
   db: Database,
-  patch: Partial<{ dir: string | null; keep: number; hour: number; enabled: boolean }>,
+  patch: Partial<{
+    dir: string | null;
+    secondDir: string | null;
+    keep: number;
+    hour: number;
+    enabled: boolean;
+  }>,
 ): void {
   if ('dir' in patch) setSetting(db, KEY.dir, patch.dir || undefined);
+  if ('secondDir' in patch && (patch.secondDir || null) !== backupConfig(db).secondDir) {
+    setSetting(db, KEY.secondDir, patch.secondDir || undefined);
+    setSetting(db, KEY.secondOk, undefined);
+  }
   if (patch.keep !== undefined) setSetting(db, KEY.keep, patch.keep);
   if (patch.hour !== undefined) setSetting(db, KEY.hour, patch.hour);
   if (patch.enabled !== undefined) setSetting(db, KEY.enabled, patch.enabled);
 }
 
-interface EncryptionSetting {
-  current: BackupKey | null;
-  /** Earlier passphrases' keys, so their backups still restore here. */
-  previous: BackupKey[];
-}
-
-function encryptionSetting(db: Database): EncryptionSetting {
-  const v = getSetting<EncryptionSetting>(db, KEY.encryption);
-  return { current: v?.current ?? null, previous: v?.previous ?? [] };
-}
-
-/** Are new backups encrypted? */
+/** Are new backups encrypted? Always, once the database itself is. */
 export function backupsEncrypted(db: Database): boolean {
-  return !!encryptionSetting(db).current;
+  return !!readEncryptionSetting(db.$client).current || !!recoveryKeyOf(db.$client);
+}
+
+/** Do backups open with the recovery key, rather than a passphrase someone picked? */
+export function backupsUseRecoveryKey(db: Database): boolean {
+  const { current, usesRecoveryKey } = readEncryptionSetting(db.$client);
+  return current ? !!usesRecoveryKey : !!recoveryKeyOf(db.$client);
 }
 
 /**
  * Turn backup encryption on (or change the passphrase) with `passphrase`, or
  * off with null. Only this machine keeps the derived key; old keys are kept
- * too, so existing backups go on restoring here without retyping.
+ * too, so existing backups go on restoring here without retyping. While the
+ * database is encrypted, "off" means locked with its recovery key instead.
  */
 export function setBackupPassphrase(db: Database, passphrase: string | null): void {
-  const cur = encryptionSetting(db);
+  if (passphrase) return setBackupKey(db, passphrase, false);
+  setBackupKey(db, recoveryKeyOf(db.$client), true);
+}
+
+/** Lock new backups with `secret` (null: leave them plain), keeping the keys of earlier ones. */
+export function setBackupKey(db: Database, secret: string | null, isRecoveryKey: boolean): void {
+  const cur = readEncryptionSetting(db.$client);
   const previous = cur.current ? [cur.current, ...cur.previous] : cur.previous;
   setSetting(db, KEY.encryption, {
-    current: passphrase ? deriveBackupKey(passphrase) : null,
+    current: secret ? deriveBackupKey(secret) : null,
     previous: previous.slice(0, 20),
+    usesRecoveryKey: !!secret && isRecoveryKey,
   } satisfies EncryptionSetting);
 }
 
-function allKeys(db: Database): BackupKey[] {
-  const e = encryptionSetting(db);
-  return e.current ? [e.current, ...e.previous] : e.previous;
-}
-
-/** A scratch path next to the database, never in the (maybe synced) backup folder. */
-function scratchPath(db: Database, tag: string): string {
-  const name = db.$client.name;
-  const base = name && name !== ':memory:' ? name : join(defaultBackupDir(), '..', 'crm.sqlite');
-  return `${base}.${tag}-${process.pid}-${Date.now()}`;
+/** Everything this machine can open its own backups with. */
+export function backupSecrets(db: Database): { keys: BackupKey[]; passphrases: string[] } {
+  const e = readEncryptionSetting(db.$client);
+  const recovery = recoveryKeyOf(db.$client);
+  return {
+    keys: e.current ? [e.current, ...e.previous] : e.previous,
+    passphrases: recovery ? [recovery] : [],
+  };
 }
 
 /** The last run (failed or not) and the last good one. */
@@ -161,11 +194,17 @@ export function backupHistory(db: Database): {
   last: BackupRun | null;
   lastOk: BackupRun | null;
   lastRestore: { at: string; from: string; safetyCopy: string } | null;
+  /** When the second folder last got a copy. */
+  secondOkAt: string | null;
+  /** The last test restore. */
+  check: BackupCheck | null;
 } {
   return {
     last: getSetting<BackupRun>(db, KEY.last) ?? null,
     lastOk: getSetting<BackupRun>(db, KEY.lastOk) ?? null,
     lastRestore: getSetting(db, KEY.lastRestore) ?? null,
+    secondOkAt: getSetting<string>(db, KEY.secondOk) ?? null,
+    check: getSetting<BackupCheck>(db, KEY.check) ?? null,
   };
 }
 
@@ -218,24 +257,13 @@ export async function runBackup(
   try {
     const problem = checkBackupDir(dir);
     if (problem) throw new Error(problem);
-    const target = join(dir, backupFileName(kind));
-    const key = encryptionSetting(db).current;
-    let file: string;
-    if (key) {
-      // Plain copy in the data folder, encrypted into the backup folder: the
-      // backup folder (an external drive, iCloud) never sees it unencrypted.
-      const plain = scratchPath(db, 'backup');
-      try {
-        await backupTo(db.$client, plain);
-        file = target + ENCRYPTED_SUFFIX;
-        await encryptBackupFile(plain, file, key);
-      } finally {
-        rmQuiet(plain);
-      }
-    } else {
-      file = await backupTo(db.$client, target);
-    }
-    pruneBackups(dir, kind === 'nightly' ? cfg.keep : 5, `-${kind}-`);
+    const file = await writeBackup(db.$client, join(dir, backupFileName(kind)));
+    const keep = kind === 'nightly' ? cfg.keep : 5;
+    pruneBackups(dir, keep, `-${kind}-`);
+    const second =
+      cfg.secondDir && !opts.dir && (kind === 'nightly' || kind === 'manual')
+        ? await copyToSecond(file, cfg.secondDir, keep, `-${kind}-`)
+        : undefined;
     run = {
       kind,
       ok: true,
@@ -243,6 +271,8 @@ export async function runBackup(
       file,
       sizeBytes: statSync(file).size,
       durationMs: Date.now() - started,
+      people: countPeople(db.$client) ?? undefined,
+      ...(second ? { second } : {}),
     };
   } catch (err) {
     run = {
@@ -256,11 +286,59 @@ export async function runBackup(
   try {
     setSetting(db, KEY.last, run);
     if (run.ok) setSetting(db, KEY.lastOk, run);
+    if (run.second?.ok) setSetting(db, KEY.secondOk, run.at);
   } catch {
     /* recording is a nicety */
   }
   return run;
 }
+
+/** Copy a finished backup to the second folder, and read it back to be sure. */
+async function copyToSecond(
+  file: string,
+  dir: string,
+  keep: number,
+  label: string,
+): Promise<NonNullable<BackupRun['second']>> {
+  const target = join(dir, basename(file));
+  const part = `${target}.part`;
+  try {
+    const problem = checkBackupDir(dir);
+    if (problem) throw new Error(problem);
+    await copyFile(file, part);
+    const [a, b] = await Promise.all([sha256(file), sha256(part)]);
+    if (a !== b) throw new Error(`The copy in ${dir} doesn't match the original.`);
+    renameSync(part, target);
+    pruneBackups(dir, keep, label);
+    return { dir, ok: true };
+  } catch (err) {
+    rmQuiet(part);
+    return { dir, ok: false, error: (err as Error)?.message ?? String(err) };
+  }
+}
+
+async function sha256(file: string): Promise<string> {
+  const hash = createHash('sha256');
+  await pipeline(createReadStream(file), hash);
+  return hash.digest('hex');
+}
+
+/** People not in the trash, or null in a database from before there were any. */
+export function countPeople(sqlite: Sqlite.Database): number | null {
+  try {
+    return (
+      sqlite.prepare('select count(*) as n from people where deleted_at is null').get() as {
+        n: number;
+      }
+    ).n;
+  } catch {
+    return null;
+  }
+}
+
+/** Keep the result of a test restore, for Settings and the next one's timing. */
+export const saveBackupCheck = (db: Database, check: BackupCheck) =>
+  setSetting(db, KEY.check, check);
 
 /**
  * Is the nightly backup due? Once the local clock is past `hour`, a day
@@ -310,7 +388,10 @@ export function listBackups(dir: string): BackupFile[] {
     const label = m[1]!;
     const stamp = m[2]!.replace(/T(\d{2})-(\d{2})-(\d{2})-(\d{3})Z$/, 'T$1:$2:$3.$4Z');
     const kind: BackupFile['kind'] =
-      label === 'nightly' || label === 'manual' || label === 'before-restore'
+      label === 'nightly' ||
+      label === 'manual' ||
+      label === 'before-restore' ||
+      label === 'before-encryption'
         ? label
         : label.includes('-to-')
           ? 'upgrade'
@@ -360,11 +441,7 @@ export interface BackupInspection {
 export function inspectBackup(file: string, migrations = migrationsFolder()): BackupInspection {
   let sqlite: Sqlite.Database | undefined;
   try {
-    sqlite = new Sqlite(file, {
-      readonly: true,
-      fileMustExist: true,
-      nativeBinding: nativeBinding(),
-    });
+    sqlite = openFile(file, { readonly: true, fileMustExist: true });
     const check = sqlite.pragma('quick_check', { simple: true });
     if (check !== 'ok') throw new Error(`the file is damaged (${String(check)})`);
     const has = (t: string) =>
@@ -377,13 +454,7 @@ export function inspectBackup(file: string, migrations = migrationsFolder()): Ba
       .get() as { n: number; last: number | null };
     const shipped = readMigrationFiles({ migrationsFolder: migrations });
     const newer = Number(row.last ?? 0) > (shipped.at(-1)?.folderMillis ?? 0);
-    const people = has('people')
-      ? (
-          sqlite.prepare('select count(*) as n from people where deleted_at is null').get() as {
-            n: number;
-          }
-        ).n
-      : null;
+    const people = countPeople(sqlite);
     if (newer) {
       return {
         ok: false,
@@ -404,6 +475,7 @@ export function inspectBackup(file: string, migrations = migrationsFolder()): Ba
     };
   } finally {
     sqlite?.close();
+    forgetKnownKey(file);
   }
 }
 
@@ -441,9 +513,12 @@ export async function restoreFromBackup(
   if (!isEncryptedBackup(file)) return restorePlain(file, file, dbPath, opts);
   const plain = `${dbPath}.decrypting-${process.pid}-${Date.now()}`;
   try {
+    const known = backupSecrets(getDb(dbPath));
+    // A recovery key typed without its dashes, or in lower case, still counts.
+    const typed = opts.passphrase ? [opts.passphrase, parseRecoveryKey(opts.passphrase)] : [];
     await decryptBackupFile(file, plain, {
-      keys: allKeys(getDb(dbPath)),
-      passphrase: opts.passphrase,
+      keys: known.keys,
+      passphrases: [...known.passphrases, ...typed.filter((t) => t !== null)],
     });
     return await restorePlain(plain, file, dbPath, opts);
   } finally {
@@ -470,12 +545,20 @@ async function restorePlain(
     );
   }
   const keep = Object.fromEntries(MACHINE_KEYS.map((k) => [k, getSetting(db, k)]));
-  const keys = allKeys(db);
+  const secrets = backupSecrets(db);
+  // An encrypted database stays encrypted, whatever the backup was.
+  const recovery = recoveryKeyOf(db.$client);
 
   const swapIn = (source: string) => {
     closeDb();
     const tmp = `${dbPath}.restoring`;
     copyFileSync(source, tmp);
+    try {
+      if (recovery) convertCopy(tmp, null, recovery);
+    } catch (err) {
+      rmQuiet(tmp);
+      throw err;
+    }
     for (const suffix of ['-wal', '-shm']) {
       try {
         unlinkSync(dbPath + suffix);
@@ -498,7 +581,7 @@ async function restorePlain(
     if (isEncryptedBackup(safety.file)) {
       const plain = `${dbPath}.rollback-${process.pid}-${Date.now()}`;
       try {
-        await decryptBackupFile(safety.file, plain, { keys });
+        await decryptBackupFile(safety.file, plain, secrets);
         swapIn(plain);
       } finally {
         rmQuiet(plain);

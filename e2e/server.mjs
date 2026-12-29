@@ -15,6 +15,8 @@ const env = {
   ...process.env,
   CRM_DATA_DIR: dataDir,
   CRM_BACKUP_BEFORE_UPGRADE: 'off',
+  // encryption.e2e.ts: keep the database key here, not in ~/.config.
+  CRM_KEY_DIR: join(dataDir, 'keys'),
   PORT: port,
   BIND_HOST: '127.0.0.1',
   // The Mac app's API (/api/local/*), for email.e2e.ts and photos.e2e.ts.

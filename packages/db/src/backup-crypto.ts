@@ -11,8 +11,11 @@ import {
   createWriteStream,
   openSync,
   readSync,
+  renameSync,
+  rmSync,
   statSync,
 } from 'node:fs';
+import { Writable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
 /**
@@ -81,16 +84,30 @@ export function backupSalt(file: string): string | null {
   }
 }
 
-export async function encryptBackupFile(src: string, dst: string, k: BackupKey): Promise<void> {
+/** `src` is a file, or its contents in pieces. `dst` appears only once it's complete. */
+export async function encryptBackupFile(
+  src: string | AsyncIterable<Buffer>,
+  dst: string,
+  k: BackupKey,
+): Promise<void> {
   const iv = randomBytes(IV);
   const cipher = createCipheriv('aes-256-gcm', Buffer.from(k.key, 'base64'), iv);
-  const out = createWriteStream(dst, { mode: 0o600 });
-  out.write(Buffer.concat([MAGIC, Buffer.from(k.salt, 'base64'), iv]));
-  await pipeline(createReadStream(src), cipher, out, { end: false });
-  await new Promise<void>((resolve, reject) => {
-    out.end(cipher.getAuthTag(), () => resolve());
-    out.on('error', reject);
-  });
+  const part = `${dst}.part`;
+  try {
+    const out = createWriteStream(part, { mode: 0o600 });
+    out.write(Buffer.concat([MAGIC, Buffer.from(k.salt, 'base64'), iv]));
+    await pipeline(typeof src === 'string' ? createReadStream(src) : src, cipher, out, {
+      end: false,
+    });
+    await new Promise<void>((resolve, reject) => {
+      out.on('error', reject);
+      out.end(cipher.getAuthTag(), () => resolve());
+    });
+    renameSync(part, dst);
+  } catch (err) {
+    rmSync(part, { force: true });
+    throw err;
+  }
 }
 
 export class BackupPassphraseError extends Error {
@@ -100,14 +117,36 @@ export class BackupPassphraseError extends Error {
   }
 }
 
+/** Decrypt a backup into memory. For small ones: see backup-check.ts. */
+export async function decryptBackupBytes(
+  src: string,
+  opts: { keys?: BackupKey[]; passphrases?: string[] },
+): Promise<Buffer> {
+  let chunks: Buffer[] = [];
+  await decryptBackupFile(
+    src,
+    () => {
+      chunks = [];
+      return new Writable({
+        write(chunk: Buffer, _enc, done) {
+          chunks.push(chunk);
+          done();
+        },
+      });
+    },
+    opts,
+  );
+  return Buffer.concat(chunks);
+}
+
 /**
- * Decrypt to `dst` with the first key whose salt matches the file, or with
- * `passphrase`. Throws BackupPassphraseError when none opens it.
+ * Decrypt to `dst` (a path, or a new stream for each key tried) with the first key whose salt matches the file, or with
+ * one of `passphrases`. Throws BackupPassphraseError when none opens it.
  */
 export async function decryptBackupFile(
   src: string,
-  dst: string,
-  opts: { keys?: BackupKey[]; passphrase?: string },
+  dst: string | (() => Writable),
+  opts: { keys?: BackupKey[]; passphrases?: string[] },
 ): Promise<void> {
   const size = statSync(src).size;
   if (size < HEADER + TAG) throw new BackupPassphraseError('This backup file is incomplete.');
@@ -133,8 +172,8 @@ export async function decryptBackupFile(
       candidates.push(Buffer.from(k.key, 'base64'));
     }
   }
-  if (opts.passphrase) {
-    candidates.push(Buffer.from(deriveBackupKey(opts.passphrase, salt).key, 'base64'));
+  for (const passphrase of opts.passphrases ?? []) {
+    candidates.push(Buffer.from(deriveBackupKey(passphrase, salt).key, 'base64'));
   }
   if (candidates.length === 0) {
     throw new BackupPassphraseError(
@@ -150,7 +189,7 @@ export async function decryptBackupFile(
       await pipeline(
         createReadStream(src, { start: HEADER, end: size - TAG - 1 }),
         decipher,
-        createWriteStream(dst, { mode: 0o600 }),
+        typeof dst === 'string' ? createWriteStream(dst, { mode: 0o600 }) : dst(),
       );
       return;
     } catch (err) {

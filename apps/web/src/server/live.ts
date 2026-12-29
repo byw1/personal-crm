@@ -1,6 +1,6 @@
 import 'server-only';
 import { statSync } from 'node:fs';
-import { databasePath, openSqliteReadonly, type Database } from '@crm/db';
+import { databasePath, onCloseDb, openSqliteReadonly, type Database } from '@crm/db';
 import { contentFingerprint } from './live-fingerprint';
 
 /**
@@ -42,6 +42,10 @@ function close() {
   w.conn = undefined;
   w.dataVersion = undefined;
 }
+
+// Encrypting the database or restoring a backup replaces the file, and needs
+// every connection to let go of it first. The next poll opens the new one.
+onCloseDb(close);
 
 function open(path: string): boolean {
   try {

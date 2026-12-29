@@ -109,20 +109,74 @@ dynamic.
 render raw HTML and drops `javascript:` and other unsafe link schemes. Links
 starting `/` open in the app; `//host` links are treated as external.
 
+## Encrypted data
+
+Settings → Backups → Encrypt this CRM encrypts the live database, every backup,
+and, if you leave the box ticked, the backups you already have. It's off until
+someone turns it on.
+
+**What it protects.** Someone who gets a copy of the data folder, a backup, a
+synced folder or a discarded disk reads nothing. It doesn't protect against
+someone using your unlocked machine or signed in as you: the CRM has to open
+its own data, so the key is there too. On a Mac mini that starts the CRM before
+anyone signs in, and on Linux, the key is in a private file in your home folder,
+so a thief with the **whole disk** has both. Turn on FileVault (or LUKS) for that.
+
+**The recovery key** is 160 random bits, written as eight groups of four. It's
+shown once while setting up and again in Settings after typing the password. The
+machine keeps a copy outside the data folder, in the first place that fits
+(`packages/db/src/database-key.ts`):
+
+1. `CRM_DATABASE_KEY`, or a file named by `CRM_DATABASE_KEY_FILE`. In Docker this
+   is the only one, because a container's disk goes away with it.
+2. The macOS Keychain, when the CRM runs in a login session (the Mac app).
+3. `~/.config/personal-crm/database-<id>.key`, readable by its owner only.
+
+If the data arrives on a machine without the key, the CRM's address shows a page
+asking for it before anything else starts.
+
+**Turning it on or off** (`encryption.ts`, `convert.ts`): save the key and read
+it back, take a locked backup, encrypt a copy, compare it with the original table
+by table, then swap it in with one rename. A crash at any point leaves a working
+database. It refuses while another process has the file open.
+
+**Without the app:** `node packages/db/dist/encryption-cli.js` has `status`,
+`encrypt`, `decrypt`, `unlock`, `show-key` and `export <file>`.
+
+**Without this project at all:** the file is standard SQLCipher 4 with a raw key.
+That key is HKDF-SHA256 of the recovery key without its dashes, with an empty
+salt, the info text `personal-crm database key v1` and 32 bytes of output. In the
+`sqlcipher` shell: `PRAGMA key = "x'<64 hex digits>'";`
+
+**For developers.** Open the database only with `getDb`, `openSqlite` or
+`openSqliteReadonly` from `@crm/db`; a bare `new Database(path)` can't read an
+encrypted file. Anything that keeps its own connection registers with
+`onCloseDb`, so the file can be swapped. Swapping it also needs the jobs process
+stopped: `exclusive(() => withJobsStopped(...))`. Releases before 0.2.0 can't open an
+encrypted database, so going back to one is refused until encryption is off.
+
 ## Encrypted backups
 
-Settings → Backups → Encrypt backups locks every new backup with a
-passphrase (`packages/db/src/backup-crypto.ts`): AES-256-GCM with a key from
-scrypt, written as `*.sqlite.enc`. The plain copy is made next to the
-database and encrypted into the backup folder, so an external drive or iCloud
-Drive never holds an unencrypted copy.
+Backups can be locked without encrypting the live database: Settings → Backups →
+Encrypt backups takes a passphrase (`packages/db/src/backup-crypto.ts`). Both
+kinds are AES-256-GCM, written as `*.sqlite.enc`, with a key from scrypt over the
+passphrase or the recovery key. The backup folder never holds an unencrypted
+copy, and an encrypted database is never written out in plain to make one.
 
 The passphrase isn't stored; the derived key is, in the database's
 `app_settings` (`backup.encryption`), so nightly backups run unattended and
 this machine restores them without asking. Changing the passphrase or turning
 encryption off keeps the old keys, so older backups still restore here. On
-another machine, restoring asks for the passphrase. Lose it and those backups
-can't be opened anywhere but the original machine.
+another machine, restoring asks for the passphrase or recovery key. Lose it and
+those backups can't be opened anywhere but the original machine.
+
+## Test restores
+
+Once a week (daily after a failure) the newest backup in each folder is opened,
+unlocked, checked with SQLite's integrity check and counted
+(`packages/db/src/backup-check.ts`). It happens in memory, or for large databases
+in a scratch file that's deleted right after. A failure turns Settings → Status
+red and sends a notification.
 
 ## Email
 

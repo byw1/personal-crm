@@ -22,7 +22,7 @@
   },
   "dependencies": {
     "@crm/brand": "workspace:*",
-    "better-sqlite3": "^12.11.1",
+    "better-sqlite3": "npm:better-sqlite3-multiple-ciphers@^12.11.1",
     "drizzle-orm": "^0.45.4",
     "nanoid": "^5.0.9"
   },

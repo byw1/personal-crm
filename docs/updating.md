@@ -39,6 +39,9 @@ Now and then a version changes the data in a way that can't be undone. Those
 have a new first number (1.x to 2.0), and the list says so. To go back past one,
 restore the backup taken before the upgrade.
 
+Versions before 0.2.0 can't open encrypted data. To go back to one, first turn
+encryption off in **Settings → Backups**.
+
 How this works inside, and how releases are made: [versioning.md](versioning.md).
 
 ## Docker
@@ -65,7 +68,9 @@ result.
 
 ## Restoring a backup
 
-A backup is an ordinary SQLite file. To restore one:
+**Settings → Backups** restores any backup, encrypted ones too. By hand: a backup
+ending in `.sqlite` is an ordinary SQLite file (one ending in `.enc` is locked;
+restore it in Settings).
 
 1. Stop the app.
 2. Copy the backup over `crm.sqlite` in the data folder, and delete

@@ -7,9 +7,10 @@ import {
   databasePath,
   getDb,
   upgradeStatus,
-  type BackupRun,
+  encryptionStatus,
 } from '@crm/db';
 import { jobsStatus } from '../jobs/host';
+import { backupHealth } from './backup-health';
 import { recentErrors, type LoggedError } from './errors';
 import {
   appCommit,
@@ -20,8 +21,6 @@ import {
   supervisorState,
   updateStatus,
 } from './runtime';
-
-export type Health = 'good' | 'warn' | 'bad';
 
 export interface DiskInfo {
   path: string;
@@ -45,25 +44,6 @@ const size = (f: string) => {
     return 0;
   }
 };
-
-/** How healthy are backups? Bad after two missed nights or when the last run failed. */
-export function backupHealth(
-  lastOk: BackupRun | null,
-  last: BackupRun | null,
-  enabled: boolean,
-): {
-  health: Health;
-  text: string;
-} {
-  if (!enabled) return { health: 'warn', text: 'Nightly backups are off.' };
-  if (last && !last.ok) return { health: 'bad', text: `The last backup failed: ${last.error}` };
-  if (!lastOk)
-    return { health: 'warn', text: 'No backup yet. The first one runs within a few minutes.' };
-  const hours = (Date.now() - new Date(lastOk.at).getTime()) / 3_600_000;
-  if (hours > 50)
-    return { health: 'bad', text: `The last good backup is ${Math.round(hours / 24)} days old.` };
-  return { health: 'good', text: 'Backups are current.' };
-}
 
 /** Lines from the app log that look like errors, newest first. */
 export function logErrors(limit = 20): LoggedError[] {
@@ -123,12 +103,17 @@ export function systemStatus() {
       sizeBytes: size(dbFile),
       walBytes: size(`${dbFile}-wal`),
       schema: upgradeStatus(db),
+      encrypted: encryptionStatus(dbFile).on,
     },
     disks: {
       data: disk(p.data),
       backups: disk(cfg.dir),
     },
-    backups: { config: cfg, ...hist, ...backupHealth(hist.lastOk, hist.last, cfg.enabled) },
+    backups: {
+      config: cfg,
+      ...hist,
+      ...backupHealth(hist.lastOk, hist.last, cfg.enabled, { ...hist, secondDir: cfg.secondDir }),
+    },
     errors: [...recentErrors(), ...logErrors()].sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, 25),
     logs: p.appLog,
   };

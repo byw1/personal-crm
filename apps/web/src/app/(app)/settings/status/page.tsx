@@ -85,6 +85,7 @@ export default async function StatusPage() {
                 ? ` (+${formatBytes(s.database.walBytes)} not yet merged)`
                 : ''}{' '}
               · {schema.state === 'ok' ? 'schema current' : `schema ${schema.state}`}
+              {s.database.encrypted ? ' · encrypted' : ''}
             </span>
             <span className="block break-all font-mono text-xs text-neutral-500">
               {s.database.path}

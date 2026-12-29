@@ -1,10 +1,13 @@
-import Sqlite from 'better-sqlite3';
+import type Sqlite from 'better-sqlite3';
 import { drizzle, type BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
-import { existsSync, mkdirSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
+import { mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
 import * as schema from './schema/index.js';
 import { databasePath } from './paths.js';
+import { forgetKnownKey, openFile } from './driver.js';
+import { releasePages } from './pages.js';
+
+export { nativeBinding } from './driver.js';
 
 export type Database = BetterSQLite3Database<typeof schema> & { $client: Sqlite.Database };
 
@@ -13,22 +16,10 @@ export type Database = BetterSQLite3Database<typeof schema> & { $client: Sqlite.
  * module more than once (instrumentation, route chunks), and a restore must
  * close and reopen the one connection everybody uses.
  */
-const g = globalThis as typeof globalThis & { __crmDb?: Database };
-
-/**
- * better-sqlite3 finds its compiled addon by walking up from the calling
- * file's path, which breaks once Next.js has rewritten that path. Point it at
- * the addon directly when we can find it.
- */
-export function nativeBinding(): string | undefined {
-  try {
-    const pkg = createRequire(import.meta.url).resolve('better-sqlite3/package.json');
-    const file = join(dirname(pkg), 'build', 'Release', 'better_sqlite3.node');
-    return existsSync(file) ? file : undefined;
-  } catch {
-    return undefined;
-  }
-}
+const g = globalThis as typeof globalThis & {
+  __crmDb?: Database;
+  __crmDbWatchers?: Set<() => void>;
+};
 
 /**
  * Open a SQLite file with the settings the app relies on:
@@ -37,10 +28,12 @@ export function nativeBinding(): string | undefined {
  * - `foreign_keys`, which SQLite leaves off unless asked.
  * - a busy timeout, so the web server and a migration or backup running at the
  *   same moment wait for each other instead of failing.
+ *
+ * An encrypted file is unlocked with this machine's key (database-key.ts).
  */
 export function openSqlite(path: string): Sqlite.Database {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
-  const sqlite = new Sqlite(path, { nativeBinding: nativeBinding() });
+  const sqlite = openFile(path);
   sqlite.pragma('journal_mode = WAL');
   sqlite.pragma('synchronous = NORMAL');
   sqlite.pragma('foreign_keys = ON');
@@ -53,7 +46,7 @@ export function openSqlite(path: string): Sqlite.Database {
  * only look (live sync's change check). Never changes journal settings.
  */
 export function openSqliteReadonly(path: string): Sqlite.Database {
-  return new Sqlite(path, { readonly: true, fileMustExist: true, nativeBinding: nativeBinding() });
+  return openFile(path, { readonly: true, fileMustExist: true });
 }
 
 /** Wrap an open SQLite connection in the typed Drizzle client. */
@@ -75,9 +68,28 @@ export function getDb(path = databasePath()): Database {
   return g.__crmDb;
 }
 
+/**
+ * Close this process's connections: the shared one, and any extra ones whose
+ * owners asked to be told (live sync's watcher). They reopen when next used.
+ */
 export function closeDb(): void {
-  g.__crmDb?.$client.close();
+  for (const close of g.__crmDbWatchers ?? []) close();
+  const sqlite = g.__crmDb?.$client;
   g.__crmDb = undefined;
+  if (!sqlite) return;
+  sqlite.close();
+  releaseFile(sqlite.name);
+}
+
+/** After the last connection to a file is closed: forget what we knew about it. */
+export function releaseFile(path: string): void {
+  forgetKnownKey(path);
+  releasePages(path);
+}
+
+/** Have `close` called whenever the database file is about to be replaced. */
+export function onCloseDb(close: () => void): void {
+  (g.__crmDbWatchers ??= new Set()).add(close);
 }
 
 export { schema };

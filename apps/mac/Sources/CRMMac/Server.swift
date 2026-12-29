@@ -1,3 +1,4 @@
+import AppKit
 import Darwin
 import Foundation
 
@@ -102,6 +103,19 @@ final class ServerController: ObservableObject {
         return phase.isRunning
     }
 
+    /// While the upgrade step runs, open the browser if it's asking for a recovery key.
+    private func showUnlockPageIfLocked(_ gen: Int) async {
+        while !Task.isCancelled, gen == generation {
+            if await Probe.isLocked(localURL), !Task.isCancelled, gen == generation {
+                phase = .starting("Enter your recovery key in the page that just opened.")
+                writeState()
+                NSWorkspace.shared.open(localURL)
+                return
+            }
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+        }
+    }
+
     private func launch() async {
         guard wantRunning else { return }
         guard Paths.hasBundledServer else {
@@ -121,12 +135,21 @@ final class ServerController: ObservableObject {
         phase = .starting("Preparing your data…")
         writeState()
         log.write("[mac]", "starting \(Brand.name) \(Brand.version) on port \(port)")
+        // Data moved from another Mac may be encrypted: then the upgrade step
+        // waits on a page that asks for the recovery key (unlock-page.ts).
+        let unlock = Task { [weak self] in await self?.showUnlockPageIfLocked(gen) }
         let migrate = await runToEnd(["packages/db/dist/migrate.js"], tag: "[migrate]")
+        unlock.cancel()
         guard gen == generation, wantRunning else { return }
         if migrate != 0 {
             lastExit = .init(code: Int(migrate), signal: nil, at: Date(), during: "migrate")
             if migrate == 3 {
                 phase = .blocked("Your data was opened by a newer version of \(Brand.name). Update the app to use it.")
+                writeState()
+                return
+            }
+            if migrate == 4 {
+                phase = .blocked("Your data is encrypted and its key isn’t on this Mac. Start again to enter your recovery key.")
                 writeState()
                 return
             }
@@ -411,6 +434,18 @@ enum Probe {
               health.status == "ok"
         else { return nil }
         return health
+    }
+
+    /// The start-up page that asks for an encrypted database's recovery key is up.
+    static func isLocked(_ base: URL) async -> Bool {
+        var request = URLRequest(url: base.appendingPathComponent("api/health"))
+        request.timeoutInterval = 2
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
+              (response as? HTTPURLResponse)?.statusCode == 503,
+              let answer = try? JSONDecoder().decode([String: String].self, from: data)
+        else { return false }
+        return answer["status"] == "locked"
     }
 
     static func httpOK(_ url: URL, timeout: TimeInterval = 10) async -> Bool {

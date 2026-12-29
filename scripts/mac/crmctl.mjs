@@ -387,6 +387,9 @@ async function waitHealthy(want, timeoutMs) {
     ) {
       return { ok: true, health: last };
     }
+    if (last?.status === 'locked') {
+      return { ok: false, health: last, reason: 'it needs the recovery key for your data' };
+    }
     const st = readJson(P.state);
     if (st?.state === 'blocked') return { ok: false, health: last, reason: st.message };
     await sleep(2000);
@@ -753,14 +756,17 @@ async function supervise() {
       child = null;
       if (stopping || existsSync(P.maintenance)) return;
       if (code !== 0) {
-        const blocked = code === 3;
+        const blocked = code === 3 || code === 4;
         note(`migrate exited with ${code}`);
         save({
           state: blocked ? 'blocked' : 'crashed',
           lastExit: { code, at: new Date().toISOString(), during: 'migrate' },
-          message: blocked
-            ? 'The database belongs to a newer version. Update, or roll back the database.'
-            : 'The database upgrade failed (it was rolled back). See the log.',
+          message:
+            code === 4
+              ? 'The data is encrypted and its key isn’t on this Mac. Open the CRM and enter your recovery key.'
+              : blocked
+                ? 'The database belongs to a newer version. Update, or roll back the database.'
+                : 'The database upgrade failed (it was rolled back). See the log.',
         });
         nextStartAt = Date.now() + (blocked ? 60000 : backoff);
         backoff = Math.min(backoff * 2, 60000);

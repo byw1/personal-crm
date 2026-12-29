@@ -2,7 +2,15 @@ import { noteClaude } from './claude-seen';
 import { APP_VERSION, type Database } from '@crm/db';
 import { BRAND } from '@crm/brand';
 import { InputError } from '../model/mutations';
-import { circlesJson, listPeopleJson, remindersJson, tagsJson, touchesJson } from './data';
+import { FIELD_KINDS } from '@crm/core/shared';
+import {
+  circlesJson,
+  fieldsJson,
+  listPeopleJson,
+  remindersJson,
+  tagsJson,
+  touchesJson,
+} from './data';
 import type { KeyScope } from './keys';
 import {
   FILTER_PROPERTIES,
@@ -114,6 +122,35 @@ const TOOLS: Tool[] = [
     run: (db) => ({ tags: tagsJson(db), circles: circlesJson(db) }),
   },
   {
+    name: 'list_custom_fields',
+    title: 'List custom fields',
+    description:
+      'The extra details kept about people (name, kind, choices). A person’s own values are under `fields` in get_person.',
+    write: false,
+    inputSchema: { type: 'object', properties: {} },
+    run: (db) => ({ fields: fieldsJson(db) }),
+  },
+  {
+    name: 'add_custom_field',
+    title: 'Add a custom field',
+    description:
+      'Add a new detail that can be filled in for everyone, like “Diet” or “Shirt size”. Check list_custom_fields first, and use a note for something about just one person.',
+    write: true,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        name: s('What it’s called.'),
+        kind: { type: 'string', enum: [...FIELD_KINDS], description: 'Default text.' },
+        options: { type: 'array', items: { type: 'string' }, description: 'For kind=choice.' },
+      },
+      required: ['name'],
+    },
+    run: (db, a) => {
+      const id = ops.addField(db, a);
+      return fieldsJson(db).find((f) => f.id === id);
+    },
+  },
+  {
     name: 'add_person',
     title: 'Add a person',
     description:
@@ -132,6 +169,12 @@ const TOOLS: Tool[] = [
         note: s('How you met, or anything to remember. Becomes their first note.'),
         tags: { type: 'array', items: { type: 'string' } },
         circle: s('Circle name.'),
+        fields: {
+          type: 'object',
+          description:
+            'Custom fields by name, e.g. {"Diet": "Vegan"}; null clears one. See list_custom_fields.',
+          additionalProperties: { type: ['string', 'number', 'boolean', 'null'] },
+        },
       },
       required: ['name'],
     },
@@ -144,7 +187,7 @@ const TOOLS: Tool[] = [
     name: 'update_person',
     title: 'Update a person',
     description:
-      'Change someone’s details, circle, cadence, star, or tags. Only the fields you give change.',
+      'Change someone’s details, circle, cadence, star, tags or custom fields. Only the fields you give change.',
     write: true,
     inputSchema: {
       type: 'object',
@@ -163,6 +206,12 @@ const TOOLS: Tool[] = [
         addEmail: s('Another email.'),
         addPhone: s('Another phone number.'),
         addLink: s('LinkedIn or website.'),
+        fields: {
+          type: 'object',
+          description:
+            'Custom fields by name, e.g. {"Diet": "Vegan"}; null clears one. See list_custom_fields.',
+          additionalProperties: { type: ['string', 'number', 'boolean', 'null'] },
+        },
         addTags: { type: 'array', items: { type: 'string' } },
         removeTags: { type: 'array', items: { type: 'string' } },
       },

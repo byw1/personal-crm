@@ -15,6 +15,12 @@ gives those lines a version number and shows them in Settings → Updates.
 - ✨ buttons open your own Claude with the question filled in. The AI features
   that needed a paid Anthropic API key are gone, and so is the key: Settings →
   Claude offers to delete a saved one.
+- Safer packages: every package with a known security hole is updated, including
+  the ones that read incoming email. GitHub now checks for new ones every week.
+- Custom fields: keep any detail you like about people (diet, shirt size, kids'
+  school) as text, a number, a date, a link, a list to pick from or yes/no. Add
+  them on anyone's page; manage them in Settings → Fields. They're in exports,
+  the API and Claude's tools too.
 - Today opens about ten times faster with a big address book, and long pages
   (circle suggestions, circles, email, gifts and dates, duplicates) are a
   fraction of their old size.

@@ -33,6 +33,7 @@ generators read.
 | `POST /people/{id}/notes` · `/touches` · `/reminders` · `/talking-points` · `/tags` | Add one                                                                                                                                                         |
 | `GET/POST /touches`                                                                 | `people` may be ids, names, emails or phones                                                                                                                    |
 | `GET/POST /reminders`, `POST /reminders/{id}/complete`                              |                                                                                                                                                                 |
+| `GET/POST /fields`                                                                  | Custom fields (name, kind, options). Set values with `fields: { "Diet": "Vegan" }` on a person; null clears one                                                 |
 | `GET /today` · `/search?q=` · `/tags` · `/circles` · `/event-types`                 |                                                                                                                                                                 |
 | `GET /events?after=<seq>` (or `?order=desc`)                                        | Changes, for polling                                                                                                                                            |
 | `GET/POST /hooks`, `DELETE /hooks/{id}`                                             | REST-hook subscriptions (Zapier, n8n)                                                                                                                           |
@@ -49,10 +50,12 @@ what Claude uses; see [claude.md](claude.md).
 
 - **Look up:** `search_people`, `get_person`, `whats_due`, `list_reminders`,
   `recent_touches`, `recent_notes`, `search_notes`, `list_tags_and_circles`,
+  `list_custom_fields`,
   `get_week_plan`, `list_text_drafts`, `list_open_loops`, `waiting_on_you`,
   `upcoming_dates`, `meetings_to_debrief`, `follow_ups_due`,
   `find_things_to_tidy`.
 - **Change** (needs a key or connection that may change things): `add_person`,
+  `add_custom_field`,
   `update_person`, `log_touch`, `add_note`, `add_reminder`,
   `complete_reminder`, `add_talking_point`, `update_week_plan`,
   `approve_week_plan`, `save_text_draft`, `discard_text_draft`,

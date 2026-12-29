@@ -1,4 +1,7 @@
-/** Files and photos on people and notes: limits, kinds and names, for both sides. */
+/**
+ * Files and photos on people and notes: limits, kinds and names, for both
+ * sides. Its own entry (`@crm/core/files`), since `shared` loads on every page.
+ */
 
 export const MAX_FILE_BYTES = 25 * 1024 * 1024;
 export const MAX_THUMB_BYTES = 300 * 1024;

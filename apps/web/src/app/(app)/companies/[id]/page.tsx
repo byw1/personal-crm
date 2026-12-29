@@ -4,7 +4,7 @@ import { formatPartialDate, timeAgo } from '@crm/core';
 import { getCompany } from '@/server/companies';
 import { trashCompany } from '@/server/actions';
 import { PageCommands } from '@/components/commands/page-commands';
-import { NoteForm } from '@/components/forms';
+import { NoteForm } from '@/components/note-form';
 import { Markdown } from '@/components/markdown';
 import { db } from '@/server/db';
 import { filesForNotes } from '@/server/model/files';

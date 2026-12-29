@@ -9,13 +9,11 @@ import {
   addPositionAction,
   addRelationshipAction,
   addTalkingPointAction,
-  createNoteAction,
   logTouchAction,
   updateNoteAction,
   type ActionState,
 } from '@/server/actions';
 import { FormDraft } from './drafts';
-import { NoteFiles } from './files';
 import { MentionTextarea } from './mention-textarea';
 import { PersonPicker } from './person-picker';
 import { buttonClass, chipClass, inputClass, linkButtonClass, quietButtonClass } from './ui';
@@ -57,7 +55,7 @@ export function ErrorText({ state }: { state: ActionState }) {
 }
 
 /** useActionState plus a form ref that resets after each successful save. */
-function useResettingAction(action: (s: ActionState, f: FormData) => Promise<ActionState>) {
+export function useResettingAction(action: (s: ActionState, f: FormData) => Promise<ActionState>) {
   const [state, run, pending] = useActionState(action, undefined);
   const ref = useRef<HTMLFormElement>(null);
   const [round, setRound] = useState(0);
@@ -92,41 +90,6 @@ export function Disclosure({
 }
 
 // ─── Notes ────────────────────────────────────────────────────────────────────
-
-export function NoteForm({
-  personId,
-  companyId,
-  about,
-}: {
-  personId?: string;
-  companyId?: string;
-  /** Whose note it is, for the list of unfinished drafts. */
-  about: string;
-}) {
-  const { state, run, ref, round } = useResettingAction(createNoteAction);
-  return (
-    <form ref={ref} action={run} id="note-form" className="space-y-2">
-      {personId ? <input type="hidden" name="personId" value={personId} /> : null}
-      {companyId ? <input type="hidden" name="companyId" value={companyId} /> : null}
-      <MentionTextarea key={round} name="body" placeholder="Add a note…" />
-      <FormDraft
-        id={`note:${personId ?? companyId ?? 'new'}`}
-        label={`Note about ${about}`}
-        state={state}
-      />
-      <ErrorText state={state} />
-      <div className="flex items-center justify-between">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <label className="flex items-center gap-2 text-sm text-neutral-600 dark:text-neutral-400">
-            <input type="checkbox" name="pinned" /> Pin to the top
-          </label>
-          <NoteFiles state={state} />
-        </div>
-        <SubmitButton>Save note</SubmitButton>
-      </div>
-    </form>
-  );
-}
 
 export function EditNoteForm({
   id,

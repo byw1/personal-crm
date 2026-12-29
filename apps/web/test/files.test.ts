@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createDb, fileData, files, openSqlite, upgradeOpen, type Database } from '@crm/db';
-import { MAX_FILE_BYTES } from '@crm/core/shared';
+import { MAX_FILE_BYTES } from '@crm/core/files';
 
 vi.mock('server-only', () => ({}));
 let db: Database;

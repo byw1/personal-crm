@@ -23,7 +23,7 @@ import {
   MAX_FILE_BYTES,
   MAX_THUMB_BYTES,
   sniffMime,
-} from '@crm/core/shared';
+} from '@crm/core/files';
 import { InputError } from './mutations';
 
 export interface FileInfo {

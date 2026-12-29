@@ -1,4 +1,5 @@
-import { formatBytes as bytes, formatDateTime, timeAgo } from '@crm/core/shared';
+import { formatBytes as bytes } from '@crm/core/files';
+import { formatDateTime, timeAgo } from '@crm/core/shared';
 
 /** Small display helpers for the Settings pages. Server-safe. */
 

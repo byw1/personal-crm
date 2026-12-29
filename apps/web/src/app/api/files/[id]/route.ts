@@ -1,4 +1,4 @@
-import { opensInBrowser } from '@crm/core/shared';
+import { opensInBrowser } from '@crm/core/files';
 import { db } from '@/server/db';
 import { getFile, readFile, readThumb } from '@/server/model/files';
 import { currentUser } from '@/server/session';

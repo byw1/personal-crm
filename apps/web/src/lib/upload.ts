@@ -4,7 +4,7 @@ import {
   MAX_PHOTO_SIDE,
   MAX_THUMB_BYTES,
   THUMB_SIDE,
-} from '@crm/core/shared';
+} from '@crm/core/files';
 
 /**
  * Sending files from the browser. Photos are made smaller here first, since

@@ -2,8 +2,8 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { formatBytes } from '@crm/core/shared';
-import { uploadFiles, type FileHome } from '@/lib/upload';
+import { formatBytes } from '@crm/core/files';
+import type { FileHome } from '@/lib/upload';
 import type { ActionState } from '@/server/actions';
 import { trashFileAction } from '@/server/file-actions';
 import { UndoButton, useToast } from './shell/toast';
@@ -27,7 +27,11 @@ function useUpload() {
   const upload = async (home: FileHome, files: File[], prefix = '') => {
     if (files.length === 0) return;
     setBusy((n) => n + files.length);
-    const problems = await uploadFiles(home, files);
+    // Loaded when it's first needed, which can fail like the upload itself.
+    const problems = await import('@/lib/upload').then(
+      (m) => m.uploadFiles(home, files),
+      () => ['Couldn’t add that. The app can’t be reached right now.'],
+    );
     setBusy((n) => n - files.length);
     router.refresh();
     if (problems.length > 0) toast.show({ message: prefix + problems.join(' ') });

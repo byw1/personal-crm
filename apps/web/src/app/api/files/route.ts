@@ -1,4 +1,4 @@
-import { formatBytes, MAX_FILE_BYTES, MAX_THUMB_BYTES } from '@crm/core/shared';
+import { formatBytes, MAX_FILE_BYTES, MAX_THUMB_BYTES } from '@crm/core/files';
 import { db } from '@/server/db';
 import { addFile } from '@/server/model/files';
 import { InputError } from '@/server/model/mutations';

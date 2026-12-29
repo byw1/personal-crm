@@ -7,7 +7,7 @@ import { duplicateCount } from '@/server/model/duplicates';
 import { CaptureSetup } from '@/components/capture-setup';
 import { LoadSampleButton, RemoveSampleButton } from '@/components/onboarding';
 import { sampleStatus } from '@/server/model/sample';
-import { formatBytes } from '@crm/core/shared';
+import { formatBytes } from '@crm/core/files';
 import { fileTotals } from '@/server/model/files';
 import { Section, buttonClass, quietButtonClass } from '@/components/ui';
 import { requireUser } from '@/server/session';

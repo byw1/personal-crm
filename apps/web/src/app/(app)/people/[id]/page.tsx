@@ -45,9 +45,9 @@ import {
   AddPosition,
   AddRelationship,
   LogTouchForm,
-  NoteForm,
   TalkingPointForm,
 } from '@/components/forms';
+import { NoteForm } from '@/components/note-form';
 import { Markdown } from '@/components/markdown';
 import { Sparkline } from '@/components/charts';
 import { db } from '@/server/db';

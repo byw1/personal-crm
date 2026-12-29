@@ -2,8 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fileURLToPath } from 'node:url';
 import {
   createDb,
+  emailMessages,
+  emailPeople,
   openSqlite,
   people,
+  searchIndex,
   eq,
   upgradeOpen,
   webhookDeliveries,
@@ -159,6 +162,40 @@ describe('private people', () => {
         );
       }
     }
+  });
+
+  it('search skips everything that involves them, as if it weren’t there', async () => {
+    const mail = db
+      .insert(emailMessages)
+      .values({
+        messageId: '<1@quill.test>',
+        threadKey: 't1',
+        fromEmail: 'ana@example.com',
+        subject: `Lunch with ${SECRET}`,
+        snippet: 'Budget talk',
+        sentAt: new Date(),
+        direction: 'in',
+      })
+      .returning({ id: emailMessages.id })
+      .get().id;
+    db.insert(emailPeople)
+      .values([
+        { emailId: mail, personId: ana, role: 'from' },
+        { emailId: mail, personId: hidden, role: 'to' },
+      ])
+      .run();
+    // You find each kind; a key finds none of them.
+    const kinds = new Set(searchIndex(db, SECRET).map((h) => h.kind));
+    expect([...kinds].sort()).toEqual(['email', 'note', 'person', 'point', 'reminder', 'touch']);
+    for (const q of [SECRET, 'zephyrin', 'zephyrine engaged', 'budget', 'deck', 'engaged']) {
+      expect(JSON.parse((await api('GET', `search?q=${encodeURIComponent(q)}`)).text), q).toEqual({
+        results: [],
+      });
+    }
+    // A typo is still forgiven when the only exact match is hidden.
+    m.createPerson(db, { firstName: 'Zephyrina', lastName: 'Open', circleId: null });
+    expect((await api('GET', 'search?q=zephyrine')).text).toContain('Zephyrina');
+    expect((await api('GET', 'people?q=zephyrine')).text).toContain('Zephyrina');
   });
 
   it('answers just like someone who isn’t there, and changes nothing about them', async () => {

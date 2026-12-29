@@ -224,7 +224,12 @@ describe('what every tool must do', () => {
     await tool('save_text_draft', { person: id, text: 'Hi Zebulon' });
     // The plan was made before they became private.
     expect(JSON.stringify(await tool('update_week_plan', {}))).toContain('Zebulon');
+    const about = async () =>
+      (await tool('search_people', { mentions: ['wine'] })).people.map((p: any) => p.id);
+    expect(await about()).toContain(ana);
     setPersonPrivate(db, id, true);
+    // Matching Ana here would give away the note about Zebulon.
+    expect(await about()).toEqual([]);
     for (const name of MCP_TOOL_NAMES.filter((n) => !/week_plan/.test(n))) {
       const said = await tool(name, {
         words: ['deck', 'wine'],

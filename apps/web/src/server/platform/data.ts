@@ -21,7 +21,13 @@ import {
   touches,
   type Database,
 } from '@crm/db';
-import { visibleNote, visiblePerson, visibleReminder, visibleTouch } from './private';
+import {
+  visibleNote,
+  visiblePerson,
+  visibleReminder,
+  visibleSearch,
+  visibleTouch,
+} from './private';
 import { effectiveCadence, fullName, normalizeContact, touchHealth } from '@crm/core/shared';
 
 /**
@@ -167,7 +173,9 @@ export function listPeopleJson(
   if (!q.includeArchived) conds.push(isNull(people.archivedAt));
   let order: string[] | null = null;
   if (q.q?.trim()) {
-    order = searchIndex(db, q.q, { kinds: ['person'], limit: 500 }).map((h) => h.id);
+    order = searchIndex(db, q.q, { kinds: ['person'], limit: 500, only: visibleSearch }).map(
+      (h) => h.id,
+    );
     if (!order.length) return { people: [], total: 0 };
     conds.push(inArray(people.id, order));
   }

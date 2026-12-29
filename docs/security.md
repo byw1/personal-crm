@@ -74,7 +74,8 @@ a signed-in person can turn it on or off. They still show in the CRM itself,
 notifications, the Mac app and your own paired iPhone.
 
 Any new query that answers a key must go through `platform/private.ts`
-(`visiblePerson` and friends in SQL, `isVisiblePerson` for one id).
+(`visiblePerson` and friends in SQL, `isVisiblePerson` for one id, and
+`searchIndex(…, { only: visibleSearch })` for search).
 `test/private.test.ts` calls every read route in the OpenAPI description and
 every MCP tool, and fails if a private person shows up. Not caught: their name
 typed as plain text in someone else's note.

@@ -15,6 +15,12 @@ gives those lines a version number and shows them in Settings → Updates.
 - ✨ buttons open your own Claude with the question filled in. The AI features
   that needed a paid Anthropic API key are gone, and so is the key: Settings →
   Claude offers to delete a saved one.
+- ⌘K searches everything: call and meeting notes, reminders, email subjects and
+  things to bring up, as well as people, companies and notes. A new Search page
+  shows every match. Try a name and a topic together, like "sarah pricing".
+- Search knows nicknames ("Bob" finds Robert), forgives typos ("micheal") and
+  finds phone numbers however they're written.
+- Names in ⌘K appear as you type, with no wait for the server, and work offline.
 - Change your password in Settings → Sign-in. Forgot it? The sign-in page takes
   a recovery code: from the ten you can save ahead of time, by email, or from
   the Mac app's menu (Reset Password…).

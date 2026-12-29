@@ -5,6 +5,7 @@
  * with people who are really in the CRM.
  */
 import { searchIndex, type Database } from '@crm/db';
+import { isVisibleNote, visibleSearch } from '../platform/private';
 
 export interface PeopleFilter {
   /** Any of these words in their name, notes or anything else written about them. */
@@ -89,7 +90,10 @@ function candidates(db: Database): Candidate[] {
   return [...byPerson.values()];
 }
 
-/** People ids matching every filled-in part of the filter, in the asked-for order. */
+/**
+ * People ids matching every filled-in part of the filter, in the asked-for
+ * order. Claude asks this, so a note involving someone private matches nobody.
+ */
 export function filterPeople(db: Database, f: PeopleFilter, now = Date.now()): string[] {
   let list = candidates(db);
   const any = (needles: string[], hay: (c: Candidate) => string[]) => {
@@ -127,18 +131,26 @@ export function filterPeople(db: Database, f: PeopleFilter, now = Date.now()): s
   if (f.keywords.length) {
     const hits = new Set<string>();
     for (const word of f.keywords) {
-      for (const h of searchIndex(db, word, { kinds: ['person', 'note'], limit: 500 })) {
+      for (const h of searchIndex(db, word, {
+        kinds: ['person', 'note'],
+        limit: 500,
+        exact: true,
+        only: visibleSearch,
+      })) {
         if (h.kind === 'person') hits.add(h.id);
         else if (h.parentId) hits.add(h.parentId);
       }
       // Mentions count too: a note about a dinner that mentions them.
       const mentioned = db.$client
         .prepare(
-          `select m.person_id from note_mentions m join notes n on n.id = m.note_id
+          `select m.person_id, n.id as note_id from note_mentions m join notes n on n.id = m.note_id
             where n.deleted_at is null and m.person_id is not null and n.body like ? escape '\\'`,
         )
-        .all(`%${word.replace(/[\\%_]/g, (x) => `\\${x}`)}%`) as { person_id: string }[];
-      for (const m of mentioned) hits.add(m.person_id);
+        .all(`%${word.replace(/[\\%_]/g, (x) => `\\${x}`)}%`) as {
+        person_id: string;
+        note_id: string;
+      }[];
+      for (const m of mentioned) if (isVisibleNote(db, m.note_id)) hits.add(m.person_id);
     }
     list = list.filter((c) => hits.has(c.id));
   }

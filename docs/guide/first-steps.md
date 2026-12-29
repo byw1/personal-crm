@@ -126,7 +126,10 @@ things to bring up, which tick off when you log the next touch.
 
 ## Keyboard
 
-`⌘K` searches everything and runs any command. `?` lists the shortcuts for the
+`⌘K` searches everything and runs any command: people, companies, notes, calls
+and meetings, reminders, emails. It knows nicknames (“Bob” finds Robert) and
+forgives typos, and finds names even offline. Type a name and a topic, like
+“sarah pricing”, to find what you talked about. `?` lists the shortcuts for the
 page you're on, and **Help** lists all of them. A few worth learning first:
 `c` new person, `g t` Today, `g p` People, `/` search the list, and on someone's
 page `l` log a touch, `n` note.

@@ -3,7 +3,7 @@ import { db } from '@/server/db';
 import { appSecret } from '@/server/ai/runtime';
 import { finishSignIn } from '@/server/google/api';
 import { takeSignIn } from '@/server/google/pending';
-import { googleSyncNow } from '@/server/google/runner';
+import { runJob } from '@/server/jobs/host';
 import { googleClient, GoogleError, saveRefreshToken } from '@/server/google/settings';
 
 export const dynamic = 'force-dynamic';
@@ -32,6 +32,6 @@ export async function GET(req: Request): Promise<Response> {
     console.error(`[google] sign-in failed: ${err.message}`);
     return back(err.problem);
   }
-  void googleSyncNow();
+  void runJob('google');
   return go('/settings/google?connected=1');
 }

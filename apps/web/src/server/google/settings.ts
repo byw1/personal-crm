@@ -64,8 +64,13 @@ export class GoogleError extends Error {
 }
 
 const read = (db: Database): Stored => getSetting<Stored>(db, KEY) ?? {};
-const write = (db: Database, patch: Partial<Stored>) =>
-  setSetting(db, KEY, { ...read(db), ...patch } satisfies Stored);
+/**
+ * Read, change and save in one go. The sync runs in the jobs process, so
+ * without the lock its answer could put back a sign-in the owner just removed.
+ */
+const change = (db: Database, next: (s: Stored) => Stored) =>
+  db.$client.transaction(() => setSetting(db, KEY, next(read(db)))).immediate();
+const write = (db: Database, patch: Partial<Stored>) => change(db, (s) => ({ ...s, ...patch }));
 
 export function googleState(db: Database): GoogleState {
   const s = read(db);
@@ -152,6 +157,5 @@ export function saveGoogleOptions(
 
 /** Forget the sign-in. The client stays, so connecting again is one click. */
 export function forgetGoogle(db: Database): void {
-  const { refreshToken: _t, connectedAt: _c, expired: _e, last: _l, ...rest } = read(db);
-  setSetting(db, KEY, rest satisfies Stored);
+  change(db, ({ refreshToken: _t, connectedAt: _c, expired: _e, last: _l, ...rest }) => rest);
 }

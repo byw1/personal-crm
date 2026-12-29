@@ -123,5 +123,7 @@ export async function syncGoogle(db: Database, appSecret: string): Promise<Googl
     run = { at, ok: false, error, seen: 0, added: 0, filled: 0, pending: 0 };
   }
   if (googleState(db).connected) saveGoogleRun(db, run);
+  // Disconnected while this was saving: what it left on Suggestions goes too.
+  else dropGoogleSuggestions(db);
   return run;
 }

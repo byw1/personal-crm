@@ -17,6 +17,13 @@ gives those lines a version number and shows them in Settings → Updates.
   later.
 - Importing people whose names aren't in Latin letters no longer offers to merge
   them into someone else.
+- Today opens about ten times faster with a big address book, and long pages
+  (circle suggestions, circles, email, gifts and dates, duplicates) are a
+  fraction of their old size.
+- Email sync, backups and nightly jobs run in the background on their own, so
+  they no longer hold up your taps. Settings → Status shows how they're doing.
+- Sort circles for me names the first 40 people in each circle and moves the
+  rest with one tick.
 - ⌘K searches everything: call and meeting notes, reminders, email subjects and
   things to bring up, as well as people, companies and notes. A new Search page
   shows every match. Try a name and a topic together, like "sarah pricing".

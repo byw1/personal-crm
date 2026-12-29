@@ -3,11 +3,11 @@
 import { revalidatePath } from 'next/cache';
 import { db } from './db';
 import { requestOrigin } from './origin';
+import { runJob } from './jobs/host';
 import { requireUser } from './session';
 import { appSecret } from './ai/runtime';
 import { canRedirectTo, revoke, startSignIn } from './google/api';
 import { rememberSignIn } from './google/pending';
-import { googleSyncNow } from './google/runner';
 import { dropGoogleSuggestions } from './google/sync';
 import {
   forgetGoogle,
@@ -59,7 +59,7 @@ export async function connectGoogleAction(input: {
 export async function syncGoogleNowAction(): Promise<GoogleResult> {
   await requireUser();
   if (!googleState(db()).connected) return { ok: false, message: 'Connect Google first.' };
-  const run = googleSyncNow();
+  const run = runJob('google');
   const r = await Promise.race([
     run,
     new Promise<null>((done) => setTimeout(() => done(null), 25_000)),

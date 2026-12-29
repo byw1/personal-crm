@@ -239,6 +239,20 @@ describe('syncing', () => {
     expect(live()).toHaveLength(1);
   });
 
+  it('leaves nothing behind when it is disconnected while reading', async () => {
+    saveGoogleClient(db, CLIENT, SECRET);
+    saveRefreshToken(db, 'r', SECRET);
+    vi.stubGlobal('fetch', async (url: string) => {
+      if (String(url).includes('/token')) return Response.json({ access_token: 'a' });
+      forgetGoogle(db);
+      return Response.json({ connections: [ada], contactGroups: [] });
+    });
+    expect((await syncGoogle(db, SECRET)).ok).toBe(false);
+    expect(googleState(db)).toMatchObject({ connected: false, last: null });
+    expect(refreshToken(db, SECRET)).toBeNull();
+    expect(pendingSuggestions(db)).toHaveLength(0);
+  });
+
   it('stops and says so when Google ends the sign-in', async () => {
     saveGoogleClient(db, CLIENT, SECRET);
     saveRefreshToken(db, 'r', SECRET);

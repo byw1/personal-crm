@@ -1,10 +1,15 @@
+import { currentRegion } from './region.js';
+
 /**
  * Dates as other apps and spreadsheets write them. `03/04/2025` is March in
  * the US and April almost everywhere else, so the order is worked out from
  * the whole column (a 13 or higher can only be a day) and asked when nothing
  * in it says.
  */
-export type DateOrder = 'mdy' | 'dmy';
+export type DayOrder = 'mdy' | 'dmy';
+
+/** How this country writes `03/04`, for when a file doesn't say. */
+export const dayOrderHere = (): DayOrder => (currentRegion().dateOrder === 'dmy' ? 'dmy' : 'mdy');
 
 const MONTH_NAMES = [
   'jan',
@@ -45,7 +50,7 @@ function pair(raw: string): [number, number] | null {
 export function guessDateOrder(
   values: Iterable<string>,
   opts: { sorted?: boolean } = {},
-): DateOrder | null {
+): DayOrder | null {
   let mdy = 0;
   let dmy = 0;
   const seen: string[] = [];
@@ -58,7 +63,7 @@ export function guessDateOrder(
   }
   if (mdy !== dmy) return mdy > dmy ? 'mdy' : 'dmy';
   if (!opts.sorted || mdy) return null;
-  const jumps = (order: DateOrder) => {
+  const jumps = (order: DayOrder) => {
     let n = 0;
     let last = '';
     for (const v of seen) {
@@ -75,7 +80,7 @@ export function guessDateOrder(
 }
 
 /** A day in any common spelling as `YYYY-MM-DD`. A time after it is ignored. */
-export function parseAnyDay(raw: string, order: DateOrder): string | null {
+export function parseAnyDay(raw: string, order: DayOrder): string | null {
   const v = raw.trim();
   let m = v.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?!\d)/);
   if (m) return isoDate(Number(m[1]), Number(m[2]), Number(m[3]));

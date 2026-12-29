@@ -5,7 +5,7 @@
  * history (one row per call, meeting or note).
  */
 import { emptyContact, tidyContact, type ContactDetail, type ImportedContact } from './contacts.js';
-import { parseAnyDay, parseTimeOfDay, isoDate, type DateOrder } from './day-guess.js';
+import { parseAnyDay, parseTimeOfDay, isoDate, type DayOrder } from './day-guess.js';
 import { splitName } from './people.js';
 import { MAX_FIELD_NAME, parseFieldValue, type FieldKind, type FieldShape } from './fields.js';
 
@@ -329,7 +329,7 @@ function labelFrom(header: string, value: string): string | null {
   return null;
 }
 
-function birthdayFrom(v: string, order: DateOrder): ImportedContact['birthday'] {
+function birthdayFrom(v: string, order: DayOrder): ImportedContact['birthday'] {
   const none = v.match(/^--?(\d{1,2})-?(\d{1,2})$/);
   const short = v.match(/^(\d{1,2})[/.-](\d{1,2})$/);
   let day: string | null;
@@ -366,7 +366,7 @@ export function contactsFromColumns(
   header: string[],
   rows: string[][],
   fields: readonly ColumnChoice[],
-  order: DateOrder,
+  order: DayOrder,
   known: readonly KnownField[] = [],
 ): MappedContacts {
   const out: MappedContacts = { contacts: [], skipped: 0, misfits: 0 };
@@ -495,7 +495,7 @@ export function historyKind(raw: string): HistoryKind {
 export function historyFromColumns(
   rows: string[][],
   fields: readonly HistoryField[],
-  order: DateOrder,
+  order: DayOrder,
 ): { items: HistoryItem[]; skipped: number } {
   const items: HistoryItem[] = [];
   let skipped = 0;

@@ -5,7 +5,7 @@ import { db } from './db';
 import { requestOrigin } from './origin';
 import { runJob } from './jobs/host';
 import { requireUser } from './session';
-import { appSecret } from './ai/runtime';
+import { appSecret } from './secret-box';
 import { canRedirectTo, revoke, startSignIn } from './google/api';
 import { rememberSignIn } from './google/pending';
 import { dropGoogleSuggestions } from './google/sync';

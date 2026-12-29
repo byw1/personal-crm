@@ -1,13 +1,14 @@
 'use client';
 
 import Link from 'next/link';
+import { formatCount } from '@crm/core/shared';
 import { undoAction } from '@/server/shell-actions';
 import type { HistoryOutcome } from '@/server/data-actions';
 import { useState, useTransition } from 'react';
 import { buttonClass, quietButtonClass } from './ui';
 
 const plural = (n: number, one: string, many = `${one}s`) =>
-  `${n.toLocaleString()} ${n === 1 ? one : many}`;
+  `${formatCount(n)} ${n === 1 ? one : many}`;
 
 /** What an import of past conversations did, with a way back. */
 export function HistoryDone({
@@ -30,7 +31,7 @@ export function HistoryDone({
         {undone ?? (parts.length ? `Added ${parts.join(', ')}.` : 'Nothing new to add.')}
       </p>
       {result.already && !undone ? (
-        <p className="mt-1 text-sm">{result.already.toLocaleString()} were already here.</p>
+        <p className="mt-1 text-sm">{formatCount(result.already)} were already here.</p>
       ) : null}
       <div className="mt-4 flex flex-wrap gap-2">
         <Link href="/people?sort=recent" className={buttonClass}>

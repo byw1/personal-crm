@@ -4,7 +4,7 @@
  * whatever rows the caller loads.
  */
 import { normalizeContact } from './people.js';
-import { phoneKey } from './contacts.js';
+import { phoneKey } from './region.js';
 
 export interface DedupePerson {
   id: string;

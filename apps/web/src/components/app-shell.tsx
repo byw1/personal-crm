@@ -29,11 +29,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           className="sticky top-0 z-30 border-b border-neutral-200/80 bg-white/85 backdrop-blur-xl backdrop-saturate-150 md:top-3 md:border-0 md:bg-transparent md:px-4 md:backdrop-blur-none md:backdrop-saturate-100 dark:border-neutral-800/80 dark:bg-neutral-950/85 md:dark:bg-transparent"
           style={{ paddingTop: 'env(safe-area-inset-top)' }}
         >
-          <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-2.5 md:max-w-[70rem] md:rounded-[14px] md:border md:border-neutral-200 md:bg-white/90 md:px-3 md:py-2 md:shadow-lift md:backdrop-blur-xl md:backdrop-saturate-150 lg:gap-4 dark:md:border-neutral-800 dark:md:bg-neutral-900/85">
+          <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-2.5 md:max-w-[70rem] md:rounded-[14px] md:border md:border-neutral-200 md:bg-white/90 md:px-3 md:py-2 md:shadow-lift md:backdrop-blur-xl md:backdrop-saturate-150 dark:md:border-neutral-800 dark:md:bg-neutral-900/85">
             <Link href="/" className="shrink-0 rounded-md transition-opacity hover:opacity-80">
               <Logo />
             </Link>
-            <div className="hidden md:block">
+            {/* Scrolls sideways if larger text (Settings → Region & display) needs more room. */}
+            <div className="hidden min-w-0 overflow-x-auto [scrollbar-width:none] md:block">
               <NavLinks />
             </div>
             <OpenPaletteButton

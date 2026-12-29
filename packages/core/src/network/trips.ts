@@ -1,4 +1,5 @@
 import { todayIn } from '../dates.js';
+import { currentRegion, dayText } from '../region.js';
 import { normalizePlace } from './geo.js';
 
 /**
@@ -102,13 +103,13 @@ export function detectTrips(
   return trips.sort((a, b) => a.startOn.localeCompare(b.startOn));
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-/** "Jan 5", "Jan 5–8", "Jan 30 – Feb 2". */
+/** "Jan 5", "Jan 5–8", "Jan 30 – Feb 2"; "5–8 Jan" where the day goes first. */
 export function formatDayRange(startOn: string, endOn?: string | null): string {
   const [, sm, sd] = startOn.split('-').map(Number) as [number, number, number];
-  const s = `${MONTHS[sm - 1]} ${sd}`;
+  const s = dayText({ month: sm, day: sd });
   if (!endOn || endOn === startOn) return s;
   const [, em, ed] = endOn.split('-').map(Number) as [number, number, number];
-  return em === sm ? `${s}–${ed}` : `${s} – ${MONTHS[em - 1]} ${ed}`;
+  const e = dayText({ month: em, day: ed });
+  if (em !== sm) return `${s} – ${e}`;
+  return currentRegion().dateOrder === 'dmy' ? `${sd}–${e}` : `${s}–${ed}`;
 }

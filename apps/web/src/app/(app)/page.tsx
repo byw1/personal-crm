@@ -1,7 +1,15 @@
 import Link from 'next/link';
 import { Suspense } from 'react';
 import { count, isNull, people } from '@crm/db';
-import { formatDayRange, formatDaysAway, formatMonthDay, ageOn, timeAgo, todayIn } from '@crm/core';
+import {
+  formatDate,
+  formatDayRange,
+  formatDaysAway,
+  formatMonthDay,
+  ageOn,
+  timeAgo,
+  todayIn,
+} from '@crm/core';
 import { db } from '@/server/db';
 import {
   duePeople,
@@ -20,7 +28,9 @@ import { unansweredEmails } from '@/server/model/email';
 import { savedPlan } from '@/server/model/plan';
 import { AddReminderForm, DueList, ReminderList } from '@/components/check-in';
 import { QuickCapture } from '@/components/quick-capture';
-import { aiFeatures } from '@/server/ai/runtime';
+import { claudeReach } from '@/server/claude-reach';
+import { promptText } from '@/lib/claude-prompts';
+import { AskClaude } from '@/components/ask-claude';
 import {
   EmptyState,
   Section,
@@ -35,7 +45,7 @@ import { isOverloaded } from '@crm/core/shared';
 import { defaultLoopDay, listOpenLoops, scanOpenLoops } from '@/server/model/loops';
 import { loopSettings } from '@/server/model/loop-settings';
 import { HORIZON, planEvenOut } from '@/server/model/load';
-import { ClaudeLoopsButton, EvenOutCard, OpenLoops } from '@/components/smart-loop';
+import { EvenOutCard, OpenLoops } from '@/components/smart-loop';
 import { IntakeTodayCards } from '@/components/intake-today';
 import { NewDeviceCard } from '@/components/security-log';
 import { signInsToReview } from '@/server/model/security-log';
@@ -118,7 +128,7 @@ export default async function TodayPage({
   const evenOut = isOverloaded(due.length, loop.perDay)
     ? planEvenOut(d, now, today, loop.perDay, upcoming)
     : null;
-  const ai = aiFeatures();
+  const claude = claudeReach();
 
   return (
     <div className="space-y-6">
@@ -132,7 +142,7 @@ export default async function TodayPage({
           <h1 className="text-3xl font-semibold leading-[1.1] sm:text-4xl">
             {greeting(now)}.
             <span className="block text-[#85858d] dark:text-[#76767f]">
-              {now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}.
+              {formatDate(now, { weekday: 'long', month: 'long', year: false })}.
             </span>
           </h1>
           {due.length + reminders.length > 0 ? (
@@ -173,7 +183,7 @@ export default async function TodayPage({
       ) : null}
 
       <div data-tour="quick-capture" className="space-y-2">
-        <QuickCapture autoFocus={false} ai={ai.capture} />
+        <QuickCapture autoFocus={false} />
         <Link
           href="/debrief"
           className="inline-flex items-center gap-1.5 text-sm text-neutral-500 underline-offset-2 hover:text-neutral-900 hover:underline dark:hover:text-neutral-100"
@@ -349,7 +359,15 @@ export default async function TodayPage({
           {loop.findLoops && total > 0 ? (
             <Section
               title={`Open loops${loops.length ? ` · ${loops.length}` : ''}`}
-              action={ai.loops ? <ClaudeLoopsButton /> : null}
+              action={
+                <AskClaude
+                  reach={claude}
+                  prompt={promptText('close_loops')}
+                  className="text-xs text-neutral-500 hover:underline"
+                >
+                  Close these with Claude
+                </AskClaude>
+              }
             >
               <OpenLoops
                 today={today}

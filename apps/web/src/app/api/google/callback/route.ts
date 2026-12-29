@@ -1,6 +1,6 @@
 import { currentUser } from '@/server/session';
 import { db } from '@/server/db';
-import { appSecret } from '@/server/ai/runtime';
+import { appSecret } from '@/server/secret-box';
 import { finishSignIn } from '@/server/google/api';
 import { takeSignIn } from '@/server/google/pending';
 import { runJob } from '@/server/jobs/host';

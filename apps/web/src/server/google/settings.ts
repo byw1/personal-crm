@@ -6,7 +6,7 @@
  * back to the browser. Stored in `app_settings` under `google`.
  */
 import { getSetting, setSetting, type Database } from '@crm/db';
-import { decryptKey, encryptKey } from '../ai/settings';
+import { decryptSecret, encryptSecret } from '../secret-box';
 
 const KEY = 'google';
 
@@ -102,7 +102,7 @@ export function saveGoogleClient(
     throw new GoogleError('Paste the client secret too.');
   write(db, {
     clientId,
-    ...(secret ? { clientSecret: encryptKey(secret, appSecret) } : {}),
+    ...(secret ? { clientSecret: encryptSecret(secret, appSecret) } : {}),
   });
 }
 
@@ -112,13 +112,13 @@ export function googleClient(
   appSecret: string,
 ): { clientId: string; clientSecret: string } | null {
   const s = read(db);
-  const clientSecret = s.clientSecret ? decryptKey(s.clientSecret, appSecret) : null;
+  const clientSecret = s.clientSecret ? decryptSecret(s.clientSecret, appSecret) : null;
   return s.clientId && clientSecret ? { clientId: s.clientId, clientSecret } : null;
 }
 
 export function saveRefreshToken(db: Database, token: string, appSecret: string): void {
   write(db, {
-    refreshToken: encryptKey(token, appSecret),
+    refreshToken: encryptSecret(token, appSecret),
     connectedAt: new Date().toISOString(),
     expired: false,
     last: null,
@@ -127,7 +127,7 @@ export function saveRefreshToken(db: Database, token: string, appSecret: string)
 
 export function refreshToken(db: Database, appSecret: string): string | null {
   const s = read(db);
-  return s.refreshToken ? decryptKey(s.refreshToken, appSecret) : null;
+  return s.refreshToken ? decryptSecret(s.refreshToken, appSecret) : null;
 }
 
 export const markExpired = (db: Database) => write(db, { expired: true });

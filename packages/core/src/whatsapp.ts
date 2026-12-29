@@ -5,7 +5,7 @@
  * writes it. Everything is read in the browser; only what the owner picks is
  * sent on.
  */
-import { fullYear, guessDateOrder, isoDate, type DateOrder } from './day-guess.js';
+import { fullYear, guessDateOrder, isoDate, type DayOrder } from './day-guess.js';
 
 export interface ChatMessage {
   /** `YYYY-MM-DD`, in the phone's time zone. */
@@ -25,7 +25,7 @@ export interface WhatsAppChat {
   messages: ChatMessage[];
   /** Everyone who wrote something, most messages first. */
   senders: { name: string; count: number }[];
-  order: DateOrder;
+  order: DayOrder;
   /** False when every date reads both ways, so the owner should confirm. */
   orderSure: boolean;
   from: string;
@@ -81,7 +81,7 @@ function kindOf(text: string): Pick<ChatMessage, 'kind' | 'video' | 'minutes'> {
 }
 
 /** Read one exported chat. Null when it isn't one. */
-export function parseWhatsApp(text: string, order?: DateOrder): WhatsAppChat | null {
+export function parseWhatsApp(text: string, order?: DayOrder): WhatsAppChat | null {
   const raws: Raw[] = [];
   let current: Raw | null = null;
   for (const line of text.split(/\r\n|\n|\r/)) {

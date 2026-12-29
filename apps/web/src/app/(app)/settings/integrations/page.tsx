@@ -1,8 +1,8 @@
-import { headers } from 'next/headers';
 import { fullName } from '@crm/core/shared';
 import { Integrations } from '@/components/integrations';
 import { db } from '@/server/db';
-import { isHttps, requireUser } from '@/server/session';
+import { requireUser } from '@/server/session';
+import { siteOrigin } from '@/server/site-origin';
 import { privatePeople } from '@/server/platform/private';
 import { EVENT_TYPES } from '@/server/platform/events';
 import { listApiKeys } from '@/server/platform/keys';
@@ -14,9 +14,7 @@ export const dynamic = 'force-dynamic';
 /** API keys, Claude (MCP), the browser extension, Zapier/n8n and webhooks. */
 export default async function IntegrationsPage() {
   await requireUser();
-  const h = await headers();
-  const host = h.get('x-forwarded-host')?.split(',')[0]?.trim() || h.get('host') || 'localhost';
-  const origin = `${(await isHttps()) ? 'https' : 'http'}://${host}`;
+  const origin = await siteOrigin();
   const keys = listApiKeys(db()).map((k) => ({
     ...k,
     lastUsedAt: k.lastUsedAt?.toISOString() ?? null,

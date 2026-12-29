@@ -1,5 +1,5 @@
 import { handleCommsRequest } from '@/server/comms/handler';
-import { appSecret } from '@/server/ai/runtime';
+import { appSecret } from '@/server/secret-box';
 import { appUrl } from '@/server/notify/settings';
 import { db } from '@/server/db';
 

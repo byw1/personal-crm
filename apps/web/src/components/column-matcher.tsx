@@ -14,15 +14,16 @@ import {
   historyFromColumns,
   looksLikeHistory,
   type ColumnChoice,
-  type DateOrder,
+  type DayOrder,
   type HistoryField,
   type HistoryItem,
   type ImportedContact,
   type KnownField,
   type Sheet,
+  dayOrderHere,
+  formatCount,
 } from '@crm/core/shared';
 import { importHistoryAction, matchPeopleAction, type HistoryOutcome } from '@/server/data-actions';
-import { localDateOrder } from '@/lib/day-order';
 import { HistoryDone } from './history-done';
 import { buttonClass, chipClass, inputClass, linkButtonClass, quietButtonClass } from './ui';
 
@@ -86,7 +87,7 @@ export function ColumnMatcher({
   const [mode, setMode] = useState<Mode>(() => first(header, rows));
   const [people, setPeople] = useState<ColumnChoice[]>(() => guessColumns(header, rows, known));
   const [history, setHistory] = useState<HistoryField[]>(() => guessHistoryColumns(header, rows));
-  const [chosenOrder, setOrder] = useState<DateOrder | null>(null);
+  const [chosenOrder, setOrder] = useState<DayOrder | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [plan, setPlan] = useState<{
     items: HistoryItem[];
@@ -106,7 +107,7 @@ export function ColumnMatcher({
   );
   const dates = useMemo(() => dateCells(rows, fields, custom), [rows, fields, custom]);
   const guessed = useMemo(() => guessDateOrder(dates), [dates]);
-  const order = chosenOrder ?? guessed ?? localDateOrder();
+  const order = chosenOrder ?? guessed ?? dayOrderHere();
   const askOrder = guessed === null && dates.some((d) => /^\d{1,2}[/.-]\d{1,2}/.test(d));
 
   function pickSheet(i: number) {
@@ -172,10 +173,10 @@ export function ColumnMatcher({
     return (
       <div className="space-y-4 rounded-xl border border-neutral-200 bg-white p-4 text-sm dark:border-neutral-800 dark:bg-neutral-900">
         <p>
-          <span className="font-medium">{known.toLocaleString()}</span> of{' '}
-          {plan.items.length.toLocaleString()} rows are about people you have.
+          <span className="font-medium">{formatCount(known)}</span> of{' '}
+          {formatCount(plan.items.length)} rows are about people you have.
           {plan.skipped
-            ? ` ${plan.skipped.toLocaleString()} more had no person, date or text and are left out.`
+            ? ` ${formatCount(plan.skipped)} more had no person, date or text and are left out.`
             : ''}
         </p>
         {plan.missing.length ? (
@@ -216,9 +217,7 @@ export function ColumnMatcher({
               })
             }
           >
-            {busy
-              ? 'Importing…'
-              : `Import ${total.toLocaleString()} ${total === 1 ? 'row' : 'rows'}`}
+            {busy ? 'Importing…' : `Import ${formatCount(total)} ${total === 1 ? 'row' : 'rows'}`}
           </button>
           <button
             type="button"
@@ -238,7 +237,7 @@ export function ColumnMatcher({
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="text-sm">
           <span className="font-medium">{fileName}</span>{' '}
-          <span className="text-neutral-500">· {rows.length.toLocaleString()} rows</span>
+          <span className="text-neutral-500">· {formatCount(rows.length)} rows</span>
         </p>
         <button type="button" onClick={onReset} className={linkButtonClass}>
           Choose a different file
@@ -332,7 +331,7 @@ export function ColumnMatcher({
           </span>
           <select
             value={order}
-            onChange={(e) => setOrder(e.target.value as DateOrder)}
+            onChange={(e) => setOrder(e.target.value as DayOrder)}
             className={`${inputClass} mt-1`}
           >
             <option value="mdy">Month first</option>

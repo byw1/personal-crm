@@ -80,6 +80,14 @@ Any new query that answers a key must go through `platform/private.ts`
 every MCP tool, and fails if a private person shows up. Not caught: their name
 typed as plain text in someone else's note.
 
+## Claude
+
+[claude.md](claude.md) has the details. In short: connecting uses OAuth with
+PKCE, tokens are stored only as SHA-256, and answers go only to Claude or to an
+app on this computer. Claude on the web needs an internet address, which is off
+by default; while it's on, only the MCP and sign-in routes answer from the
+internet, and only connections you allowed get in.
+
 ## Cross-site requests
 
 - Server actions: Next.js refuses a POST whose `Origin` doesn't match the host.

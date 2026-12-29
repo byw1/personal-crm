@@ -9,12 +9,14 @@ import {
   openZip,
   parseWhatsApp,
   ZipError,
-  type DateOrder,
+  type DayOrder,
   type WhatsAppChat,
+  dayOrderHere,
+  formatCount,
+  dayText,
 } from '@crm/core/shared';
 import { importChatsAction, matchPeopleAction, type HistoryOutcome } from '@/server/data-actions';
 import type { ChatImport, MatchedPerson } from '@/server/model/history-import';
-import { localDateOrder } from '@/lib/day-order';
 import { HistoryDone } from './history-done';
 import { PersonPicker } from './person-picker';
 import { buttonClass, inputClass, linkButtonClass } from './ui';
@@ -43,8 +45,10 @@ const SINCE = [
 /** Server actions take 25 MB; stop well short of it. */
 const MAX_CHARS = 18_000_000;
 
-const month = (day: string) =>
-  new Date(`${day}T12:00:00`).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+const month = (day: string) => {
+  const [y, m] = day.split('-').map(Number);
+  return dayText({ year: y, month: m! });
+};
 
 async function readChat(file: File): Promise<string> {
   if (!(await isZip(file))) return file.text();
@@ -63,7 +67,7 @@ const key = (chat: number, sender: string) => `${chat}\n${sender}`;
 export function WhatsAppImport({ ownerName }: { ownerName: string | null }) {
   const [chats, setChats] = useState<Loaded[]>([]);
   const [me, setMe] = useState<string | null>(null);
-  const [order, setOrder] = useState<DateOrder | null>(null);
+  const [order, setOrder] = useState<DayOrder | null>(null);
   const [matches, setMatches] = useState<Record<string, MatchedPerson | null>>({});
   const [choices, setChoices] = useState<Record<string, Choice>>({});
   const [since, setSince] = useState('');
@@ -99,7 +103,7 @@ export function WhatsAppImport({ ownerName }: { ownerName: string | null }) {
       }
       // One phone writes all its dates the same way, so a sure chat settles the rest.
       const sure = read.find((c) => c.chat.orderSure)?.chat.order ?? null;
-      const use = sure ?? localDateOrder();
+      const use = sure ?? dayOrderHere();
       const settled = read.map((c) =>
         c.chat.orderSure || c.chat.order === use
           ? c
@@ -123,7 +127,7 @@ export function WhatsAppImport({ ownerName }: { ownerName: string | null }) {
     });
   }
 
-  function changeOrder(next: DateOrder) {
+  function changeOrder(next: DayOrder) {
     setOrder(next);
     setChats((list) => list.map((c) => ({ ...c, chat: parseWhatsApp(c.text, next) ?? c.chat })));
   }
@@ -264,7 +268,7 @@ export function WhatsAppImport({ ownerName }: { ownerName: string | null }) {
             <span className="font-medium">Dates in these chats are written</span>
             <select
               value={order}
-              onChange={(e) => changeOrder(e.target.value as DateOrder)}
+              onChange={(e) => changeOrder(e.target.value as DayOrder)}
               className={`${inputClass} mt-1`}
             >
               <option value="mdy">Month first (12/25)</option>
@@ -285,7 +289,7 @@ export function WhatsAppImport({ ownerName }: { ownerName: string | null }) {
               >
                 <p className="border-b border-neutral-200 px-4 py-2 text-xs text-neutral-500 dark:border-neutral-800">
                   {isGroup(c) ? `Group: ${c.name ?? c.file}` : (c.name ?? c.file)} ·{' '}
-                  {c.chat.messages.length.toLocaleString()} messages · {month(c.chat.from)} to{' '}
+                  {formatCount(c.chat.messages.length)} messages · {month(c.chat.from)} to{' '}
                   {month(c.chat.to)}
                   {others.length === c.chat.senders.length
                     ? ' · you didn’t write in this one, so there’s nothing to log'
@@ -305,7 +309,7 @@ export function WhatsAppImport({ ownerName }: { ownerName: string | null }) {
                         <div className="min-w-0 flex-1 basis-40">
                           <p className="truncate text-sm font-medium">{s.name}</p>
                           <p className="text-xs text-neutral-500">
-                            {s.count.toLocaleString()} messages
+                            {formatCount(s.count)} messages
                           </p>
                         </div>
                         <div className="w-full space-y-2 sm:w-64">
@@ -376,9 +380,7 @@ export function WhatsAppImport({ ownerName }: { ownerName: string | null }) {
       {alert}
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" disabled={pending || !days} onClick={run} className={buttonClass}>
-          {pending
-            ? 'Working…'
-            : `Log ${days.toLocaleString()} ${days === 1 ? 'day' : 'days'} of chat`}
+          {pending ? 'Working…' : `Log ${formatCount(days)} ${days === 1 ? 'day' : 'days'} of chat`}
         </button>
         <button type="button" onClick={reset} className={linkButtonClass}>
           Choose different chats

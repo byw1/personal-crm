@@ -20,6 +20,18 @@ if (!process.env.APP_SECRET) {
   }
 }
 
+// The country's dates and phone numbers (Settings → Region & display), before
+// anything here writes one.
+try {
+  const [{ getDb }, { loadRegion }] = await Promise.all([
+    import('@crm/db'),
+    import('./server/model/region'),
+  ]);
+  loadRegion(getDb());
+} catch (err) {
+  console.error('[crm] could not read the region setting:', err);
+}
+
 // Email sync, Google Contacts, backups, notifications, the nightly pass, rules
 // and webhooks, in a process of their own so they never hold up a page.
 startJobs();

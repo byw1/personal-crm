@@ -21,6 +21,7 @@ import {
   touches,
   type Database,
 } from '@crm/db';
+import { firstBy, groupBy } from '@/lib/group';
 import {
   visibleNote,
   visiblePerson,
@@ -28,7 +29,13 @@ import {
   visibleSearch,
   visibleTouch,
 } from './private';
-import { effectiveCadence, fullName, normalizeContact, touchHealth } from '@crm/core/shared';
+import {
+  effectiveCadence,
+  fullName,
+  normalizeContact,
+  phoneKey,
+  touchHealth,
+} from '@crm/core/shared';
 import { fieldValuesFor, listFields } from '../model/fields';
 
 /**
@@ -109,6 +116,9 @@ function peopleChunk(db: Database, ids: string[]): PersonJson[] {
     .where(inArray(positions.personId, ids))
     .orderBy(sql`${positions.endedOn} is not null`, desc(positions.startedOn))
     .all();
+  const jobOf = firstBy(jobRows, (j) => j.personId);
+  const contactsOf = groupBy(contactRows, (r) => r.personId);
+  const tagsOf = groupBy(tagRows, (t) => t.personId);
   const defs = listFields(db);
   const values = defs.length ? fieldValuesFor(db, ids) : null;
   const now = new Date();
@@ -116,8 +126,8 @@ function peopleChunk(db: Database, ids: string[]): PersonJson[] {
   for (const { p, c } of rows) {
     const cadence = effectiveCadence(p.cadenceDays, c?.cadenceDays);
     const h = touchHealth(p.lastTouchAt ?? p.createdAt, cadence, now, p.snoozedUntil);
-    const job = jobRows.find((j) => j.personId === p.id);
-    const mine = contactRows.filter((r) => r.personId === p.id);
+    const job = jobOf.get(p.id);
+    const mine = contactsOf.get(p.id) ?? [];
     byId.set(p.id, {
       id: p.id,
       name: fullName(p),
@@ -131,7 +141,7 @@ function peopleChunk(db: Database, ids: string[]): PersonJson[] {
       region: p.region,
       country: p.country,
       circle: c ? { id: c.id, name: c.name } : null,
-      tags: tagRows.filter((t) => t.personId === p.id).map((t) => t.name),
+      tags: (tagsOf.get(p.id) ?? []).map((t) => t.name),
       emails: mine.filter((r) => r.kind === 'email').map((r) => r.value),
       phones: mine.filter((r) => r.kind === 'phone').map((r) => r.value),
       links: mine.filter((r) => r.kind === 'url' || r.kind === 'social').map((r) => r.value),
@@ -166,6 +176,8 @@ export interface ListPeopleQuery {
   circle?: string;
   /** Only people overdue (`due`) or due within the next few days too (`soon`). */
   due?: 'due' | 'soon';
+  /** Only these people, in this order unless searching. */
+  only?: string[];
   updatedSince?: Date;
   includeArchived?: boolean;
   limit?: number;
@@ -202,23 +214,41 @@ export function listPeopleJson(
     );
   }
   if (q.updatedSince) conds.push(sql`${people.updatedAt} >= ${q.updatedSince.getTime()}`);
-  let ids = db
-    .select({ id: people.id })
+  const matches = db
+    .select({
+      id: people.id,
+      lastTouchAt: people.lastTouchAt,
+      createdAt: people.createdAt,
+      cadenceDays: people.cadenceDays,
+      circleCadence: circles.cadenceDays,
+      snoozedUntil: people.snoozedUntil,
+    })
     .from(people)
+    .leftJoin(circles, eq(circles.id, people.circleId))
     .where(and(...conds))
     .orderBy(desc(people.createdAt))
-    .all()
-    .map((r) => r.id);
+    .all();
+  let ids = matches.map((r) => r.id);
   if (order) {
     const rank = new Map(order.map((id, i) => [id, i]));
     ids.sort((a, b) => rank.get(a)! - rank.get(b)!);
   }
+  if (q.only) {
+    const rank = new Map(q.only.map((id, i) => [id, i]));
+    ids = ids.filter((id) => rank.has(id));
+    if (!order) ids.sort((a, b) => rank.get(a)! - rank.get(b)!);
+  }
   if (q.due) {
+    // Work out who's due from a few columns; full details are for the page asked for.
     const wanted = new Set(q.due === 'soon' ? ['due', 'soon'] : ['due']);
-    ids = peopleJson(db, ids)
-      .filter((p) => wanted.has(p.health))
-      .sort((a, b) => (a.dueInDays ?? 0) - (b.dueInDays ?? 0))
-      .map((p) => p.id);
+    const now = new Date();
+    const dueIn = new Map<string, number>();
+    for (const p of matches) {
+      const cadence = effectiveCadence(p.cadenceDays, p.circleCadence);
+      const h = touchHealth(p.lastTouchAt ?? p.createdAt, cadence, now, p.snoozedUntil);
+      if (wanted.has(h.health)) dueIn.set(p.id, h.dueInDays ?? 0);
+    }
+    ids = ids.filter((id) => dueIn.has(id)).sort((a, b) => dueIn.get(a)! - dueIn.get(b)!);
   }
   return { people: peopleJson(db, ids.slice(offset, offset + limit)), total: ids.length };
 }
@@ -233,6 +263,20 @@ export function findPersonByContact(
   if (input.phone) tries.push([input.phone, 'phone']);
   if (input.link) tries.push([input.link, 'url']);
   for (const [value, kind] of tries) {
+    if (kind === 'phone') {
+      // Any way of writing it: "+44 20 7946 0958" finds "020 7946 0958".
+      const key = phoneKey(value);
+      const hit =
+        key &&
+        db
+          .select({ id: contactMethods.personId, value: contactMethods.value })
+          .from(contactMethods)
+          .innerJoin(people, eq(people.id, contactMethods.personId))
+          .where(and(isNull(people.deletedAt), eq(contactMethods.kind, 'phone')))
+          .all()
+          .find((r) => phoneKey(r.value) === key);
+      if (hit) return hit.id;
+    }
     const want = normalizeContact(kind, value);
     if (!want) continue;
     const kinds = kind === 'url' ? ['url', 'social'] : [kind];

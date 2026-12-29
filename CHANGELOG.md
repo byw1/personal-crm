@@ -18,6 +18,21 @@ gives those lines a version number and shows them in Settings → Updates.
   later.
 - Importing people whose names aren't in Latin letters no longer offers to merge
   them into someone else.
+- Settings → Region & display: pick your country and dates, times and the first
+  day of the week follow it.
+- Phone numbers are formatted for any country, and a number saved the way you
+  dial it at home ("06 12 34 56 78") matches texts and calls from its
+  international form ("+33 6 12 34 56 78").
+- Text size and spacing, set per device.
+- Claude can now do nearly everything in the CRM: plan your week, draft texts,
+  close open loops, sort a debrief, tidy duplicates and change many people at
+  once. It can't send anything; you still tap Send.
+- Connect Claude in one click in Settings → Claude, with no key to paste. Works
+  with Claude Desktop and Claude Code, and with Claude on the web and your phone
+  if you turn that on.
+- ✨ buttons open your own Claude with the question filled in. The AI features
+  that needed a paid Anthropic API key are gone, and so is the key: Settings →
+  Claude offers to delete a saved one.
 - Safer packages: every package with a known security hole is updated, including
   the ones that read incoming email. GitHub now checks for new ones every week.
 - Custom fields: keep any detail you like about people (diet, shirt size, kids'
@@ -27,6 +42,9 @@ gives those lines a version number and shows them in Settings → Updates.
 - Today opens about ten times faster with a big address book, and long pages
   (circle suggestions, circles, email, gifts and dates, duplicates) are a
   fraction of their old size.
+- Starring, moving or deleting many people at once, and exporting a spreadsheet, are
+  about ten times faster with a big address book. Imports and the first email sync
+  take about half as long.
 - Email sync, backups and nightly jobs run in the background on their own, so
   they no longer hold up your taps. Settings → Status shows how they're doing.
 - Sort circles for me names the first 40 people in each circle and moves the

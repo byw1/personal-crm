@@ -26,7 +26,7 @@ import { reviewSignIn } from './model/security-log';
 import { revokeSession } from './model/sessions';
 import { alertEmail, emailProblem, sendEmail } from './notify/email';
 import { securityAlert } from './notify/security';
-import { notifyNow } from './notify/runner';
+import { runJob } from './jobs/host';
 import { loadNotifySettings } from './notify/settings';
 import { passwordProblem, setPassword } from './password';
 import { clientKey, signInLimiter, waitMessage } from './rate-limit';
@@ -170,7 +170,7 @@ export async function recoverAccount(_prev: FormState, form: FormData): Promise<
       body: `It was reset ${how}, and every device was signed out. If that wasn’t you, reset it again now.`,
       url: '/settings/sign-in',
     });
-    void notifyNow();
+    void runJob('notify').catch(() => {});
   } catch (err) {
     console.error('[recovery] alert failed:', err);
   }

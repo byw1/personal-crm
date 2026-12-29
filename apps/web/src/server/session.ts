@@ -8,7 +8,7 @@ import { db } from './db';
 import { rememberDevice } from './model/known-devices';
 import { logSecurity } from './model/security-log';
 import { newDeviceAlert } from './notify/security';
-import { notifyNow } from './notify/runner';
+import { runJob } from './jobs/host';
 import { requestSource } from './security-context';
 import { sessionExpiry, touchSession } from './model/sessions';
 
@@ -67,7 +67,7 @@ export async function createSession(
   if (isNew) {
     try {
       newDeviceAlert(db(), { userAgent: ua, address, method });
-      void notifyNow();
+      void runJob('notify').catch(() => {});
     } catch (err) {
       // An alert that can't be made mustn't stop you signing in.
       console.error('[security] new device alert failed:', err);

@@ -45,9 +45,9 @@ import {
   AddPosition,
   AddRelationship,
   LogTouchForm,
-  NoteForm,
   TalkingPointForm,
 } from '@/components/forms';
+import { NoteForm } from '@/components/note-form';
 import { Markdown } from '@/components/markdown';
 import { Sparkline } from '@/components/charts';
 import { db } from '@/server/db';
@@ -62,6 +62,8 @@ import { loopSettings } from '@/server/model/loop-settings';
 import { CadenceFitNudge, OpenLoops, type CadenceFitView } from '@/components/smart-loop';
 import { PersonFields } from '@/components/fields';
 import { fieldsForPerson } from '@/server/model/fields';
+import { FilesCard } from '@/components/files';
+import { filesForNotes, filesForPerson, type FileInfo } from '@/server/model/files';
 import { NoteCard } from '@/components/note-card';
 import { JobChangeBanner, PersonEmail } from '@/components/person-email';
 import { commsContactFor } from '@/server/comms/sync';
@@ -138,6 +140,11 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   }
   const loops = findLoops ? listOpenLoops(db(), { personId: id }) : [];
   const fit = cadenceSuggestions(db(), now, id)[0] ?? null;
+  const files = filesForPerson(db(), id);
+  const noteFiles = filesForNotes(db(), [
+    ...data.pinned.map((n) => n.id),
+    ...data.timeline.filter((i) => i.type === 'note').map((i) => i.id),
+  ]);
   const phone = data.contacts.find((c) => c.kind === 'phone')?.value ?? null;
   const commsBase = commsState(db()).commsUrl;
   const commsContact = commsBase ? commsContactFor(db(), id) : null;
@@ -399,6 +406,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
                     key={n.id}
                     id={n.id}
                     body={n.body}
+                    files={noteFiles.get(n.id)}
                     pinned
                     meta={<span>📌 {timeAgo(n.createdAt)}</span>}
                   >
@@ -411,11 +419,11 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
 
           <Section title="Notes and timeline">
             <NoteForm personId={id} about={data.name} />
-            <Timeline items={data.timeline} personId={id} />
+            <Timeline items={data.timeline} personId={id} files={noteFiles} />
           </Section>
         </div>
 
-        <aside className="space-y-4">
+        <aside className="min-w-0 space-y-4">
           <TouchStats stats={stats} who={who} fit={fit} />
           <PersonEmail personId={id} who={who} />
           {photos ? <PhotosCard photos={photos} who={who} /> : null}
@@ -473,6 +481,10 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
             }
           >
             <PersonFields personId={id} fields={fieldsForPerson(db(), id)} />
+          </Section>
+
+          <Section id="files" title="Files and photos">
+            <FilesCard personId={id} files={files} />
           </Section>
 
           <Section title="Work">
@@ -649,7 +661,15 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   );
 }
 
-function Timeline({ items, personId }: { items: TimelineItem[]; personId: string }) {
+function Timeline({
+  items,
+  personId,
+  files,
+}: {
+  items: TimelineItem[];
+  personId: string;
+  files: Map<string, FileInfo[]>;
+}) {
   if (items.length === 0) {
     return <p className="mt-6 text-sm text-neutral-500">Notes and touches will show up here.</p>;
   }
@@ -662,6 +682,7 @@ function Timeline({ items, personId }: { items: TimelineItem[]; personId: string
             <NoteCard
               id={item.id}
               body={item.body}
+              files={files.get(item.id)}
               pinned={false}
               meta={
                 <>

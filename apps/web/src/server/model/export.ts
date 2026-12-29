@@ -14,6 +14,7 @@ import {
   emailMessages,
   emailPeople,
   eq,
+  files,
   importantDates,
   inArray,
   isNull,
@@ -34,9 +35,12 @@ import {
 import { BRAND } from '@crm/brand';
 import { toCsv, toVCard, type ContactDetail } from '@crm/core';
 import { firstBy, groupBy } from '@/lib/group';
+import { readFile } from './files';
+import { MAX_ZIP_BYTES, MAX_ZIP_FILES, zipParts } from '../platform/zip';
+import { InputError } from './mutations';
 import { fieldValuesFor, listFields } from './fields';
 
-export type ExportFormat = 'json' | 'csv' | 'vcard';
+export type ExportFormat = 'json' | 'zip' | 'csv' | 'vcard';
 
 export function exportJson(db: Database): string {
   const data = {
@@ -62,11 +66,36 @@ export function exportJson(db: Database): string {
       reminders: db.select().from(reminders).all(),
       custom_fields: db.select().from(customFields).all(),
       custom_values: db.select().from(customValues).all(),
+      files: db.select().from(files).all(),
       email_messages: db.select().from(emailMessages).all(),
       email_people: db.select().from(emailPeople).all(),
     },
   };
   return JSON.stringify(data, null, 2);
+}
+
+/**
+ * Everything as a zip: `data.json` (the JSON export) and each file under
+ * `files/`, named by its id so `data.json` leads to it. Made a piece at a
+ * time, reading one file at once.
+ */
+export function exportZip(db: Database): Generator<Buffer> {
+  const rows = db.select().from(files).all();
+  const total = rows.reduce((n, f) => n + f.size + 500, 0);
+  if (rows.length >= MAX_ZIP_FILES || total > MAX_ZIP_BYTES * 0.95) {
+    throw new InputError(
+      'There’s too much for one zip file. Use a backup instead: it has everything, files included.',
+    );
+  }
+  const json = exportJson(db);
+  return zipParts(
+    (function* (): Generator<[string, () => Uint8Array]> {
+      yield ['data.json', () => Buffer.from(json, 'utf8')];
+      for (const f of rows) {
+        yield [`files/${f.id}/${f.name}`, () => readFile(db, f.id) ?? Buffer.alloc(0)];
+      }
+    })(),
+  );
 }
 
 interface FullPerson {

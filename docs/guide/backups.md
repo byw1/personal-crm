@@ -2,7 +2,7 @@
 
 The whole CRM is one database file on the Mac:
 `~/Library/Application Support/personal-crm/crm.sqlite`. Back that up and you
-have everything.
+have everything, files and photos included.
 
 ## Nightly backups
 
@@ -16,6 +16,10 @@ shows when the last one ran and lets you:
   lives off the Mac's own disk. The page suggests the ones it finds.
 - **Change how many to keep** and the hour.
 - **Back up now**, say before a big import.
+
+Every backup is a full copy, so files count once in each: 500 MB of photos with
+14 backups kept needs about 7 GB. **Import & export** shows how much your files
+take up. Photos are made smaller as you add them.
 
 If macOS blocks the folder (external drives and iCloud Drive are protected),
 the page says so. Allow the app under **System Settings → Privacy & Security →
@@ -60,4 +64,5 @@ again. Shortcuts need the new address and a new key.
 
 **Import & export → Export** downloads everything as JSON (notes, touches,
 reminders, the lot), your people as a CSV for Numbers or Excel, or as vCards
-for Apple or Google Contacts. Your data is yours, whenever you like.
+for Apple or Google Contacts. Once you have files, **Everything with files**
+downloads the JSON and every file in one zip. Your data is yours, whenever you like.

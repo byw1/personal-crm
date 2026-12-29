@@ -14,6 +14,7 @@ import {
   eq,
   events,
   externalLinks,
+  files,
   importantDates,
   inArray,
   noteMentions,
@@ -1036,6 +1037,9 @@ export function mergePeople(
         .onConflictDoNothing()
         .run();
     }
+
+    // Files on them (the ones on their notes move with the notes).
+    t.update(files).set({ personId: keepId }).where(eq(files.personId, dropId)).run();
 
     // Notes about them, and notes that mention them.
     t.update(notes).set({ personId: keepId }).where(eq(notes.personId, dropId)).run();

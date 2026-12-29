@@ -2,9 +2,10 @@ import { eq, people, personTags, searchIndex, sql, tags, and, type Database } fr
 import { addDays, fullName, guessContactKind, parseDay, todayIn } from '@crm/core/shared';
 import * as m from '../model/mutations';
 import { createField, setFieldValues } from '../model/fields';
+import { filesForPerson } from '../model/files';
 import { moveToTrash } from '../model/trash';
 import { duePeople, dueReminders } from '../model/today';
-import { isVisiblePerson, isVisibleReminder, visibleSearch } from './private';
+import { isVisibleNote, isVisiblePerson, isVisibleReminder, visibleSearch } from './private';
 import { capturePerson, resolvePerson, TOUCH_KINDS } from '../capture';
 import {
   findCircle,
@@ -80,6 +81,18 @@ export function personDetail(db: Database, id: string) {
     reminders: remindersJson(db, { personId: id }),
     recentTouches: touchesJson(db, { personId: id, limit: 10 }),
     notes: notesJson(db, { personId: id, limit: 10 }),
+    // Names only: what's in them is opened in the app.
+    files: filesForPerson(db, id)
+      .filter((f) => !f.noteId || isVisibleNote(db, f.noteId))
+      .slice(0, 50)
+      .map((f) => ({
+        id: f.id,
+        name: f.name,
+        type: f.mime,
+        size: f.size,
+        noteId: f.noteId,
+        addedAt: f.createdAt.toISOString(),
+      })),
   };
 }
 

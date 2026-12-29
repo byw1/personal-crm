@@ -215,6 +215,26 @@ export function seedDemo(path: string, count: number): void {
         if (f() < 0.7) value.run(genId('cv')(), id, p.id, values[Math.floor(f() * values.length)]!);
       }
     });
+
+    // A few files on some people. Tiny, but listed like real ones.
+    const g = rng(13);
+    const file = db.prepare(
+      `insert into files (id, person_id, name, mime, size, has_thumb) values (?, ?, ?, ?, ?, ?)`,
+    );
+    const data = db.prepare(`insert into file_data (file_id, thumb, data) values (?, ?, ?)`);
+    const bytes = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
+    for (const p of withEmail) {
+      if (g() > 0.4) continue;
+      const count = 1 + Math.floor(g() * 6);
+      for (let n = 1; n <= count; n++) {
+        const id = genId('file')();
+        const photo = g() < 0.6;
+        const name = photo ? `Photo ${n}.jpg` : `Notes from lunch ${n}.pdf`;
+        const mime = photo ? 'image/jpeg' : 'application/pdf';
+        file.run(id, p.id, name, mime, bytes.length, photo ? 1 : 0);
+        data.run(id, photo ? bytes : null, bytes);
+      }
+    }
   })();
   db.exec('analyze');
   db.close();

@@ -4,6 +4,7 @@ import {
   customFields,
   desc,
   eq,
+  files,
   inArray,
   isNotNull,
   notes,
@@ -13,19 +14,19 @@ import {
   touches,
   type Database,
 } from '@crm/db';
-import { fullName } from '@crm/core';
+import { formatBytes, fullName } from '@crm/core';
 import { restoreField } from './fields';
 import { refreshLastTouch } from './mutations';
 
 /**
- * The trash. Deleting a person, company, note, touch or custom field only stamps
+ * The trash. Deleting a person, company, note, touch, file or custom field only stamps
  * `deleted_at`; it stays here, restorable, until it's deleted for good or the
  * trash is emptied. This replaces "Are you sure?" dialogs: every delete is
  * instant and can be taken back.
  */
 
-export type TrashKind = 'person' | 'company' | 'note' | 'touch' | 'field';
-export const TRASH_KINDS: TrashKind[] = ['person', 'company', 'note', 'touch', 'field'];
+export type TrashKind = 'person' | 'company' | 'note' | 'touch' | 'file' | 'field';
+export const TRASH_KINDS: TrashKind[] = ['person', 'company', 'note', 'touch', 'file', 'field'];
 
 export interface TrashItem {
   kind: TrashKind;
@@ -109,6 +110,22 @@ export function listTrash(db: Database): TrashItem[] {
       href: with_[0] ? `/people/${with_[0].id}` : null,
     });
   }
+  for (const { file: f, person: p, note: n } of db
+    .select({ file: files, person: people, note: notes })
+    .from(files)
+    .leftJoin(notes, eq(notes.id, files.noteId))
+    .leftJoin(people, sql`${people.id} = coalesce(${files.personId}, ${notes.personId})`)
+    .where(isNotNull(files.deletedAt))
+    .all()) {
+    items.push({
+      kind: 'file',
+      id: f.id,
+      title: f.name,
+      detail: [formatBytes(f.size), p ? `on ${fullName(p)}` : null].filter(Boolean).join(' '),
+      deletedAt: f.deletedAt!,
+      href: p ? `/people/${p.id}` : n?.companyId ? `/companies/${n.companyId}` : null,
+    });
+  }
   for (const f of db
     .select({
       field: customFields,
@@ -136,6 +153,7 @@ export function trashCount(db: Database): number {
             + (select count(*) from companies where deleted_at is not null)
             + (select count(*) from notes where deleted_at is not null)
             + (select count(*) from touches where deleted_at is not null)
+            + (select count(*) from files where deleted_at is not null)
             + (select count(*) from custom_fields where deleted_at is not null) as n`,
     )
     .get() as { n: number };
@@ -176,6 +194,9 @@ function setDeleted(db: Database, kind: TrashKind, id: string, at: Date | null) 
       case 'touch':
         t.update(touches).set({ deletedAt: at }).where(eq(touches.id, id)).run();
         refreshLastTouch(t, touchPeopleIds(t, id));
+        break;
+      case 'file':
+        t.update(files).set({ deletedAt: at }).where(eq(files.id, id)).run();
         break;
       case 'field':
         if (at) t.update(customFields).set({ deletedAt: at }).where(eq(customFields.id, id)).run();
@@ -218,6 +239,11 @@ export function purge(db: Database, kind: TrashKind, id: string): void {
           .where(and(eq(touches.id, id), isNotNull(touches.deletedAt)))
           .run();
         break;
+      case 'file':
+        t.delete(files)
+          .where(and(eq(files.id, id), isNotNull(files.deletedAt)))
+          .run();
+        break;
       case 'field':
         t.delete(customFields)
           .where(and(eq(customFields.id, id), isNotNull(customFields.deletedAt)))
@@ -244,8 +270,8 @@ function deleteOrphanTouches(db: Database, touchIds: string[]) {
 export function emptyTrash(db: Database, olderThanDays?: number): number {
   const cutoff = olderThanDays == null ? null : new Date(Date.now() - olderThanDays * 86_400_000);
   const items = listTrash(db).filter((i) => !cutoff || i.deletedAt < cutoff);
-  // Notes and touches first, so purging a person doesn't double-count them.
-  const order: TrashKind[] = ['note', 'touch', 'field', 'company', 'person'];
+  // Files, notes and touches first, so purging a person doesn't double-count them.
+  const order: TrashKind[] = ['file', 'note', 'touch', 'field', 'company', 'person'];
   db.transaction((tx) => {
     for (const kind of order)
       for (const i of items) if (i.kind === kind) purge(tx as unknown as Database, kind, i.id);

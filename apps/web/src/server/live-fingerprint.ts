@@ -21,6 +21,8 @@ const IGNORED = new Set([
   'security_events',
   // Follows the records it indexes, which count already.
   'search_index',
+  // The bytes behind `files`, which is watched.
+  'file_data',
   '__drizzle_migrations',
 ]);
 

@@ -7,8 +7,13 @@ import { duplicateCount } from '@/server/model/duplicates';
 import { CaptureSetup } from '@/components/capture-setup';
 import { LoadSampleButton, RemoveSampleButton } from '@/components/onboarding';
 import { sampleStatus } from '@/server/model/sample';
+import { formatBytes } from '@crm/core/files';
+import { fileTotals } from '@/server/model/files';
 import { Section, buttonClass, quietButtonClass } from '@/components/ui';
 import { requireUser } from '@/server/session';
+
+/** Past this, backups (14 copies by default) start to need real room. */
+const FILES_WARN_BYTES = 1024 ** 3;
 
 export const metadata = { title: 'Import and export' };
 
@@ -28,6 +33,7 @@ export default async function DataPage() {
   const origin = await siteUrl();
   const dupes = duplicateCount(db());
   const sample = sampleStatus(db());
+  const stored = fileTotals(db());
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div>
@@ -71,6 +77,11 @@ export default async function DataPage() {
           <a href="/api/export?format=json" className={buttonClass} download>
             Everything (JSON)
           </a>
+          {stored.count > 0 ? (
+            <a href="/api/export?format=zip" className={quietButtonClass} download>
+              Everything with files (ZIP, {formatBytes(stored.bytes)})
+            </a>
+          ) : null}
           <a href="/api/export?format=csv" className={quietButtonClass} download>
             People (CSV)
           </a>
@@ -78,6 +89,16 @@ export default async function DataPage() {
             Contacts (vCard)
           </a>
         </div>
+        {stored.bytes >= FILES_WARN_BYTES ? (
+          <p className="mt-3 text-sm text-amber-700 dark:text-amber-400">
+            Your files take up {formatBytes(stored.bytes)}. Every backup has its own copy of them,
+            so check there’s room where your backups go, or keep fewer backups in{' '}
+            <Link href="/settings/backups" className="underline">
+              Settings → Backups
+            </Link>
+            .
+          </p>
+        ) : null}
       </Section>
 
       <Section id="sample" title="Sample people">

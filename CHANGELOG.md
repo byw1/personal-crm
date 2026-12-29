@@ -77,6 +77,9 @@ gives those lines a version number and shows them in Settings → Updates.
   Renew button. Keys you already have keep working and never expire.
 - Make someone private to hide them from every key: the API, Claude, webhooks,
   the browser extension, the iOS Shortcut and Comms.
+- Files and photos: add them to anyone's page or to a note, by picking or
+  dropping them. They're covered by backup and restore, and Import & export can
+  download everything in one zip.
 
 ## 0.1.1 (2026-12-25)
 

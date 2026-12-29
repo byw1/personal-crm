@@ -41,6 +41,13 @@ const securityHeaders = [
   { key: 'Strict-Transport-Security', value: 'max-age=31536000' },
 ];
 
+/**
+ * Files people attached. They open on their own (never inside a page), and
+ * only as pictures or PDFs; nothing in one may run. A plain list, because
+ * `default-src` or `object-src` here stops the browser's own PDF viewer.
+ */
+const fileCsp = "script-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   // No `output: 'standalone'`: the Docker image ships the whole workspace and
@@ -60,7 +67,13 @@ const nextConfig = {
   ],
   poweredByHeader: false,
   async headers() {
-    return [{ source: '/:path*', headers: securityHeaders }];
+    return [
+      { source: '/:path*', headers: securityHeaders },
+      {
+        source: '/api/files/:path*',
+        headers: [{ key: 'Content-Security-Policy', value: fileCsp }],
+      },
+    ];
   },
   experimental: {
     // Pages you've just seen, or that were loaded ahead when you hovered or

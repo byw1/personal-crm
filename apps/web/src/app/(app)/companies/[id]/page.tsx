@@ -4,8 +4,10 @@ import { formatPartialDate, timeAgo } from '@crm/core';
 import { getCompany } from '@/server/companies';
 import { trashCompany } from '@/server/actions';
 import { PageCommands } from '@/components/commands/page-commands';
-import { NoteForm } from '@/components/forms';
+import { NoteForm } from '@/components/note-form';
 import { Markdown } from '@/components/markdown';
+import { db } from '@/server/db';
+import { filesForNotes } from '@/server/model/files';
 import { NoteCard } from '@/components/note-card';
 import { Empty, PersonLink, Section, Tag, quietButtonClass } from '@/components/ui';
 import { requireUser } from '@/server/session';
@@ -21,6 +23,10 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
   const data = getCompany(id);
   if (!data) notFound();
   const c = data.company;
+  const noteFiles = filesForNotes(db(), [
+    ...data.pinned.map((n) => n.id),
+    ...data.timeline.filter((i) => i.type === 'note').map((i) => i.id),
+  ]);
   const place = [c.city, c.region, c.country].filter(Boolean).join(', ');
   return (
     <div className="space-y-6">
@@ -84,6 +90,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
                     key={n.id}
                     id={n.id}
                     body={n.body}
+                    files={noteFiles.get(n.id)}
                     pinned
                     meta={<span>📌 {timeAgo(n.createdAt)}</span>}
                   >
@@ -103,6 +110,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
                       <NoteCard
                         id={item.id}
                         body={item.body}
+                        files={noteFiles.get(item.id)}
                         pinned={false}
                         meta={
                           <>
@@ -131,7 +139,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
             )}
           </Section>
         </div>
-        <aside className="space-y-4">
+        <aside className="min-w-0 space-y-4">
           <Section title="People there">
             {data.current.length === 0 ? (
               <Empty>Nobody yet. Add a job on someone’s page.</Empty>

@@ -24,6 +24,7 @@ const { handleMcpBody, MCP_TOOL_NAMES } = await import('../src/server/platform/m
 const { openApiSpec } = await import('../src/server/platform/openapi');
 const { processEvents } = await import('../src/server/platform/runner');
 const { createWebhook } = await import('../src/server/platform/webhooks');
+const { addFile } = await import('../src/server/model/files');
 const priv = await import('../src/server/platform/private');
 const capture = await import('../src/server/capture');
 const comms = await import('../src/server/comms/sync');
@@ -95,6 +96,10 @@ beforeEach(async () => {
     repeat: 'none',
   });
   m.addTalkingPoint(db, hidden, `${SECRET}'s move`);
+  const data = Buffer.from('hello');
+  addFile(db, { personId: hidden, name: `${SECRET} passport.txt`, data });
+  addFile(db, { noteId: ids.mention, name: `${SECRET} menu.txt`, data });
+  addFile(db, { noteId: ids.plain, name: 'climbing.txt', data });
 });
 
 describe('private people', () => {
@@ -162,6 +167,12 @@ describe('private people', () => {
         );
       }
     }
+  });
+
+  it('names no file on a note that mentions them', async () => {
+    const { text } = await api('GET', `people/${ana}`);
+    expect(text).toContain('climbing.txt');
+    expect(text).not.toContain(SECRET);
   });
 
   it('search skips everything that involves them, as if it weren’t there', async () => {

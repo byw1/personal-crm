@@ -1,14 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { openAsBlob } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import {
-  chatDays,
-  chatNameFromFile,
-  guessOwner,
-  openZip,
-  parseWhatsApp,
-  ZipError,
-} from '../src/shared';
+import { chatDays, chatNameFromFile, guessOwner, openZip, parseWhatsApp, ZipError } from '../src';
 
 const zip = () => openAsBlob(fileURLToPath(new URL('./fixtures/chat.zip', import.meta.url)));
 

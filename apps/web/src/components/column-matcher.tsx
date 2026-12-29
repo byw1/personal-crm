@@ -6,7 +6,6 @@ import {
   columnFields,
   contactsFromColumns,
   dateCells,
-  FIELD_KIND_LABELS,
   guessColumns,
   guessDateOrder,
   guessHistoryColumns,
@@ -17,12 +16,11 @@ import {
   type DayOrder,
   type HistoryField,
   type HistoryItem,
-  type ImportedContact,
   type KnownField,
   type Sheet,
   dayOrderHere,
-  formatCount,
-} from '@crm/core/shared';
+} from '@crm/core/imports';
+import { FIELD_KIND_LABELS, type ImportedContact, formatCount } from '@crm/core/shared';
 import { importHistoryAction, matchPeopleAction, type HistoryOutcome } from '@/server/data-actions';
 import { HistoryDone } from './history-done';
 import { buttonClass, chipClass, inputClass, linkButtonClass, quietButtonClass } from './ui';

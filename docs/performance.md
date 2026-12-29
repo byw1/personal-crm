@@ -17,6 +17,9 @@ pull request and fails when a page is over.** A new page is picked up by itself
 and gets the default limits; one with an `[id]` in its address needs an example
 in `scripts/page-budget.mjs`.
 
+Everything in `@crm/core/shared` loads on every page. Code only one part of the
+app needs gets its own entry, like the file readers in `@crm/core/imports`.
+
 Over the limit? Show fewer rows and link to the rest. If the page really needs
 it, raise its limit in the JSON and say why there. The time limit is loose, as
 CI machines vary: it's there to catch a page that got several times slower.

@@ -11,6 +11,10 @@
     "./shared": {
       "types": "./dist/shared.d.ts",
       "import": "./dist/shared.js"
+    },
+    "./imports": {
+      "types": "./dist/imports.d.ts",
+      "import": "./dist/imports.js"
     }
   },
   "main": "./dist/index.js",

@@ -12,9 +12,8 @@ import {
   type DayOrder,
   type WhatsAppChat,
   dayOrderHere,
-  formatCount,
-  dayText,
-} from '@crm/core/shared';
+} from '@crm/core/imports';
+import { formatCount, dayText } from '@crm/core/shared';
 import { importChatsAction, matchPeopleAction, type HistoryOutcome } from '@/server/data-actions';
 import type { ChatImport, MatchedPerson } from '@/server/model/history-import';
 import { HistoryDone } from './history-done';

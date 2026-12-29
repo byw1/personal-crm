@@ -17,7 +17,7 @@ import {
   parseCsv,
   parseTimeOfDay,
   readXlsx,
-} from '../src/shared';
+} from '../src';
 
 const fixture = (name: string) =>
   openAsBlob(fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url)));

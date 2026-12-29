@@ -1,16 +1,11 @@
+import { isZip, openZip, parseWhatsApp, readXlsx, ZipError, type Sheet } from '@crm/core/imports';
 import {
   csvSeparator,
   detectImportFormat,
   findHeader,
-  isZip,
-  openZip,
   parseContactsFile,
   parseCsv,
-  parseWhatsApp,
-  readXlsx,
-  ZipError,
   type ParsedImport,
-  type Sheet,
 } from '@crm/core/shared';
 
 /**

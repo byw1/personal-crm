@@ -2,14 +2,12 @@
 
 import { useMemo, useState, useTransition } from 'react';
 import Link from 'next/link';
+import { ZipError, type KnownField, type Sheet } from '@crm/core/imports';
 import {
   IMPORT_FORMAT_LABELS,
   combineContacts,
-  ZipError,
   type ImportFormat,
   type ImportedContact,
-  type KnownField,
-  type Sheet,
 } from '@crm/core/shared';
 import { previewImportAction, runImportAction, type ImportOutcome } from '@/server/data-actions';
 import type { ImportRow } from '@/server/model/imports';

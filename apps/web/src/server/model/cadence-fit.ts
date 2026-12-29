@@ -12,6 +12,7 @@ import {
   isNull,
   people,
   setSetting,
+  sql,
   touchPeople,
   touches,
   type Database,
@@ -35,7 +36,7 @@ function dismissed(db: Database): Record<string, number> {
 
 function timesByPerson(db: Database, personId?: string): Map<string, number[]> {
   const rows = db
-    .select({ personId: touchPeople.personId, at: touches.occurredAt })
+    .select({ personId: touchPeople.personId, at: sql<number>`${touches.occurredAt}` })
     .from(touchPeople)
     .innerJoin(touches, eq(touches.id, touchPeople.touchId))
     .where(
@@ -45,7 +46,7 @@ function timesByPerson(db: Database, personId?: string): Map<string, number[]> {
   const out = new Map<string, number[]>();
   for (const r of rows) {
     const list = out.get(r.personId) ?? [];
-    list.push(r.at.getTime());
+    list.push(r.at);
     out.set(r.personId, list);
   }
   return out;
@@ -60,7 +61,15 @@ export function cadenceSuggestions(
   const times = timesByPerson(db, personId);
   const hidden = dismissed(db);
   const rows = db
-    .select({ p: people, c: circles })
+    .select({
+      p: {
+        id: people.id,
+        firstName: people.firstName,
+        lastName: people.lastName,
+        cadenceDays: people.cadenceDays,
+      },
+      c: { name: circles.name, cadenceDays: circles.cadenceDays },
+    })
     .from(people)
     .leftJoin(circles, eq(circles.id, people.circleId))
     .where(

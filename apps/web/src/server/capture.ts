@@ -14,7 +14,7 @@ import {
 import { db } from './db';
 import * as m from './model/mutations';
 import { planImportContacts } from './model/imports';
-import { isVisiblePerson, visiblePerson } from './platform/private';
+import { isVisiblePerson, visiblePerson, visibleSearch } from './platform/private';
 
 /**
  * Quick capture from outside the app: the iOS Shortcut (with a key, since it
@@ -168,12 +168,18 @@ export function resolvePerson(
       (p.nickname && nameKey(p.nickname, p.lastName) === key),
   );
   if (exact.length === 1) return { id: exact[0]!.id, name: fullName(exact[0]!) };
-  const pool =
-    exact.length > 1
-      ? exact.map((p) => p.id)
-      : searchIndex(db(), q, { kinds: ['person'], limit: 6 }).map((h) => h.id);
+  const hits = exact.length
+    ? []
+    : searchIndex(db(), q, {
+        kinds: ['person'],
+        limit: 6,
+        only: opts.byKey ? visibleSearch : undefined,
+      });
+  const pool = exact.length > 1 ? exact.map((p) => p.id) : hits.map((h) => h.id);
   const candidates = pool.map(named).filter((x): x is { id: string; name: string } => !!x);
-  if (candidates.length === 1) return candidates[0]!;
+  // A nickname or a typo is a guess: offer it, don't log against it.
+  const guess = hits.some((h) => h.match !== 'exact');
+  if (candidates.length === 1 && !guess) return candidates[0]!;
   return { candidates };
 }
 

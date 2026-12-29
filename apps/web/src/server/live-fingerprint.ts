@@ -19,6 +19,8 @@ const IGNORED = new Set([
   'known_devices',
   'recovery_codes',
   'security_events',
+  // Follows the records it indexes, which count already.
+  'search_index',
   '__drizzle_migrations',
 ]);
 

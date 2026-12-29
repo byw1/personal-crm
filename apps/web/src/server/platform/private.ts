@@ -1,4 +1,4 @@
-import { eq, people, sql, type Database, type SearchHit } from '@crm/db';
+import { eq, people, sql, type Database, type SearchKind } from '@crm/db';
 
 /**
  * Private people: hidden from everything that signs in with a key instead of
@@ -54,16 +54,24 @@ export const isVisibleNote = (db: Database, id: string) =>
 export const isVisibleReminder = (db: Database, id: string) =>
   !found(db, `select 1 from reminders where id = ? and not (${REMINDER})`, id);
 
-/** Search results without private people or the notes that involve them. */
-export function visibleHits(db: Database, hits: SearchHit[]): SearchHit[] {
-  return hits.filter((h) =>
-    h.kind === 'person'
-      ? isVisiblePerson(db, h.id)
-      : h.kind === 'note'
-        ? isVisibleNote(db, h.id)
-        : true,
-  );
-}
+const unless = (table: string, visible: string) =>
+  `not exists (select 1 from "${table}" where "${table}"."id" = d.ref_id and not (${visible}))`;
+
+/**
+ * For `searchIndex(db, q, { only: visibleSearch })`: every kind that can
+ * involve someone private. A new kind of search result needs a line here,
+ * which TypeScript asks for.
+ */
+export const visibleSearch: Record<SearchKind, string> = {
+  person: `not ${personIsPrivate('d.ref_id')}`,
+  company: '1',
+  note: unless('notes', NOTE),
+  touch: unless('touches', TOUCH),
+  reminder: unless('reminders', REMINDER),
+  email: `not exists (select 1 from email_people vep join people vp on vp.id = vep.person_id
+    where vep.email_id = d.ref_id and vp.private = 1)`,
+  point: `not ${personIsPrivate('d.parent_id')}`,
+};
 
 /** May a webhook or `GET /events` report this? */
 export function isVisibleEvent(

@@ -3,7 +3,7 @@ import { addDays, fullName, guessContactKind, parseDay, todayIn } from '@crm/cor
 import * as m from '../model/mutations';
 import { moveToTrash } from '../model/trash';
 import { duePeople, dueReminders } from '../model/today';
-import { isVisiblePerson, isVisibleReminder, visibleHits } from './private';
+import { isVisiblePerson, isVisibleReminder, visibleSearch } from './private';
 import { capturePerson, resolvePerson, TOUCH_KINDS } from '../capture';
 import {
   findCircle,
@@ -280,8 +280,7 @@ export function today(db: Database, now = new Date()) {
 export function search(db: Database, q: string, limit = 20) {
   if (!q.trim()) throw new m.InputError('Give something to search for (q).');
   const max = Math.min(Math.max(limit, 1), 50);
-  // Look further than asked, so hidden results don't leave a gap that shows.
-  return visibleHits(db, searchIndex(db, q, { limit: max + 200 })).slice(0, max);
+  return searchIndex(db, q, { limit: max, only: visibleSearch });
 }
 
 /** For the browser extension: is the person on this page already here? */

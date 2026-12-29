@@ -485,7 +485,7 @@ export async function findPeople(q: string, excludeId?: string) {
 export async function searchPeopleAndCompanies(q: string) {
   await requireUser();
   return searchIndex(db(), q, { kinds: ['person', 'company'], limit: 8 }).map((h) => ({
-    kind: h.kind,
+    kind: h.kind as 'person' | 'company',
     id: h.id,
     name: h.title,
   }));

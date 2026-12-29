@@ -12,6 +12,12 @@ gives those lines a version number and shows them in Settings → Updates.
   dial it at home ("06 12 34 56 78") matches texts and calls from its
   international form ("+33 6 12 34 56 78").
 - Text size and spacing, set per device.
+- ⌘K searches everything: call and meeting notes, reminders, email subjects and
+  things to bring up, as well as people, companies and notes. A new Search page
+  shows every match. Try a name and a topic together, like "sarah pricing".
+- Search knows nicknames ("Bob" finds Robert), forgives typos ("micheal") and
+  finds phone numbers however they're written.
+- Names in ⌘K appear as you type, with no wait for the server, and work offline.
 
 ## 0.1.1 (2026-12-25)
 

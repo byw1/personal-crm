@@ -16,7 +16,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 50
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Import the certificate
         env:
           MAC_CERT_P12: ${{ secrets.MAC_CERT_P12 }}

@@ -32,7 +32,7 @@ jobs:
     env:
       SERVER: http://127.0.0.1:3100
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Use the newest Xcode 16
         run: |
@@ -73,8 +73,8 @@ jobs:
           plutil -p "$app/Info.plist" | grep -E 'CFBundleDisplayName|personalcrm'
 
       # A real server for the app to talk to, on this Mac.
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -132,7 +132,7 @@ jobs:
         if: always()
         run: tail -100 "$RUNNER_TEMP/server.log" || true
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: iphone-screenshots
@@ -151,7 +151,7 @@ jobs:
       ASC_KEY: ${{ secrets.APP_STORE_CONNECT_KEY }}
       TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Check the secrets are set
         run: |
           for v in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY TEAM_ID; do

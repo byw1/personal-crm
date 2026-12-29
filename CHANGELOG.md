@@ -6,6 +6,10 @@ gives those lines a version number and shows them in Settings → Updates.
 
 ## Unreleased
 
+- Custom fields: keep any detail you like about people (diet, shirt size, kids'
+  school) as text, a number, a date, a link, a list to pick from or yes/no. Add
+  them on anyone's page; manage them in Settings → Fields. They're in exports,
+  the API and Claude's tools too.
 - Today opens about ten times faster with a big address book, and long pages
   (circle suggestions, circles, email, gifts and dates, duplicates) are a
   fraction of their old size.

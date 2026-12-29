@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "455a7081-63ff-40bf-9c39-5effdb04fd56",
+  "id": "4c2aa714-d4da-48b8-9f20-fd93d110b22f",
   "prevId": "296d0365-a30b-42ee-b526-b83b21cde133",
   "tables": {
     "app_settings": {
@@ -1182,13 +1182,6 @@
             "created_at"
           ],
           "isUnique": false
-        },
-        "notes_touch_idx": {
-          "name": "notes_touch_idx",
-          "columns": [
-            "touch_id"
-          ],
-          "isUnique": false
         }
       },
       "foreignKeys": {
@@ -1880,13 +1873,6 @@
             "person_id"
           ],
           "isUnique": false
-        },
-        "reminders_company_idx": {
-          "name": "reminders_company_idx",
-          "columns": [
-            "company_id"
-          ],
-          "isUnique": false
         }
       },
       "foreignKeys": {
@@ -2038,13 +2024,6 @@
           "columns": [
             "person_id",
             "done_at"
-          ],
-          "isUnique": false
-        },
-        "talking_points_touch_idx": {
-          "name": "talking_points_touch_idx",
-          "columns": [
-            "touch_id"
           ],
           "isUnique": false
         }
@@ -2624,20 +2603,6 @@
             "kind"
           ],
           "isUnique": false
-        },
-        "sync_suggestions_person_idx": {
-          "name": "sync_suggestions_person_idx",
-          "columns": [
-            "person_id"
-          ],
-          "isUnique": false
-        },
-        "sync_suggestions_touch_idx": {
-          "name": "sync_suggestions_touch_idx",
-          "columns": [
-            "touch_id"
-          ],
-          "isUnique": false
         }
       },
       "foreignKeys": {
@@ -2797,13 +2762,6 @@
           "name": "open_loops_person_idx",
           "columns": [
             "person_id"
-          ],
-          "isUnique": false
-        },
-        "open_loops_reminder_idx": {
-          "name": "open_loops_reminder_idx",
-          "columns": [
-            "reminder_id"
           ],
           "isUnique": false
         }
@@ -3356,13 +3314,6 @@
             "touch_id"
           ],
           "isUnique": false
-        },
-        "auto_touches_person_idx": {
-          "name": "auto_touches_person_idx",
-          "columns": [
-            "person_id"
-          ],
-          "isUnique": false
         }
       },
       "foreignKeys": {
@@ -3688,13 +3639,6 @@
             "sent_at"
           ],
           "isUnique": false
-        },
-        "email_messages_touch_idx": {
-          "name": "email_messages_touch_idx",
-          "columns": [
-            "touch_id"
-          ],
-          "isUnique": false
         }
       },
       "foreignKeys": {
@@ -3918,13 +3862,6 @@
             "person_id"
           ],
           "isUnique": false
-        },
-        "outbox_touch_idx": {
-          "name": "outbox_touch_idx",
-          "columns": [
-            "touch_id"
-          ],
-          "isUnique": false
         }
       },
       "foreignKeys": {
@@ -3952,6 +3889,184 @@
             "id"
           ],
           "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "custom_fields": {
+      "name": "custom_fields",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'text'"
+        },
+        "options": {
+          "name": "options",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'[]'"
+        },
+        "sort": {
+          "name": "sort",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsec') * 1000 as integer))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsec') * 1000 as integer))"
+        }
+      },
+      "indexes": {
+        "custom_fields_name_uq": {
+          "name": "custom_fields_name_uq",
+          "columns": [
+            "\"name\" collate nocase"
+          ],
+          "isUnique": true,
+          "where": "\"custom_fields\".\"deleted_at\" is null"
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "custom_values": {
+      "name": "custom_values",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "field_id": {
+          "name": "field_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "person_id": {
+          "name": "person_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "value": {
+          "name": "value",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsec') * 1000 as integer))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsec') * 1000 as integer))"
+        }
+      },
+      "indexes": {
+        "custom_values_person_field_uq": {
+          "name": "custom_values_person_field_uq",
+          "columns": [
+            "person_id",
+            "field_id"
+          ],
+          "isUnique": true
+        },
+        "custom_values_field_idx": {
+          "name": "custom_values_field_idx",
+          "columns": [
+            "field_id",
+            "value"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "custom_values_field_id_custom_fields_id_fk": {
+          "name": "custom_values_field_id_custom_fields_id_fk",
+          "tableFrom": "custom_values",
+          "tableTo": "custom_fields",
+          "columnsFrom": [
+            "field_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "custom_values_person_id_people_id_fk": {
+          "name": "custom_values_person_id_people_id_fk",
+          "tableFrom": "custom_values",
+          "tableTo": "people",
+          "columnsFrom": [
+            "person_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -3994,6 +4109,13 @@
         }
       },
       "tags_name_uq": {
+        "columns": {
+          "\"name\" collate nocase": {
+            "isExpression": true
+          }
+        }
+      },
+      "custom_fields_name_uq": {
         "columns": {
           "\"name\" collate nocase": {
             "isExpression": true

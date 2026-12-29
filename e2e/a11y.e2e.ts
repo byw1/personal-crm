@@ -31,6 +31,8 @@ const PAGES = [
   '/debrief',
   '/debrief?mode=transcript',
   '/settings/loop',
+  '/search',
+  '/search?q=axe',
   '/people/meaning',
   '/people/meaning?q=who%20is%20moving',
   '/network',

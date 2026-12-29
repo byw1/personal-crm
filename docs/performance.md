@@ -48,6 +48,11 @@ an empty page.
 - **"And 1,900 more" beats 1,900 rows.** Circle suggestions names 40 people per
   circle and moves the rest with one tick box: the page sends the choice, and the
   server works out who that is (`restMoves()`).
+- **⌘K searches names on the device.** `/api/names` is the one list of
+  everybody the browser gets: name, nickname, employer and closeness, nothing
+  else. It's fetched outside any page, kept in IndexedDB, answered with 204 when
+  unchanged, and deleted on sign-out (`lib/name-index.ts`). Don't add details to
+  it; the server search covers those.
 - **No `in (…)` with an unbounded id list.** SQLite caps bound variables;
   group or join instead.
 

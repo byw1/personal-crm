@@ -1,10 +1,11 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { searchIndex } from '@crm/db';
+import type { SearchKind } from '@crm/db';
 import { db } from './db';
 import { requireUser } from './session';
 import * as m from './model/mutations';
+import { MARK, searchEverything, shortDay } from './model/search';
 import {
   emptyTrash,
   moveToTrash,
@@ -121,36 +122,35 @@ export async function deleteSmartListAction(id: string): Promise<UndoResult> {
 // ─── Command palette ──────────────────────────────────────────────────────────
 
 export interface PaletteHit {
-  kind: 'person' | 'company' | 'note';
+  kind: SearchKind;
   id: string;
   title: string;
   subtitle: string | null;
   href: string;
+  /** Found by allowing for a typo, so it goes below names that match as typed. */
+  typo: boolean;
 }
 
+/**
+ * Everything matching what's typed. Names also come from the copy on the
+ * device (lib/name-index.ts), which answers first; this adds the rest.
+ */
 export async function paletteSearch(q: string): Promise<PaletteHit[]> {
   await requireUser();
   if (!q.trim()) return [];
-  return searchIndex(db(), q, { limit: 12 }).map((h) => {
-    // The snippet marks the match with [ ]; mentions are stored as @[Name](id).
-    const plain = h.snippet
-      ?.replace(/@\[([^\]\n]+)\]\([^)]+\)/g, '@$1')
-      .replace(/\[|\]|\*\*/g, '')
-      .trim();
+  return searchEverything(db(), q, { limit: 20 }).map((h) => {
+    const text = h.text.replaceAll(MARK[0], '').replaceAll(MARK[1], '');
+    const when = h.at ? shortDay(h.at) : null;
     return {
       kind: h.kind,
       id: h.id,
-      // Notes have no title of their own: show the matching text instead.
-      title: h.kind === 'note' ? `Note: ${plain || 'untitled'}` : h.title,
-      subtitle: h.kind !== 'note' && plain && plain !== h.title ? plain : null,
-      href:
-        h.kind === 'person'
-          ? `/people/${h.id}`
-          : h.kind === 'company'
-            ? `/companies/${h.id}`
-            : h.parentId?.startsWith('co_')
-              ? `/companies/${h.parentId}`
-              : `/people/${h.parentId}`,
+      title: h.kind === 'note' ? `Note: ${text}` : text,
+      subtitle:
+        [h.about?.replaceAll(MARK[0], '').replaceAll(MARK[1], ''), when]
+          .filter(Boolean)
+          .join(' · ') || null,
+      href: h.href,
+      typo: h.match === 'typo',
     };
   });
 }

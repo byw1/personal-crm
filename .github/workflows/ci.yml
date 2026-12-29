@@ -61,6 +61,26 @@ jobs:
             test-results/
           retention-days: 14
 
+  budget:
+    name: Page weight and speed with 5,000 people
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Build
+        run: pnpm build
+      # Fails when a page is over its limit in scripts/page-budget.json. The
+      # table is on the run's summary page.
+      - name: Open every page and check its limits
+        run: pnpm budget
+
   versions:
     name: Upgrade from the last release and back
     runs-on: ubuntu-latest
@@ -99,7 +119,9 @@ jobs:
           CRM_IMAGE=crm CRM_TAG=ci docker compose -f docker-compose.yml up -d --no-build
           for i in $(seq 1 60); do
             if curl -fsS http://localhost:3100/api/health | tee /tmp/health.json | grep -q '"state":"ok"'; then
-              cat /tmp/health.json; exit 0
+              cat /tmp/health.json
+              # Email sync, backups and nightly jobs run in their own process.
+              docker compose exec -T app pgrep -f jobs.mjs; exit $?
             fi
             sleep 2
           done

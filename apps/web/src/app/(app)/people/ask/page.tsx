@@ -7,6 +7,7 @@ import { AiError } from '@/server/ai/client';
 import { askToFilter, isEmptyFilter, type AskFilter } from '@/server/ai/features';
 import { runAsk } from '@/server/ai/ask';
 import { aiFeatures, completerFor } from '@/server/ai/runtime';
+import { personListRow } from '@/lib/person-row';
 import { PeopleList } from '@/components/people-list';
 import { Empty, buttonClass, inputClass } from '@/components/ui';
 
@@ -129,7 +130,7 @@ export default async function AskPage({ searchParams }: { searchParams: Search }
             <Empty>Nobody matches.</Empty>
           ) : (
             <PeopleList
-              people={people}
+              people={people.map(personListRow)}
               circles={allCircles().map((c) => ({ id: c.id, name: c.name }))}
               tags={allTags().map((t) => ({ id: t.id, name: t.name }))}
               archived={false}

@@ -29,6 +29,8 @@ import {
 } from '../src/server/model/messages';
 import {
   applyCircleMoves,
+  groupMoves,
+  restMoves,
   restoreCircles,
   suggestCircles,
 } from '../src/server/model/circle-suggest';
@@ -425,6 +427,32 @@ describe('circle suggestions', () => {
     expect(suggestCircles(db, NOW, { inner: 1, close: 5 }).moves).toEqual([]);
     restoreCircles(db, before);
     expect(db.select().from(people).where(eq(people.id, best)).get()!.circleId).toBe(tiers[2]!.id);
+  });
+
+  it('names a few people per circle and moves the rest together', () => {
+    const ids = Array.from({ length: 6 }, (_, i) => person(`P${i}`));
+    ids.forEach((id, i) => {
+      for (let n = 0; n <= i; n++)
+        m.logTouch(db, { personIds: [id], kind: 'call', occurredAt: new Date(at(-120 - n * 3)) });
+    });
+    // Two of them are closer already, so for them this is a step out.
+    const inner = db.select().from(circles).orderBy(circles.sort).all()[0]!.id;
+    for (const id of ids.slice(0, 2))
+      db.update(people).set({ circleId: inner }).where(eq(people.id, id)).run();
+    const others = ids.slice(2);
+    for (const id of others)
+      db.update(people).set({ circleId: null }).where(eq(people.id, id)).run();
+
+    const { moves } = suggestCircles(db, NOW);
+    const [group, ...more] = groupMoves(moves, 1);
+    expect(more).toEqual([]);
+    expect(group).toMatchObject({ total: 6, rest: { up: 3, down: 2 } });
+    const shown = group!.shown.map((x) => x.personId);
+    const rest = (up: boolean) =>
+      restMoves(moves, [{ toId: group!.toId, up }], shown).map((x) => x.personId);
+    expect(rest(false).sort()).toEqual(ids.slice(0, 2).sort());
+    expect([...shown, ...rest(true)].sort()).toEqual([...others].sort());
+    expect(restMoves(moves, [{ toId: 'cir_other', up: true }], [])).toEqual([]);
   });
 
   it('works from touches alone', () => {

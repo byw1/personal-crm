@@ -48,7 +48,18 @@ export default async function NetworkPage({
     data.edges.map((e) => ({ a: e.a, b: e.b, weight: e.strength })),
     { width: W, height: H, pad: 36, minDist: 30 },
   );
-  const drawn = data.nodes.map((n) => ({ ...n, ...pos.get(n.id)! }));
+  // Only what the drawing uses, to a tenth of a pixel: it's sent to the browser.
+  const px = (v: number) => Math.round(v * 10) / 10;
+  const drawn = data.nodes.map(({ id, name, initials, color, degree, focus }) => {
+    const { x, y } = pos.get(id)!;
+    return { id, name, initials, color, degree, focus, x: px(x), y: px(y) };
+  });
+  const edges = data.edges.map(({ a, b, strength, label }) => ({
+    a,
+    b,
+    strength: Math.round(strength * 100) / 100,
+    label,
+  }));
   const kindsQuery =
     picked.length && picked.length < ALL_LINK_KINDS.length ? `&kinds=${picked.join(',')}` : '';
   const toggle = (k: LinkKind) => {
@@ -125,7 +136,7 @@ export default async function NetworkPage({
         <div className="overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-card dark:border-neutral-800 dark:bg-neutral-950">
           <GraphView
             nodes={drawn}
-            edges={data.edges}
+            edges={edges}
             width={W}
             height={H}
             hrefFor={kindsQuery}

@@ -5,14 +5,22 @@ import { countDates, occasions, type Occasion } from '@/server/model/network';
 import { DraftDisclosure } from '@/components/network/draft-box';
 import { GiftReminderButton } from '@/components/network/gift-reminder';
 import { phonesFor } from '@/server/model/network';
-import { EmptyState, PageHeader, PersonLink, Section, Tip, chipClass } from '@/components/ui';
+import {
+  EmptyState,
+  PageHeader,
+  PersonLink,
+  Section,
+  Tip,
+  chipClass,
+  quietButtonClass,
+} from '@/components/ui';
 import { requireUser } from '@/server/session';
 
 export const metadata = { title: 'Gifts & dates' };
 
 const WINDOWS = [14, 45, 90];
 /** Cards on the page; a big CRM has hundreds of birthdays in 90 days. */
-const SHOW = 30;
+const SHOW = 15;
 
 function what(o: Occasion): string {
   if (o.kind === 'birthday') return `birthday${o.age ? ` (${o.age})` : ''}`;
@@ -43,8 +51,11 @@ export default async function OccasionsPage({
   const days = WINDOWS.includes(Number(sp.days)) ? Number(sp.days) : 45;
   const d = db();
   const today = todayIn();
-  const all = occasions(d, today, days);
-  const list = all.slice(0, SHOW);
+  const from = (Math.max(1, Math.floor(Number(sp.page)) || 1) - 1) * SHOW;
+  const all = occasions(d, today, days, { from, count: SHOW });
+  const list = all.slice(from, from + SHOW);
+  const pageHref = (start: number) =>
+    `/network/occasions?days=${days}${start ? `&page=${start / SHOW + 1}` : ''}`;
   const phones = phonesFor(d, [
     ...new Set(list.filter((o) => o.daysAway <= 2).map((o) => o.person.id)),
   ]);
@@ -161,9 +172,21 @@ export default async function OccasionsPage({
             );
           })}
           {all.length > SHOW ? (
-            <p className="text-sm text-neutral-500">
-              Showing the nearest {SHOW} of {all.length}. The rest are further out.
-            </p>
+            <nav aria-label="Pages" className="flex flex-wrap items-center gap-3 text-sm">
+              {from > 0 ? (
+                <Link href={pageHref(from - SHOW)} rel="prev" className={quietButtonClass}>
+                  ← Sooner
+                </Link>
+              ) : null}
+              <span className="text-neutral-500">
+                {from + 1}–{from + list.length} of {all.length}, nearest first
+              </span>
+              {from + SHOW < all.length ? (
+                <Link href={pageHref(from + SHOW)} rel="next" className={quietButtonClass}>
+                  Later →
+                </Link>
+              ) : null}
+            </nav>
           ) : null}
         </div>
       )}

@@ -34,7 +34,7 @@ import { SampleBanner, Tour, WelcomeCard } from '@/components/onboarding';
 import { isOverloaded } from '@crm/core/shared';
 import { defaultLoopDay, listOpenLoops, scanOpenLoops } from '@/server/model/loops';
 import { loopSettings } from '@/server/model/loop-settings';
-import { planEvenOut } from '@/server/model/load';
+import { HORIZON, planEvenOut } from '@/server/model/load';
 import { ClaudeLoopsButton, EvenOutCard, OpenLoops } from '@/components/smart-loop';
 import { IntakeTodayCards } from '@/components/intake-today';
 import { requireUser } from '@/server/session';
@@ -86,9 +86,10 @@ export default async function TodayPage({
   const d = db();
 
   const total = d.select({ n: count() }).from(people).where(isNull(people.deletedAt)).get()?.n ?? 0;
-  const dueOrSoon = duePeople(d, now, { soon: true });
-  const due = dueOrSoon.filter((p) => p.health === 'due');
-  const soon = dueOrSoon.filter((p) => p.health === 'soon');
+  // Read once: who's due, who's nearly due, and what evening out would move.
+  const upcoming = duePeople(d, now, { soon: true, withinDays: HORIZON });
+  const due = upcoming.filter((p) => p.health === 'due');
+  const soon = upcoming.filter((p) => p.health === 'soon');
   const reminders = dueReminders(d, today);
   const dates = upcomingDates(d, today, 14);
   const trips = tripsSoon(d, today);
@@ -113,7 +114,7 @@ export default async function TodayPage({
   }
   const loops = loop.findLoops ? listOpenLoops(d, { limit: 8 }) : [];
   const evenOut = isOverloaded(due.length, loop.perDay)
-    ? planEvenOut(d, now, today, loop.perDay)
+    ? planEvenOut(d, now, today, loop.perDay, upcoming)
     : null;
   const ai = aiFeatures();
 

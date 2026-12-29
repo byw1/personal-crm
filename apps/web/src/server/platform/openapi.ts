@@ -1,5 +1,6 @@
 import { APP_VERSION } from '@crm/db';
 import { BRAND } from '@crm/brand';
+import { FIELD_KINDS } from '@crm/core/shared';
 import { EVENT_TYPES } from './events';
 
 /** OpenAPI 3.1 description of `/api/v1`, for n8n, Zapier, Postman and code generators. */
@@ -21,6 +22,11 @@ export function openApiSpec(origin: string) {
     content: { 'application/json': { schema: { type: 'object', properties, required } } },
   });
   const s = { type: 'string' };
+  const fields = {
+    type: 'object',
+    description: 'Custom fields by name, e.g. { "Diet": "Vegan" }; null clears one.',
+    additionalProperties: { type: ['string', 'number', 'boolean', 'null'] },
+  };
   const errors = {
     '400': { description: 'Something in the request is wrong; `error` says what.' },
     '401': { description: 'Missing or wrong API key.' },
@@ -73,6 +79,7 @@ export function openApiSpec(origin: string) {
             note: s,
             city: s,
             circle: s,
+            fields,
             tags: { type: 'array', items: s },
           }),
         }),
@@ -101,6 +108,7 @@ export function openApiSpec(origin: string) {
             starred: { type: 'boolean' },
             archived: { type: 'boolean' },
             cadenceDays: { type: ['integer', 'null'] },
+            fields,
             addTags: { type: 'array', items: s },
             removeTags: { type: 'array', items: s },
           }),
@@ -176,6 +184,19 @@ export function openApiSpec(origin: string) {
       '/today': { get: op('Who is due for a check-in and which reminders are due') },
       '/search': { get: op('Search everything', { parameters: [q('q', 'Words to find')] }) },
       '/tags': { get: op('All tags') },
+      '/fields': {
+        get: op('Custom fields'),
+        post: op('Add a custom field', {
+          requestBody: body(
+            {
+              name: s,
+              kind: { type: 'string', enum: [...FIELD_KINDS] },
+              options: { type: 'array', items: s, description: 'The choices, for `choice`' },
+            },
+            ['name'],
+          ),
+        }),
+      },
       '/circles': { get: op('All circles') },
       '/events': {
         get: op('Changes since a cursor (or newest first with order=desc)', {

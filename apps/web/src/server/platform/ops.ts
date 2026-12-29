@@ -1,6 +1,7 @@
 import { eq, people, personTags, searchIndex, sql, tags, and, type Database } from '@crm/db';
 import { addDays, fullName, guessContactKind, parseDay, todayIn } from '@crm/core/shared';
 import * as m from '../model/mutations';
+import { createField, setFieldValues } from '../model/fields';
 import { moveToTrash } from '../model/trash';
 import { duePeople, dueReminders } from '../model/today';
 import { capturePerson, resolvePerson, TOUCH_KINDS } from '../capture';
@@ -83,9 +84,14 @@ export function personDetail(db: Database, id: string) {
 /**
  * Add someone, or fill in who you already have (same email, phone or
  * profile link). Accepts `name` or `firstName`/`lastName`, plus email,
- * phone, company, title, link, note, city, tags and circle.
+ * phone, company, title, link, note, city, tags, circle and custom `fields`.
+ * If any of it is wrong, nobody is added.
  */
 export function addPerson(db: Database, b: Body): { id: string; created: boolean } {
+  return db.transaction((tx) => addPersonIn(tx as unknown as Database, b));
+}
+
+function addPersonIn(db: Database, b: Body): { id: string; created: boolean } {
   const name = str(b.name) || [str(b.firstName), str(b.lastName)].filter(Boolean).join(' ');
   const res = capturePerson({
     name,
@@ -109,7 +115,22 @@ export function addPerson(db: Database, b: Body): { id: string; created: boolean
   if (Object.keys(patch).length) m.updatePerson(db, res.id, patch);
   const tagNames = list(b.tags);
   if (tagNames.length) m.addPersonTags(db, [res.id], tagNames);
+  setFields(db, res.id, b);
   return { id: res.id, created: res.created };
+}
+
+/** `fields: { Diet: 'Vegan', 'Shoe size': null }`: sets those, leaves the rest alone. */
+function setFields(db: Database, id: string, b: Body): void {
+  if (b.fields === undefined) return;
+  if (!b.fields || typeof b.fields !== 'object' || Array.isArray(b.fields)) {
+    throw new m.InputError('fields is an object, like { "Diet": "Vegan" }.');
+  }
+  setFieldValues(db, id, b.fields as Record<string, unknown>);
+}
+
+/** Add a custom field everyone can have. */
+export function addField(db: Database, b: Body): string {
+  return createField(db, { name: str(b.name), kind: str(b.kind), options: list(b.options) });
 }
 
 const PATCHABLE = [
@@ -145,6 +166,7 @@ export function editPerson(db: Database, id: string, b: Body): void {
   db.transaction((tx) => {
     const t = tx as unknown as Database;
     if (Object.keys(patch).length) m.updatePerson(t, id, patch);
+    setFields(t, id, b);
     const email = str(b.addEmail);
     if (email && !findPersonByContact(t, { email })) {
       m.addContact(t, id, { kind: 'email', value: email });

@@ -7,6 +7,7 @@ const TABS = [
   { href: '/settings', label: 'Access' },
   { href: '/settings/sign-in', label: 'Sign-in' },
   { href: '/settings/region', label: 'Region & display' },
+  { href: '/settings/fields', label: 'Fields' },
   { href: '/settings/loop', label: 'Daily loop' },
   { href: '/settings/notifications', label: 'Notifications' },
   { href: '/settings/photos', label: 'Photos' },

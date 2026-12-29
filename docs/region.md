@@ -14,11 +14,12 @@ Never call `toLocaleDateString` or hard-code "Dec 21". From `@crm/core/shared`:
 - `shortDay`, `formatMonthDay`, `formatPartialDate`, `formatDayRange` for
   calendar days (`YYYY-MM-DD`). `dayText` is what they're made of.
 - `weekStart`, `weekIndex`, `weekdaysInOrder` for weeks.
-- `formatCount` (server only, from `@crm/core`) for big numbers.
+- `formatCount` for big numbers.
 
 They read `currentRegion()`, kept once per process on `globalThis`. The server
-loads it with the database (`server/db.ts`, and `instrumentation-node.ts` for
-the schedules); the browser gets it from `RegionProvider` in the signed-in
+loads it with the database (`server/db.ts`, `instrumentation-node.ts`), and the
+jobs process when it starts and again when it's told of a change (the `region`
+job); the browser gets it from `RegionProvider` in the signed-in
 layout. Tests start on the US default; call `setRegion(regionFor('GB'))` and
 reset with `setRegion(null)`.
 

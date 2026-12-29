@@ -102,6 +102,7 @@ describe('countries', () => {
     }
     expect(regionFor('gb')).toEqual({
       country: 'GB',
+      locale: 'en-GB-u-ca-gregory-nu-latn',
       dateOrder: 'dmy',
       hour12: false,
       weekStart: 1,

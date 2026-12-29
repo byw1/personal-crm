@@ -13,7 +13,7 @@ import {
   webhookSecret,
 } from './platform/webhooks';
 import { createRule, deleteRule, setRuleEnabled, updateRule } from './platform/rules';
-import { platformNow } from './platform/runner';
+import { runJob } from './jobs/host';
 
 /**
  * Server actions for Settings → Integrations and the Rules page. Each
@@ -67,7 +67,7 @@ export async function revealWebhookSecretAction(id: string) {
 export async function testWebhookAction(id: string) {
   return attempt(async () => {
     enqueueTest(db(), id);
-    await platformNow();
+    await runJob('platform');
   }, [SETTINGS]);
 }
 

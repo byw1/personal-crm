@@ -15,7 +15,7 @@ import { requireUser } from '@/server/session';
 import { digestEmail, emailProblem, sendEmail } from './email';
 import { createNotification, dayLabel, digestInput, makeDigest } from './engine';
 import { sendPushToAll } from './push';
-import { notifyNow } from './runner';
+import { runJob } from '../jobs/host';
 import {
   APP_URL_KEY,
   appUrl,
@@ -142,7 +142,7 @@ export async function sendDigestNowAction(): Promise<ActionState> {
   const s = loadNotifySettings(db);
   const { day } = localClock(new Date(), s.timeZone);
   makeDigest(db, s, day, new Date(), { force: true });
-  await notifyNow();
+  await runJob('notify');
   revalidatePath('/settings/notifications');
   return { ok: true };
 }

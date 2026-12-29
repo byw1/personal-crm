@@ -4,10 +4,7 @@
  * instrumentation for both runtimes and fails on `fs` otherwise).
  */
 import { installErrorHook } from './server/ops/errors';
-import { startBackupSchedule } from './server/ops/backup-runner';
-import { startNotifySchedule } from './server/notify/runner';
-import { startNightlySchedule } from './server/ops/nightly-runner';
-import { startEmailSchedule } from './server/email/runner';
+import { startJobs } from './server/jobs/host';
 
 // Keep recent errors for Settings → Status.
 installErrorHook();
@@ -24,7 +21,7 @@ if (!process.env.APP_SECRET) {
 }
 
 // The country's dates and phone numbers (Settings → Region & display), before
-// any schedule below writes one.
+// anything here writes one.
 try {
   const [{ getDb }, { loadRegion }] = await Promise.all([
     import('@crm/db'),
@@ -35,18 +32,6 @@ try {
   console.error('[crm] could not read the region setting:', err);
 }
 
-// Nightly backups to the folder picked in Settings → Backups.
-startBackupSchedule();
-
-// The morning digest, reminders and birthdays (Settings → Notifications).
-startNotifySchedule();
-
-// The daily loop's nightly pass: tidy-up, open loops, evening out (Settings → Daily loop).
-startNightlySchedule();
-
-// Rules and webhooks (Rules page, Settings → Integrations).
-const { startPlatformSchedule } = await import('./server/platform/runner');
-startPlatformSchedule();
-
-// Email auto-log, when a mailbox is connected (Settings → Email).
-startEmailSchedule();
+// Email sync, backups, notifications, the nightly pass, rules and webhooks,
+// in a process of their own so they never hold up a page.
+startJobs();

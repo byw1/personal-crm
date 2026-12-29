@@ -17,6 +17,8 @@ export type WeekStart = 0 | 1 | 6;
 export interface Region {
   /** ISO 3166 code: "US", "GB". */
   country: string;
+  /** The country's main language, for writing numbers: "en-GB", "de-DE". */
+  locale: string;
   dateOrder: DateOrder;
   hour12: boolean;
   weekStart: WeekStart;
@@ -29,6 +31,7 @@ export interface Region {
 /** What the app does until a country is picked. */
 export const DEFAULT_REGION: Region = {
   country: 'US',
+  locale: 'en-US',
   dateOrder: 'mdy',
   hour12: true,
   weekStart: 1,
@@ -139,6 +142,9 @@ export function formatTime(at: Date | string | number, timeZone?: string): strin
 export function formatDateTime(at: Date | string | number, style: DateStyle = {}): string {
   return `${formatDate(at, style)}, ${formatTime(at)}`;
 }
+
+/** "12,345", "12.345" or "12 345", as the country writes it. */
+export const formatCount = (n: number): string => n.toLocaleString(currentRegion().locale);
 
 /** Weekdays in the order a week runs here, for pickers. */
 export function weekdaysInOrder(): { value: number; label: string }[] {

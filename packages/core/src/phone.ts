@@ -55,6 +55,7 @@ export function regionFor(country: string): Region | null {
   meta.selectNumberingPlan(code);
   return {
     country: code,
+    locale,
     dateOrder: (['mdy', 'dmy', 'ymd'].includes(order) ? order : 'dmy') as DateOrder,
     hour12: hour12 ?? false,
     weekStart: (first === 7 ? 0 : first === 6 ? 6 : 1) as WeekStart,
@@ -70,11 +71,6 @@ export function countryFromLanguages(header: string | null | undefined): string 
     if (code && isSupportedCountry(code)) return code;
   }
   return null;
-}
-
-/** "12,345", "12.345" or "12 345", as the country writes it. */
-export function formatCount(n: number): string {
-  return n.toLocaleString(localeOf(currentRegion().country));
 }
 
 // ─── Phone numbers ────────────────────────────────────────────────────────────

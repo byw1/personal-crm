@@ -3,7 +3,9 @@
  * with a native tooltip on every bar. No chart library, no client JS.
  */
 
-const SHORT = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' });
+import { formatDate } from '@crm/core/shared';
+
+const short = (d: Date) => formatDate(d, { year: false });
 const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 export interface Bar {
@@ -77,13 +79,13 @@ export function BarChart({
 /** Ticks every few bars from week starts, e.g. "Jul 7". */
 export function weekTicks(starts: Date[], every = 4): Map<number, string> {
   const m = new Map<number, string>();
-  for (let i = starts.length - 1; i >= 0; i -= every) m.set(i, SHORT.format(starts[i]!));
+  for (let i = starts.length - 1; i >= 0; i -= every) m.set(i, short(starts[i]!));
   return m;
 }
 
 export function weekLabel(start: Date, count: number, noun = 'touch', current = false) {
   const plural = noun === 'touch' ? 'touches' : `${noun}s`;
-  return `${current ? 'This week' : `Week of ${SHORT.format(start)}`}: ${count} ${count === 1 ? noun : plural}`;
+  return `${current ? 'This week' : `Week of ${short(start)}`}: ${count} ${count === 1 ? noun : plural}`;
 }
 
 export function monthTicks(): Map<number, string> {

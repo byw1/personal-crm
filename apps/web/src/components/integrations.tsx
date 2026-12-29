@@ -21,6 +21,7 @@ import {
   quietButtonClass,
 } from './ui';
 import { ago } from './settings-ui';
+import { expiry } from '@/lib/key-expiry';
 
 export interface KeyView {
   id: string;
@@ -79,17 +80,6 @@ const LIFETIMES: { days: number | null; label: string }[] = [
   { days: 365, label: '1 year' },
   { days: null, label: 'Never' },
 ];
-
-/** "Expires in 12 days", and whether that's soon enough to say so in amber. */
-function expiry(iso: string | null): { text: string; tone: 'none' | 'soon' | 'over' } {
-  if (!iso) return { text: 'never expires', tone: 'none' };
-  const days = Math.ceil((new Date(iso).getTime() - Date.now()) / 86_400_000);
-  if (days <= 0) return { text: 'expired', tone: 'over' };
-  return {
-    text: `expires in ${days} day${days === 1 ? '' : 's'}`,
-    tone: days <= 7 ? 'soon' : 'none',
-  };
-}
 
 type Msg = { tone: 'good' | 'bad'; text: string } | null;
 
@@ -158,8 +148,8 @@ export function Integrations({
   return (
     <div className="space-y-6">
       <p className="text-sm text-neutral-600 dark:text-neutral-400">
-        Connect Claude, the browser extension, Zapier, n8n or your own scripts. Each one uses an API
-        key; make one per app so you can turn one off without touching the others.
+        Connect other AI apps, the browser extension, Zapier, n8n or your own scripts. Each one uses
+        an API key; make one per app so you can turn one off without touching the others.
       </p>
 
       <Section title="API keys" id="keys">
@@ -345,36 +335,21 @@ export function Integrations({
         </div>
       </Section>
 
-      <Section title="Claude (MCP)" id="claude">
+      <Section title="Claude and other AI apps (MCP)" id="mcp">
         <div className="space-y-4 text-sm text-neutral-600 dark:text-neutral-400">
           <p>
-            Let Claude look people up, see who’s due, log calls and add notes for you: “who should I
-            catch up with this week?”, “log that I had coffee with Sam, we talked about his move”.
-            {fresh ? null : ' Make a key above first and it’s filled in here.'}
+            Claude connects in one click, without a key, in{' '}
+            <a className="underline" href="/settings/claude">
+              Settings → Claude
+            </a>
+            . Any other MCP app works with this address and a key as{' '}
+            <span className="font-mono">Authorization: Bearer …</span>.
           </p>
+          <Code label="Address" text={mcpUrl} />
           <Code
-            label="Claude Code: run this in a terminal"
+            label="Claude Code with a key, for an address without https"
             text={`claude mcp add --transport http crm ${mcpUrl} --header "Authorization: Bearer ${key}"`}
           />
-          <Code
-            label="Claude Desktop: Settings → Developer → Edit Config, add inside “mcpServers”"
-            text={JSON.stringify(
-              {
-                crm: {
-                  command: 'npx',
-                  args: ['-y', 'mcp-remote', mcpUrl, '--header', `Authorization: Bearer ${key}`],
-                },
-              },
-              null,
-              2,
-            )}
-          />
-          <p className="text-xs">
-            Claude Desktop needs Node.js for <span className="font-mono">npx</span>. The server
-            address must be reachable from that computer: use the Tailscale address from the Access
-            tab to use it away from home. Any other MCP client works with{' '}
-            <span className="font-mono">{mcpUrl}</span> and the same header.
-          </p>
         </div>
       </Section>
 

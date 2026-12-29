@@ -80,6 +80,14 @@ Any new query that answers a key must go through `platform/private.ts`
 every MCP tool, and fails if a private person shows up. Not caught: their name
 typed as plain text in someone else's note.
 
+## Claude
+
+[claude.md](claude.md) has the details. In short: connecting uses OAuth with
+PKCE, tokens are stored only as SHA-256, and answers go only to Claude or to an
+app on this computer. Claude on the web needs an internet address, which is off
+by default; while it's on, only the MCP and sign-in routes answer from the
+internet, and only connections you allowed get in.
+
 ## Cross-site requests
 
 - Server actions: Next.js refuses a POST whose `Origin` doesn't match the host.
@@ -186,6 +194,21 @@ again. The mailbox is opened read-only over TLS. Only emails with people in
 the CRM are kept, and only their headers, subject and a 200-character
 snippet; bodies are read in memory for the snippet and the job-change radar,
 then dropped. Disconnecting deletes the password and keeps what was logged.
+
+## Google Contacts
+
+Settings → Google Contacts signs in with OAuth (PKCE and a one-time `state`)
+through a client the owner makes in their own Google account, and asks only for
+`contacts.readonly`. The client secret and refresh token are encrypted like the
+email password and never sent back to the browser. The callback needs a signed-in
+session and a `state` this process handed out in the last ten minutes, so another
+site can't attach its own account. Disconnecting deletes the sign-in and asks
+Google to revoke it.
+
+## Imported files
+
+CSV, Excel, zip and WhatsApp files are opened in the browser. Zip entries are
+capped at 200 MB unpacked, and only the entry that's needed is read.
 
 ## Packages
 

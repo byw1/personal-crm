@@ -3,7 +3,11 @@ import { notFound } from 'next/navigation';
 import {
   ageOn,
   contactHref,
+  dayText,
+  formatDate,
   formatDaysAway,
+  formatPhone,
+  formatTime,
   formatMonthDay,
   formatPartialDate,
   initials,
@@ -49,8 +53,9 @@ import { Sparkline } from '@/components/charts';
 import { db } from '@/server/db';
 import { getPersonStats, type PersonStats } from '@/server/model/insights';
 import { photosForPerson, type PersonPhotos } from '@/server/model/photos';
-import { CatchMeUp, DraftCheckIn, SuggestTalkingPoints } from '@/components/ai-assist';
-import { aiFeatures } from '@/server/ai/runtime';
+import { AskClaude } from '@/components/ask-claude';
+import { claudeReach } from '@/server/claude-reach';
+import { promptText } from '@/lib/claude-prompts';
 import { cadenceSuggestions } from '@/server/model/cadence-fit';
 import { defaultLoopDay, listOpenLoops, scanOpenLoops } from '@/server/model/loops';
 import { loopSettings } from '@/server/model/loop-settings';
@@ -72,6 +77,7 @@ import {
   Section,
   Tag,
   quietButtonClass,
+  linkButtonClass,
 } from '@/components/ui';
 import { requireUser } from '@/server/session';
 
@@ -118,7 +124,8 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   const who = p.nickname || p.firstName;
   const stats = getPersonStats(db(), id, data.cadence, new Date());
   const photos = photosForPerson(db(), id);
-  const ai = aiFeatures();
+  const claude = claudeReach();
+  const askAbout = { person: [p.firstName, p.lastName].filter(Boolean).join(' ') };
   const now = new Date();
   const today = todayIn();
   const findLoops = loopSettings(db()).findLoops;
@@ -316,10 +323,15 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
 
       <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
         <div className="min-w-0 space-y-6">
-          {ai.brief ? (
-            <Section id="catch-up" title="Catch me up">
-              <CatchMeUp personId={id} firstName={who} />
-            </Section>
+          {claude ? (
+            <div id="catch-up" className="flex flex-wrap gap-2">
+              <AskClaude reach={claude} prompt={promptText('catch_me_up', askAbout)}>
+                Catch me up
+              </AskClaude>
+              <AskClaude reach={claude} prompt={promptText('draft_text', askAbout)}>
+                Draft a text
+              </AskClaude>
+            </div>
           ) : null}
 
           <Section id="talk-next" title="Talk about next time">
@@ -341,7 +353,15 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
               </ul>
             ) : null}
             <TalkingPointForm personId={id} />
-            {ai.talk ? <SuggestTalkingPoints personId={id} /> : null}
+            <div className="mt-3">
+              <AskClaude
+                reach={claude}
+                prompt={promptText('talking_points', askAbout)}
+                className={linkButtonClass}
+              >
+                Suggest from notes
+              </AskClaude>
+            </div>
           </Section>
 
           {loops.length > 0 ? (
@@ -390,17 +410,12 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
           ) : null}
 
           <Section title="Notes and timeline">
-            <NoteForm personId={id} />
+            <NoteForm personId={id} about={data.name} />
             <Timeline items={data.timeline} personId={id} />
           </Section>
         </div>
 
         <aside className="space-y-4">
-          {ai.draft ? (
-            <Section title="Check in">
-              <DraftCheckIn personId={id} firstName={who} phone={phone} />
-            </Section>
-          ) : null}
           <TouchStats stats={stats} who={who} fit={fit} />
           <PersonEmail personId={id} who={who} />
           {photos ? <PhotosCard photos={photos} who={who} /> : null}
@@ -422,7 +437,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
                           target={c.kind === 'url' || c.kind === 'social' ? '_blank' : undefined}
                           rel="noreferrer"
                         >
-                          {c.value}
+                          {c.kind === 'phone' ? formatPhone(c.value) : c.value}
                         </a>
                       ) : (
                         <span className="min-w-0 flex-1 truncate">{c.value}</span>
@@ -690,12 +705,7 @@ function Timeline({ items, personId }: { items: TimelineItem[]; personId: string
                     ))}
                   </>
                 ) : null}{' '}
-                ·{' '}
-                {item.at.toLocaleDateString('en-US', {
-                  month: 'short',
-                  day: 'numeric',
-                  year: 'numeric',
-                })}
+                · {formatDate(item.at)}
               </span>
               <UndoButton
                 action={deleteTouch.bind(null, personId, item.id)}
@@ -719,11 +729,7 @@ function dayOf(d: Date): string {
 
 function safeLocalTime(timeZone: string): string | null {
   try {
-    return new Intl.DateTimeFormat('en-US', {
-      timeZone,
-      hour: 'numeric',
-      minute: '2-digit',
-    }).format(new Date());
+    return formatTime(new Date(), timeZone);
   } catch {
     return null;
   }
@@ -814,7 +820,7 @@ function TouchStats({
           <div className="flex gap-2">
             <dt className="text-neutral-500">Since</dt>
             <dd className="ml-auto text-right">
-              {s.firstAt.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
+              {dayText({ year: s.firstAt.getFullYear(), month: s.firstAt.getMonth() + 1 })}
               {s.topKind ? (
                 <span className="text-neutral-500">
                   {' '}
@@ -832,8 +838,7 @@ function TouchStats({
 
 /** From Apple Photos (linked on Settings → Photos): how many photos, and the last one. */
 function PhotosCard({ photos, who }: { photos: PersonPhotos; who: string }) {
-  const day = (iso: string) =>
-    new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  const day = (iso: string) => formatDate(iso);
   const last = photos.together?.last ?? photos.last;
   return (
     <Section

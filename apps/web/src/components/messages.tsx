@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, useTransition } from 'react';
-import { timeAgo } from '@crm/core/shared';
+import { formatCount, timeAgo } from '@crm/core/shared';
 import { dismissSuggestionAction } from '@/server/sync-actions';
 import {
   applyCirclesAction,
@@ -88,12 +88,10 @@ export function CaptureSuggestion({
   id,
   text,
   at,
-  ai,
 }: {
   id: string;
   text: string;
   at: string | null;
-  ai: boolean;
 }) {
   const router = useRouter();
   return (
@@ -108,7 +106,6 @@ export function CaptureSuggestion({
         </UndoButton>
       </div>
       <QuickCapture
-        ai={ai}
         initialText={text}
         onSaved={async (r) => {
           await finishCaptureAction(id, r.touchId);
@@ -191,9 +188,7 @@ export function CircleMoves({ groups }: { groups: CircleGroupView[] }) {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className={buttonClass} disabled={pending || !count} onClick={apply}>
-          {pending
-            ? 'Moving…'
-            : `Move ${count.toLocaleString('en-US')} ${count === 1 ? 'person' : 'people'}`}
+          {pending ? 'Moving…' : `Move ${formatCount(count)} ${count === 1 ? 'person' : 'people'}`}
         </button>
         <button
           type="button"
@@ -206,7 +201,7 @@ export function CircleMoves({ groups }: { groups: CircleGroupView[] }) {
       {groups.map((g) => (
         <section key={g.toId} aria-labelledby={`to-${g.toId}`}>
           <h2 id={`to-${g.toId}`} className="mb-1 text-sm font-semibold">
-            Into {g.toName} · {g.total.toLocaleString('en-US')}
+            Into {g.toName} · {formatCount(g.total)}
           </h2>
           <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
             {g.shown.map((m) => (
@@ -241,7 +236,7 @@ export function CircleMoves({ groups }: { groups: CircleGroupView[] }) {
                       onChange={(e) => tick(key, e.target.checked)}
                     />
                     <span className="font-medium">
-                      And {n.toLocaleString('en-US')} more moving {up ? 'closer' : 'further out'}
+                      And {formatCount(n)} more moving {up ? 'closer' : 'further out'}
                     </span>
                   </label>
                 </li>

@@ -58,13 +58,93 @@ export function createDb(sqlite: Sqlite.Database): Database {
   // (SQLITE_BUSY_SNAPSHOT) instead of waiting for the busy timeout.
   const transaction = db.transaction.bind(db);
   db.transaction = (fn, config) => transaction(fn, { behavior: 'immediate', ...config });
+  reuseStatements(db);
   return db;
+}
+
+/** Longer SQL than this is a list of ids that won't come up again. */
+const MAX_CACHED_SQL = 4000;
+const MAX_STATEMENTS = 500;
+
+/**
+ * Drizzle compiles its SQL again for every query. For a write that costs more
+ * than the write, as SQLite compiles the table's triggers with it. Keep the
+ * compiled statements and use them again. Only for Drizzle, which runs a
+ * statement as soon as it asks for it; code that holds on to one
+ * (`db.$client.prepare`) still gets its own.
+ */
+function reuseStatements(db: Database): void {
+  const session = (db as unknown as { session: { client: Sqlite.Database } }).session;
+  const client = session.client;
+  const kept = new Map<string, Sqlite.Statement>();
+  const prepare = (sql: string): Sqlite.Statement => {
+    let stmt = kept.get(sql);
+    if (stmt && !stmt.busy) {
+      // Drizzle turns array rows on for the reads that need them.
+      if (stmt.reader) stmt.raw(false);
+      kept.delete(sql); // back in as the newest
+      kept.set(sql, stmt);
+      return stmt;
+    }
+    stmt = client.prepare(sql);
+    if (sql.length > MAX_CACHED_SQL) return stmt;
+    kept.set(sql, stmt);
+    if (kept.size > MAX_STATEMENTS) kept.delete(kept.keys().next().value!);
+    return stmt;
+  };
+  session.client = new Proxy(client, {
+    get(target, key) {
+      if (key === 'prepare') return prepare;
+      const value = Reflect.get(target, key, target) as unknown;
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+}
+
+/**
+ * Index a person for search only when something searchable about them changed.
+ * The trigger from migration 0002 runs on every update, so logging a call or
+ * starring someone rebuilt their search entry each time.
+ *
+ * Done when the app opens the database, not in a migration: an undo can't put a
+ * trigger back (downgrade.ts), and doesn't need to, as older versions work the
+ * same with this one. Does nothing once done.
+ */
+export function narrowSearchTrigger(sqlite: Sqlite.Database): void {
+  const read = () =>
+    (
+      sqlite
+        .prepare(`select sql from sqlite_master where type = 'trigger' and name = ?`)
+        .get('search_people_update') as { sql: string } | undefined
+    )?.sql;
+  const narrowed = (sql: string) => {
+    // The columns the trigger itself reads. `id` stays: renaming a company sets
+    // each of its people's id to itself, to have them indexed again.
+    const columns = [...new Set([...sql.matchAll(/\bp\.([a-z_]+)/g)].map((m) => m[1]!))];
+    const list = columns.map((c) => `\`${c}\``).join(', ');
+    return sql.replace(
+      /after update (of .+? )?on `people`/i,
+      `AFTER UPDATE OF ${list} ON \`people\``,
+    );
+  };
+  const before = read();
+  if (!before || narrowed(before) === before) return;
+  sqlite
+    .transaction(() => {
+      const sql = read();
+      if (!sql || narrowed(sql) === sql) return; // the other process got here first
+      sqlite.exec('drop trigger `search_people_update`');
+      sqlite.exec(narrowed(sql));
+    })
+    .immediate();
 }
 
 /** The process-wide Drizzle client, opened on first use. */
 export function getDb(path = databasePath()): Database {
   if (g.__crmDb) return g.__crmDb;
-  g.__crmDb = createDb(openSqlite(path));
+  const sqlite = openSqlite(path);
+  narrowSearchTrigger(sqlite);
+  g.__crmDb = createDb(sqlite);
   return g.__crmDb;
 }
 

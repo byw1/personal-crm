@@ -28,8 +28,12 @@ even if they work at the same company. You can also load or remove them from
   vCard, and drop the `.vcf` file in.
 - **Google Contacts**: Export → Google CSV.
 - **LinkedIn**: Settings → Data privacy → Get a copy of your data →
-  Connections; drop in `Connections.csv`.
-- **Any spreadsheet** with name and email columns.
+  Connections; drop in the zip, or `Connections.csv` from it.
+- **Another CRM or any spreadsheet**, as CSV or Excel. You say what each column
+  is; most are guessed for you. Columns the CRM has no place for go in a note,
+  or pick **New field** to keep one as a detail of its own on every person.
+  If the old app also exports calls, meetings and notes, import that file
+  second and pick **A call, meeting or note**.
 
 You see everyone before anything is saved, can untick people, tag the whole
 import and put them all in a circle. Afterwards, **Find duplicates** on the
@@ -38,6 +42,14 @@ same page merges anyone who came in twice.
 Using the Mac app? **Contacts & Calendar** in its window can instead keep
 watching Apple Contacts and your calendar, and suggests people to add and
 meetings to log on the CRM's **Suggestions** page.
+
+**WhatsApp chats** has its own tab on the import page. On your phone, open a
+chat, choose Export Chat → Without Media, and drop the zip in (several at once is
+fine). Each day you wrote becomes a touch on their page, and so does each call.
+Do it again next year and only the new days are added.
+
+**Google Contacts** can keep itself in sync: see
+[Google Contacts](google-contacts.md).
 
 ## Circles: who to keep up with
 
@@ -102,8 +114,8 @@ The box at the top of Today takes one line:
 
 It finds the people you name (or offers to add them, with their company), logs
 how you were in touch, and sets the reminder. It shows what it understood
-before you press Enter. With AI assist turned on (Settings → AI, your own
-Anthropic key), it reads looser sentences too.
+before you press Enter. For anything longer, connect
+your own Claude in Settings → Claude and tell it what happened.
 
 ## Debrief: say how it went
 

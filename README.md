@@ -16,6 +16,8 @@ works on its own or next to [Comms](https://github.com/shifulaboratories/comms).
 - **Person pages** with notes and @mentions, jobs, how you met, dates,
   relationships and things to talk about next time.
 - **⌘K** for everything, keyboard shortcuts, a weekly review, smart lists.
+- **Your own Claude** can plan your week, draft texts and tidy up. One click to
+  connect, no API key, and it never sends anything. → [Claude](docs/claude.md)
 - **Import** from Apple Contacts, Google and LinkedIn; export everything.
 - **A Mac app** with nightly backups, one-click restore and updates, phone
   access over Tailscale, passkeys, and iPhone Shortcuts for Siri.
@@ -32,7 +34,8 @@ works on its own or next to [Comms](https://github.com/shifulaboratories/comms).
 3. **Bring your people in** from Apple Contacts, Google or LinkedIn, and put
    them in circles.
 4. **Put it on your phone** with Tailscale, add it to the Home Screen, and
-   set up the Siri shortcut. → [Your iPhone](docs/guide/iphone.md)
+   set up the Siri shortcut. → [Your iPhone](docs/guide/iphone.md) or
+   [Android phone](docs/guide/android.md)
 5. **Check backups** go somewhere safe. →
    [Backups and restore](docs/guide/backups.md)
 

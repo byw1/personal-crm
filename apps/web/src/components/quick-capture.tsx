@@ -4,12 +4,8 @@ import Link from 'next/link';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { shortDay } from '@crm/core/shared';
 import { previewCapture, saveCapture, undoTouch } from '@/server/checkin-actions';
-import { aiPreviewCapture } from '@/server/ai-actions';
-import type {
-  CapturePerson,
-  CapturePreview as RulesPreview,
-  CaptureResult,
-} from '@/server/model/capture';
+import type { CapturePerson, CapturePreview, CaptureResult } from '@/server/model/capture';
+import { useTextDraft } from './drafts';
 import { buttonClass } from './ui';
 
 const KIND_DONE: Record<string, string> = {
@@ -28,27 +24,19 @@ const KIND_LABEL: Record<string, string> = {
   email: 'Email',
 };
 
-/** A preview, and whether Claude or the built-in rules read the line. */
-type CapturePreview = RulesPreview & { source?: 'ai' | 'rules'; note?: string };
-
 /**
  * One line for anything that happened: "Coffee with Sarah from Stripe,
  * follow up in 2 weeks". As you type it shows who it found (or will add),
  * how you were in touch and the follow-up day. Enter saves.
- *
- * With `ai` on (Settings → AI), Claude reads the line once you pause typing;
- * the built-in rules answer instantly meanwhile and stay as the fallback.
  */
 export function QuickCapture({
   autoFocus,
   placeholder = 'Coffee with Sarah from Stripe, follow up in 2 weeks',
-  ai = false,
   initialText = '',
   onSaved,
 }: {
   autoFocus?: boolean;
   placeholder?: string;
-  ai?: boolean;
   /** Start with this in the box (a note you texted yourself). */
   initialText?: string;
   /** Called after a save, e.g. to clear the suggestion it came from. */
@@ -65,9 +53,17 @@ export function QuickCapture({
     undo?: () => void;
   } | null>(null);
   const [pending, start] = useTransition();
-  const [reading, setReading] = useState(false);
   const seq = useRef(0);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  // Only the box on Today keeps a draft; one opened with text has its own source.
+  const draft = useTextDraft(
+    initialText || onSaved ? null : 'capture',
+    'Quick capture',
+    '',
+    text,
+    setText,
+  );
 
   // Preview as they type (debounced); a stale answer never overwrites a newer one.
   useEffect(() => {
@@ -85,30 +81,13 @@ export function QuickCapture({
         return next;
       });
     };
-    let aiAnswered = false;
     const t = setTimeout(async () => {
       const res = await previewCapture(value);
-      if (n !== seq.current || !res.ok || aiAnswered) return;
-      show({ ...res.value, source: 'rules' });
+      if (n !== seq.current || !res.ok) return;
+      show(res.value);
     }, 250);
-    // Claude reads it once typing pauses; a newer keystroke cancels this one.
-    const tAi = ai
-      ? setTimeout(async () => {
-          setReading(true);
-          const res = await aiPreviewCapture(value);
-          if (n !== seq.current) return;
-          setReading(false);
-          if (!res.ok) return;
-          aiAnswered = true;
-          show(res.value);
-        }, 900)
-      : undefined;
-    return () => {
-      clearTimeout(t);
-      if (tAi) clearTimeout(tAi);
-      setReading(false);
-    };
-  }, [text, ai]);
+    return () => clearTimeout(t);
+  }, [text]);
 
   const people = (): CapturePerson[] => {
     if (!preview) return [];
@@ -146,14 +125,7 @@ export function QuickCapture({
                 n.pick ? { id: n.pick } : { firstName: n.firstName, lastName: n.lastName },
               )
               .concat(pv.mentioned.map((m) => ({ id: m.id })));
-      // Keep Claude's reading of who/how/when, not just the names it found.
-      const res = await saveCapture(
-        value,
-        who,
-        pv.source === 'ai'
-          ? { kind: pv.parsed.kind, company: pv.parsed.company, followUp: pv.parsed.followUp }
-          : undefined,
-      );
+      const res = await saveCapture(value, who);
       if (!res.ok) return setError(res.error);
       setError(null);
       const r = res.value;
@@ -173,6 +145,7 @@ export function QuickCapture({
             ? () => start(async () => void (await undoTouch(firstId, touchId), setSaved(null)))
             : undefined,
       });
+      draft.clear();
       setText('');
       setPreview(null);
       setPicks({});
@@ -250,17 +223,6 @@ export function QuickCapture({
               Say who: “with Sarah”, “Called Tom”
             </span>
           ) : null}
-          {preview.source === 'ai' ? (
-            <span className="text-neutral-500 dark:text-neutral-400" title="Read by Claude">
-              ✨ Claude
-            </span>
-          ) : reading ? (
-            <span className="text-neutral-500 dark:text-neutral-400">Claude is reading…</span>
-          ) : preview.note ? (
-            <span className="text-neutral-500 dark:text-neutral-400" title={preview.note}>
-              Read by the built-in rules
-            </span>
-          ) : null}
           {fu ? (
             <span className="rounded-full bg-amber-50 px-2 py-0.5 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
               ⏰ {fu.title ?? 'Follow up'} · {shortDay(fu.dueOn)}
@@ -269,6 +231,7 @@ export function QuickCapture({
         </div>
       ) : null}
 
+      {text.trim() ? draft.banner : null}
       {error ? <p className="text-sm text-red-600 dark:text-red-400">{error}</p> : null}
       {saved ? (
         <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">

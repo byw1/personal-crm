@@ -8,13 +8,9 @@ import * as m from './model/mutations';
 import * as intake from './model/intake';
 import { moveToTrash, restoreFromTrash } from './model/trash';
 import { rememberUndo, type UndoResult } from './undo';
-import { AiError } from './ai/client';
-import { completerFor } from './ai/runtime';
-import { scanContact, type ScanReading } from './ai/scan';
-import { draftCheckIn } from './ai/features';
 
 /**
- * Server actions for scanning, event mode and follow-up sequences. Nothing
+ * Server actions for event mode and follow-up sequences. Nothing
  * here sends a message: drafts come back to the page for you to send.
  */
 
@@ -25,7 +21,7 @@ async function attempt<T>(fn: () => Promise<T> | T): Promise<IntakeResult<T>> {
   try {
     return { ok: true, value: await fn() };
   } catch (err) {
-    if (err instanceof AiError || err instanceof m.InputError) {
+    if (err instanceof m.InputError) {
       return { ok: false, error: err.message };
     }
     console.error('[crm] intake action failed:', err);
@@ -39,13 +35,6 @@ const refreshIntake = () => {
   revalidatePath('/follow-ups');
   revalidatePath('/people');
 };
-
-// ─── Scan ─────────────────────────────────────────────────────────────────────
-
-/** Read a photo (a data: URL) with Claude. Needs Settings → AI → Scan on. */
-export async function scanImageAction(dataUrl: string): Promise<IntakeResult<ScanReading>> {
-  return attempt(() => scanContact(completerFor('scan'), dataUrl));
-}
 
 // ─── Events ───────────────────────────────────────────────────────────────────
 
@@ -128,23 +117,4 @@ export async function completeFollowUpAction(
   });
   refreshIntake();
   return res;
-}
-
-const STEP_ABOUT: Record<string, string> = {
-  thanks:
-    'a short thank-you after meeting them for the first time recently, saying it was good to meet and you’d like to stay in touch',
-  checkin: 'a friendly check-in a few weeks after first meeting them',
-  coffee: 'asking if they’d like to grab coffee in the next couple of weeks',
-};
-
-/** A Claude-written draft for a step (Settings → AI → Check-in texts). */
-export async function aiFollowUpDraftAction(reminderId: string): Promise<IntakeResult<string>> {
-  return attempt(() => {
-    const step = intake.stepOf(db(), reminderId);
-    if (!step) throw new m.InputError('That follow-up isn’t there any more.');
-    return draftCheckIn(db(), completerFor('draft'), step.personId, todayIn(), {
-      tone: 'warm',
-      about: STEP_ABOUT[step.step],
-    });
-  });
 }

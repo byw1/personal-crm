@@ -39,12 +39,19 @@ export default async function DataPage() {
 
       <Section title="Import">
         <p className="mb-3 text-sm text-neutral-600 dark:text-neutral-400">
-          Apple Contacts (.vcf), Google Contacts (.csv), LinkedIn connections (.csv) or any
-          spreadsheet with name and email columns. You review everyone before it’s saved.
+          Apple Contacts, Google Contacts, LinkedIn, another CRM or any spreadsheet (.csv or .xlsx):
+          you match up the columns and review everyone before it’s saved. WhatsApp chats become past
+          conversations, and Google Contacts can stay in sync by itself.
         </p>
         <div className="flex flex-wrap gap-2">
           <Link href="/import" className={buttonClass}>
             Import contacts
+          </Link>
+          <Link href="/import/whatsapp" className={quietButtonClass}>
+            WhatsApp chats
+          </Link>
+          <Link href="/settings/google" className={quietButtonClass}>
+            Sync Google Contacts
           </Link>
           <Link href="/people/duplicates" className={quietButtonClass}>
             {dupes

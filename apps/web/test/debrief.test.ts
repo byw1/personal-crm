@@ -39,8 +39,6 @@ import {
 } from '../src/server/model/debrief';
 import { acceptSuggestion, syncCalendar, type CalendarEvent } from '../src/server/model/sync';
 import { makeMeetingPings } from '../src/server/notify/engine';
-import { aiDebrief } from '../src/server/ai/debrief';
-import type { Complete, CompleteRequest } from '../src/server/ai/client';
 
 const migrationsFolder = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -63,15 +61,6 @@ const today = () => todayIn();
 
 function person(firstName: string, lastName: string | null, email?: string) {
   return m.createPerson(db, { firstName, lastName, email: email ?? null });
-}
-
-function fake(answer: unknown) {
-  const calls: CompleteRequest[] = [];
-  const complete: Complete = async (req) => {
-    calls.push(req);
-    return typeof answer === 'string' ? answer : JSON.stringify(answer);
-  };
-  return { complete, calls };
 }
 
 describe('transcripts', () => {
@@ -117,7 +106,6 @@ describe('drafting a debrief with the rules', () => {
       },
       { today: today() },
     );
-    expect(d.source).toBe('rules');
     expect(d.kind).toBe('meet');
     expect(d.people.map((p) => p.action).sort()).toEqual([sarah, tom].sort());
     expect(d.sharedNote).toContain('Figma');
@@ -152,69 +140,6 @@ describe('drafting a debrief with the rules', () => {
     expect(d.people.find((p) => p.text === 'Sarah Chen')?.action).toBe(sarah);
     expect(d.people.find((p) => p.text === 'William Lee')?.action).toBe('skip');
     expect(d.sharedNote).toContain('we closed the round');
-  });
-});
-
-describe('drafting a debrief with Claude', () => {
-  it('splits it per person and matches names; contact details are never sent', async () => {
-    const sarah = person('Sarah', 'Chen', 'sarah@secret.example');
-    const tom = person('Tom', 'Lee');
-    const due = addDays(today(), 3);
-    const { complete, calls } = fake({
-      kind: 'meet',
-      summary: 'Dinner at Nopa',
-      people: [
-        {
-          name: 'Sarah',
-          wasThere: true,
-          note: 'Got the Figma job, starts in March.',
-          talkingPoints: ['Ask how the first week at Figma went'],
-          reminders: [
-            { title: 'Send Sarah the book', dueOn: due },
-            { title: 'Bad date', dueOn: 'next week' },
-          ],
-        },
-        {
-          name: 'Jess',
-          wasThere: false,
-          note: 'Moving to Denver.',
-          talkingPoints: [],
-          reminders: [],
-        },
-        { name: 'I', wasThere: true, note: null, talkingPoints: [], reminders: [] },
-      ],
-    });
-    const ai = await aiDebrief(complete, {
-      mode: 'voice',
-      text: 'Dinner with Sarah and Tom at Nopa…',
-      today: today(),
-      knownNames: ['Tom Lee'],
-    });
-    expect(calls[0]!.prompt).toContain('Known to be there: Tom Lee');
-    expect(calls[0]!.prompt).not.toContain('secret.example');
-    expect(ai.people.map((p) => p.name)).toEqual(['Sarah', 'Jess']);
-    expect(ai.people[0]!.reminders).toEqual([{ title: 'Send Sarah the book', dueOn: due }]);
-
-    const d = draftDebrief(
-      db,
-      { mode: 'voice', text: 'x', personIds: [tom] },
-      { ai, today: today() },
-    );
-    expect(d.source).toBe('ai');
-    expect(d.summary).toBe('Dinner at Nopa');
-    expect(d.sharedNote).toBeNull();
-    const byText = Object.fromEntries(d.people.map((p) => [p.text, p]));
-    expect(byText.Sarah!.action).toBe(sarah);
-    expect(byText.Jess!.action).toBe('skip'); // unknown and only talked about
-    expect(byText['Tom Lee']!.action).toBe(tom); // known, added though Claude skipped him
-    expect(byText['Tom Lee']!.wasThere).toBe(true);
-  });
-
-  it('rejects a garbled answer', async () => {
-    const { complete } = fake({ nope: true });
-    await expect(
-      aiDebrief(complete, { mode: 'voice', text: 'hi', today: today() }),
-    ).rejects.toThrow(/didn’t make sense/);
   });
 });
 

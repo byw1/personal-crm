@@ -1,5 +1,5 @@
 import { searchIndex, type Database, type SearchHit, type SearchKind } from '@crm/db';
-import { fullName } from '@crm/core/shared';
+import { formatDate, fullName } from '@crm/core/shared';
 
 /** A search result ready to show: what it says, who it's about, when, and where it opens. */
 export interface FoundItem {
@@ -141,9 +141,5 @@ export function shortDay(at: string, now = new Date()): string {
   const bare = /^\d{4}-\d{2}-\d{2}$/.test(at);
   const d = new Date(bare ? `${at}T00:00:00` : at);
   if (Number.isNaN(d.getTime())) return at;
-  return d.toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    ...(d.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }),
-  });
+  return formatDate(d, { year: d.getFullYear() !== now.getFullYear() });
 }

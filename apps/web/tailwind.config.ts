@@ -1,6 +1,15 @@
 import type { Config } from 'tailwindcss';
 import { ACCENT, NEUTRAL } from '@crm/brand';
 
+/**
+ * Padding, margins and gaps grow and shrink with Settings → Region & display → Spacing
+ * (`--space`, set in globals.css). Only the everyday steps: tiny ones are
+ * optical nudges, big ones make room for fixed bars and icons.
+ */
+const comfort = Object.fromEntries(
+  [1.5, 2, 2.5, 3, 3.5, 4, 5, 6].map((n) => [n, `calc(${n / 4}rem * var(--space, 1))`]),
+);
+
 export default {
   content: ['./src/**/*.{ts,tsx}'],
   // Follows the system by default; <html class="light|dark"> (set from the
@@ -11,6 +20,10 @@ export default {
   ],
   theme: {
     extend: {
+      padding: comfort,
+      margin: comfort,
+      gap: comfort,
+      space: comfort,
       colors: {
         // Warm stone in place of Tailwind's grey, so every screen picks it up.
         neutral: NEUTRAL,

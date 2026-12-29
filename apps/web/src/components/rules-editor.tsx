@@ -55,6 +55,7 @@ const SOURCES: Option[] = [
   { id: 'import', label: 'an import' },
   { id: 'manual', label: 'typing them in' },
   { id: 'apple-contacts', label: 'Apple Contacts' },
+  { id: 'google-contacts', label: 'Google Contacts' },
 ];
 
 // inputClass is full width; rows here are inline, so size these to fit.

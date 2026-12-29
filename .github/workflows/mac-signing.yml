@@ -1,0 +1,30 @@
+name: Check Mac signing
+
+# Actions → Check Mac signing → Run workflow, after adding the Apple secrets
+# (docs/mac-signing.md). Signs and notarizes a tiny program, so a wrong
+# password or missing key shows up in minutes here rather than in a release.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Sign and notarize a test program
+    runs-on: macos-15
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - name: Import the certificate
+        env:
+          MAC_CERT_P12: ${{ secrets.MAC_CERT_P12 }}
+          MAC_CERT_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+        run: apps/mac/scripts/signing.sh import
+      - name: Sign, notarize
+        env:
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_KEY: ${{ secrets.APP_STORE_CONNECT_KEY }}
+        run: apps/mac/scripts/signing.sh check

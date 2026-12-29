@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useActionState, useState } from 'react';
-import type { ImportedContact } from '@crm/core/shared';
+import { formatDate, formatDateTime, formatMonthDay, type ImportedContact } from '@crm/core/shared';
 import {
   acceptSuggestionAction,
   dismissSuggestionAction,
@@ -19,6 +19,7 @@ import { buttonClass, inputClass, quietButtonClass } from './ui';
 
 export interface SuggestionView {
   id: string;
+  source: string;
   kind: SuggestionKind;
   personId: string | null;
   personName: string | null;
@@ -49,12 +50,7 @@ function detailLines(c: ImportedContact): string[] {
   if (c.company) out.push(c.title ? `${c.title} at ${c.company}` : `Works at ${c.company}`);
   if (c.city) out.push(`Lives in ${[c.city, c.region, c.country].filter(Boolean).join(', ')}`);
   if (c.birthday)
-    out.push(
-      `Birthday ${new Date(2000, c.birthday.month - 1, c.birthday.day).toLocaleDateString('en-US', {
-        month: 'long',
-        day: 'numeric',
-      })}${c.birthday.year ? `, ${c.birthday.year}` : ''}`,
-    );
+    out.push(`Birthday ${formatMonthDay(c.birthday.month, c.birthday.day, c.birthday.year)}`);
   if (c.nickname) out.push(`Goes by ${c.nickname}`);
   return out;
 }
@@ -76,13 +72,7 @@ function Details({ c }: { c: ImportedContact }) {
 
 function when(iso: string | undefined) {
   if (!iso) return '';
-  return new Date(iso).toLocaleString('en-US', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+  return formatDateTime(iso, { weekday: 'short', year: false });
 }
 
 export function SuggestionCard({ s }: { s: SuggestionView }) {
@@ -187,6 +177,9 @@ export function SuggestionCard({ s }: { s: SuggestionView }) {
           </p>
         )}
         <Details c={p} />
+        {s.source === 'google-contacts' ? (
+          <p className="mt-1 text-xs text-neutral-500">From Google Contacts</p>
+        ) : null}
       </div>
       <div className="flex shrink-0 gap-2">
         <UndoButton action={() => acceptSuggestionAction(s.id)} className={primary}>
@@ -227,9 +220,7 @@ function JobChangeCard({ s, dismiss }: { s: SuggestionView; dismiss: React.React
         {p.title ? <p className="text-sm">{p.title}</p> : null}
         <p className="mt-0.5 text-xs text-neutral-500">
           {p.evidence}
-          {p.seenAt
-            ? ` · ${new Date(p.seenAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`
-            : ''}
+          {p.seenAt ? ` · ${formatDate(p.seenAt, { year: false })}` : ''}
           {p.email ? ` · adds ${p.email}` : ''}
         </p>
         <label className="mt-1.5 flex items-center gap-1.5 text-xs">

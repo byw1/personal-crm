@@ -107,7 +107,11 @@ export function runAsk(db: Database, f: AskFilter, now = Date.now()): string[] {
   if (f.keywords.length) {
     const hits = new Set<string>();
     for (const word of f.keywords) {
-      for (const h of searchIndex(db, word, { kinds: ['person', 'note'], limit: 500 })) {
+      for (const h of searchIndex(db, word, {
+        kinds: ['person', 'note'],
+        limit: 500,
+        exact: true,
+      })) {
         if (h.kind === 'person') hits.add(h.id);
         else if (h.parentId) hits.add(h.parentId);
       }

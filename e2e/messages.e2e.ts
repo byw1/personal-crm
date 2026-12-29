@@ -28,9 +28,11 @@ test('texts log touches and unanswered ones wait on you', async ({ page }) => {
   const email = `${name.last.toLowerCase()}@example.com`;
   const url = await addPerson(page, name, { email });
   const hourAgo = new Date(Date.now() - 3600_000).toISOString();
-  const yesterday = new Date(Date.now() - 86400_000);
+  // Not yesterday: just after midnight, an hour ago is yesterday too, and those
+  // texts would count as the answer.
+  const before = new Date(Date.now() - 2 * 86400_000);
   const p = (n: number) => String(n).padStart(2, '0');
-  const day = `${yesterday.getFullYear()}-${p(yesterday.getMonth() + 1)}-${p(yesterday.getDate())}`;
+  const day = `${before.getFullYear()}-${p(before.getMonth() + 1)}-${p(before.getDate())}`;
 
   const r = await send(page, {
     days: [{ handle: email.toUpperCase(), day, channel: 'message', inbound: 2, outbound: 3 }],

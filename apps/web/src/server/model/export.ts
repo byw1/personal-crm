@@ -9,6 +9,8 @@ import {
   companies,
   companyTags,
   contactMethods,
+  customFields,
+  customValues,
   emailMessages,
   emailPeople,
   eq,
@@ -31,6 +33,7 @@ import {
 } from '@crm/db';
 import { BRAND } from '@crm/brand';
 import { toCsv, toVCard, type ContactDetail } from '@crm/core';
+import { fieldValuesFor, listFields } from './fields';
 
 export type ExportFormat = 'json' | 'csv' | 'vcard';
 
@@ -56,6 +59,8 @@ export function exportJson(db: Database): string {
       note_mentions: db.select().from(noteMentions).all(),
       talking_points: db.select().from(talkingPoints).all(),
       reminders: db.select().from(reminders).all(),
+      custom_fields: db.select().from(customFields).all(),
+      custom_values: db.select().from(customValues).all(),
       email_messages: db.select().from(emailMessages).all(),
       email_people: db.select().from(emailPeople).all(),
     },
@@ -138,7 +143,9 @@ function gather(db: Database, ids?: string[]): FullPerson[] {
 const day = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : '');
 const list = (l: ContactDetail[]) => l.map((d) => d.value).join('; ');
 
-/** One row per person. The first email and phone get their own columns, so it re-imports. */
+/**
+ * One row per person, with a column for each custom field at the end. The first email and phone get their own columns, so it re-imports.
+ */
 export function exportCsv(db: Database, ids?: string[]): string {
   const header = [
     'First Name',
@@ -166,6 +173,13 @@ export function exportCsv(db: Database, ids?: string[]): string {
     'Archived',
     'ID',
   ];
+  const fields = listFields(db);
+  const values = fieldValuesFor(db, ids);
+  // A field called "City" mustn't pass for the built-in column.
+  const taken = new Set(header.map((h) => h.toLowerCase()));
+  header.push(
+    ...fields.map((f) => (taken.has(f.name.toLowerCase()) ? `${f.name} (custom)` : f.name)),
+  );
   const rows = gather(db, ids).map((f) => {
     const p = f.person;
     const b = f.birthday;
@@ -196,6 +210,7 @@ export function exportCsv(db: Database, ids?: string[]): string {
       p.starred ? 'yes' : '',
       p.archivedAt ? 'yes' : '',
       p.id,
+      ...fields.map((x) => values.get(p.id)?.get(x.id)),
     ];
   });
   return toCsv([header, ...rows]);

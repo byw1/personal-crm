@@ -12,6 +12,7 @@ const GROUPS = [
       { href: '/settings', label: 'Access' },
       { href: '/settings/sign-in', label: 'Sign-in' },
       { href: '/settings/menu', label: 'Menu' },
+      { href: '/settings/fields', label: 'Fields' },
     ],
   },
   {

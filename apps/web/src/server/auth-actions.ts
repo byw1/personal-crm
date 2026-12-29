@@ -6,9 +6,10 @@ import { z } from 'zod';
 import { hashPassword, verifyPassword, MIN_PASSWORD_LENGTH } from '@crm/core';
 import { eq, users } from '@crm/db';
 import { db } from './db';
-import { shouldOfferPasskey } from './passkey-context';
+import { afterSignIn, shouldOfferPasskey } from './passkey-context';
 import { clientKey, signInLimiter, waitMessage } from './rate-limit';
-import { createSession, destroySession, hasOwner } from './session';
+import { noteSecurity } from './security-context';
+import { createSession, currentUser, destroySession, hasOwner } from './session';
 
 /**
  * What a form gets back after a failed submit. React resets a form after its
@@ -59,7 +60,7 @@ export async function setupOwner(_prev: FormState, form: FormData): Promise<Form
   );
   if (!userId) redirect('/login');
 
-  await createSession(userId);
+  await createSession(userId, { firstRun: true });
   // First run: offer a passkey where it works, then offer to bring in contacts.
   const welcome = '/import?welcome=1';
   redirect(
@@ -95,16 +96,23 @@ export async function login(_prev: FormState, form: FormData): Promise<FormState
     : (await hashPassword(parsed.data.password), false);
   if (!user || !ok) {
     signInLimiter.fail(client);
+    await noteSecurity({ kind: 'sign_in_failed' });
     return wrong;
   }
   signInLimiter.succeed(client);
 
   await createSession(user.id, { remember: parsed.data.remember === 'on', method: 'password' });
   // First password sign-in on a phone or Mac: offer Face ID / Touch ID for next time.
-  redirect((await shouldOfferPasskey(user.id)) ? '/passkey-setup' : '/');
+  const next = afterSignIn(String(form.get('next') ?? ''));
+  redirect(
+    (await shouldOfferPasskey(user.id))
+      ? `/passkey-setup${next === '/' ? '' : `?next=${encodeURIComponent(next)}`}`
+      : next,
+  );
 }
 
 export async function logout(): Promise<void> {
+  if (await currentUser()) await noteSecurity({ kind: 'signed_out' });
   await destroySession();
   redirect('/login');
 }

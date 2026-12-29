@@ -219,41 +219,14 @@ export async function previewCapture(text: string): Promise<Result<CapturePrevie
 }
 
 /**
- * How the line was read, when Claude read it (AI quick capture) instead of
- * the rules. Checked here, since it comes from the browser.
- */
-export type CaptureReading = Pick<ParsedCapture, 'kind' | 'company' | 'followUp'>;
-
-const KINDS = ['call', 'text', 'meet', 'video', 'email'] as const;
-
-function checkedReading(r: CaptureReading | undefined): Partial<CaptureReading> {
-  if (!r || typeof r !== 'object') return {};
-  const out: Partial<CaptureReading> = {};
-  out.kind = KINDS.find((k) => k === r.kind) ?? null;
-  out.company =
-    typeof r.company === 'string' && r.company.trim() ? r.company.trim().slice(0, 120) : null;
-  const fu = r.followUp;
-  out.followUp =
-    fu && typeof fu.dueOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(fu.dueOn)
-      ? {
-          dueOn: fu.dueOn,
-          title:
-            typeof fu.title === 'string' && fu.title.trim() ? fu.title.trim().slice(0, 200) : null,
-        }
-      : null;
-  return out;
-}
-
-/**
  * Save a line. `people` is what the preview settled on after any changes
  * (pick a different Sarah, or add a new one).
  */
 export async function saveCapture(
   text: string,
   people: CapturePerson[],
-  reading?: CaptureReading,
 ): Promise<Result<CaptureResult>> {
-  const parsed = { ...parseCapture(text, today()), ...checkedReading(reading) };
+  const parsed = parseCapture(text, today());
   const res = await run(() => commitCapture(db(), { ...parsed, people }));
   if (res.ok) refreshLoop(res.value.personIds);
   return res;

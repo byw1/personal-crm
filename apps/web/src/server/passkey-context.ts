@@ -30,6 +30,11 @@ export async function shouldOfferPasskey(userId: string): Promise<boolean> {
   return listPasskeys(db(), userId, ctx.rpId).length === 0;
 }
 
+/** Where sign-in may lead besides Today: only the "connect an app" question. */
+export function afterSignIn(next: string | null | undefined): string {
+  return next?.startsWith('/connect/authorize?') ? next : '/';
+}
+
 /** Only same-site paths, so `?next=` can't send anyone elsewhere. */
 export function safeNext(next: string | null | undefined): string {
   if (!next) return '/';

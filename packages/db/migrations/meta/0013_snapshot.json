@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "b71115c4-1ed8-46e0-9c4a-e7074b620572",
+  "id": "db1f59eb-d8d2-40d1-9909-9f363ef43651",
   "prevId": "4c2aa714-d4da-48b8-9f20-fd93d110b22f",
   "tables": {
     "app_settings": {
@@ -506,6 +506,271 @@
             "email"
           ],
           "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "known_devices": {
+      "name": "known_devices",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "user_agent": {
+          "name": "user_agent",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsec') * 1000 as integer))"
+        },
+        "last_seen_at": {
+          "name": "last_seen_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsec') * 1000 as integer))"
+        }
+      },
+      "indexes": {
+        "known_devices_user_idx": {
+          "name": "known_devices_user_idx",
+          "columns": [
+            "user_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "known_devices_user_id_users_id_fk": {
+          "name": "known_devices_user_id_users_id_fk",
+          "tableFrom": "known_devices",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "recovery_codes": {
+      "name": "recovery_codes",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "code_hash": {
+          "name": "code_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "used_at": {
+          "name": "used_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsec') * 1000 as integer))"
+        }
+      },
+      "indexes": {
+        "recovery_codes_code_hash_unique": {
+          "name": "recovery_codes_code_hash_unique",
+          "columns": [
+            "code_hash"
+          ],
+          "isUnique": true
+        },
+        "recovery_codes_user_idx": {
+          "name": "recovery_codes_user_idx",
+          "columns": [
+            "user_id",
+            "kind"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "recovery_codes_user_id_users_id_fk": {
+          "name": "recovery_codes_user_id_users_id_fk",
+          "tableFrom": "recovery_codes",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "security_events": {
+      "name": "security_events",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "detail": {
+          "name": "detail",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "address": {
+          "name": "address",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "user_agent": {
+          "name": "user_agent",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "key_id": {
+          "name": "key_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "session_id": {
+          "name": "session_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "needs_review": {
+          "name": "needs_review",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "count": {
+          "name": "count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 1
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsec') * 1000 as integer))"
+        },
+        "last_at": {
+          "name": "last_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsec') * 1000 as integer))"
+        }
+      },
+      "indexes": {
+        "security_events_last_idx": {
+          "name": "security_events_last_idx",
+          "columns": [
+            "last_at"
+          ],
+          "isUnique": false
+        },
+        "security_events_key_idx": {
+          "name": "security_events_key_idx",
+          "columns": [
+            "key_id"
+          ],
+          "isUnique": false
         }
       },
       "foreignKeys": {},
@@ -1182,13 +1447,6 @@
             "created_at"
           ],
           "isUnique": false
-        },
-        "notes_touch_idx": {
-          "name": "notes_touch_idx",
-          "columns": [
-            "touch_id"
-          ],
-          "isUnique": false
         }
       },
       "foreignKeys": {
@@ -1374,6 +1632,14 @@
         },
         "starred": {
           "name": "starred",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "private": {
+          "name": "private",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
@@ -1880,13 +2146,6 @@
             "person_id"
           ],
           "isUnique": false
-        },
-        "reminders_company_idx": {
-          "name": "reminders_company_idx",
-          "columns": [
-            "company_id"
-          ],
-          "isUnique": false
         }
       },
       "foreignKeys": {
@@ -2038,13 +2297,6 @@
           "columns": [
             "person_id",
             "done_at"
-          ],
-          "isUnique": false
-        },
-        "talking_points_touch_idx": {
-          "name": "talking_points_touch_idx",
-          "columns": [
-            "touch_id"
           ],
           "isUnique": false
         }
@@ -2624,20 +2876,6 @@
             "kind"
           ],
           "isUnique": false
-        },
-        "sync_suggestions_person_idx": {
-          "name": "sync_suggestions_person_idx",
-          "columns": [
-            "person_id"
-          ],
-          "isUnique": false
-        },
-        "sync_suggestions_touch_idx": {
-          "name": "sync_suggestions_touch_idx",
-          "columns": [
-            "touch_id"
-          ],
-          "isUnique": false
         }
       },
       "foreignKeys": {
@@ -2799,13 +3037,6 @@
             "person_id"
           ],
           "isUnique": false
-        },
-        "open_loops_reminder_idx": {
-          "name": "open_loops_reminder_idx",
-          "columns": [
-            "reminder_id"
-          ],
-          "isUnique": false
         }
       },
       "foreignKeys": {
@@ -2881,6 +3112,20 @@
         },
         "last_used_at": {
           "name": "last_used_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "lifetime_days": {
+          "name": "lifetime_days",
           "type": "integer",
           "primaryKey": false,
           "notNull": false,
@@ -3356,13 +3601,6 @@
             "touch_id"
           ],
           "isUnique": false
-        },
-        "auto_touches_person_idx": {
-          "name": "auto_touches_person_idx",
-          "columns": [
-            "person_id"
-          ],
-          "isUnique": false
         }
       },
       "foreignKeys": {
@@ -3688,13 +3926,6 @@
             "sent_at"
           ],
           "isUnique": false
-        },
-        "email_messages_touch_idx": {
-          "name": "email_messages_touch_idx",
-          "columns": [
-            "touch_id"
-          ],
-          "isUnique": false
         }
       },
       "foreignKeys": {
@@ -3916,13 +4147,6 @@
           "name": "outbox_person_idx",
           "columns": [
             "person_id"
-          ],
-          "isUnique": false
-        },
-        "outbox_touch_idx": {
-          "name": "outbox_touch_idx",
-          "columns": [
-            "touch_id"
           ],
           "isUnique": false
         }

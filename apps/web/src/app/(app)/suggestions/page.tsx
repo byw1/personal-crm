@@ -9,7 +9,6 @@ import {
   type SuggestionView,
 } from '@/components/suggestions';
 import { CaptureSuggestion } from '@/components/messages';
-import { aiFeatures } from '@/server/ai/runtime';
 import { Empty, Section } from '@/components/ui';
 import { requireUser } from '@/server/session';
 
@@ -101,7 +100,6 @@ export default async function SuggestionsPage() {
                 id={c.id}
                 text={c.payload.text ?? ''}
                 at={c.occurredAt ? c.occurredAt.toISOString() : null}
-                ai={aiFeatures().capture}
               />
             ))}
           </ul>

@@ -5,7 +5,7 @@ import { people, reminders } from './people.js';
 /**
  * Open loops: promises found in notes and touch logs ("I'll send her the
  * deck"), waiting for you to turn them into a reminder or wave them off.
- * Found by text rules as notes come in, and by Claude when AI is on.
+ * Found by text rules as notes come in, and by Claude over MCP.
  *
  * - `source_kind` / `source_id`: the note or touch it came from.
  * - `key`: source id plus the normalized task, so a rescan never adds the

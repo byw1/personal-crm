@@ -17,6 +17,9 @@ pull request and fails when a page is over.** A new page is picked up by itself
 and gets the default limits; one with an `[id]` in its address needs an example
 in `scripts/page-budget.mjs`.
 
+Everything in `@crm/core/shared` loads on every page. Code only one part of the
+app needs gets its own entry, like the file readers in `@crm/core/imports`.
+
 Over the limit? Show fewer rows and link to the rest. If the page really needs
 it, raise its limit in the JSON and say why there. The time limit is loose, as
 CI machines vary: it's there to catch a page that got several times slower.
@@ -56,6 +59,23 @@ an empty page.
 - **No `in (…)` with an unbounded id list.** SQLite caps bound variables;
   group or join instead.
 
+## Rules that keep saving fast
+
+- **Index every column that points at another table.** Deleting a touch makes
+  SQLite look for emails, notes and reminders that point at it, and without an
+  index it reads each table to the end. `packages/db/test/fast-writes.test.ts`
+  fails when one is missing.
+- **Group once, then look up.** `rows.filter((r) => r.personId === p.id)` inside a
+  loop over everyone is 25 million steps with 5,000 people. Use `groupBy()` and
+  `firstBy()` (`lib/group.ts`).
+- **One transaction for a batch.** Each one is a save to disk. Keep a batch that
+  runs beside the web server to about a hundred rows, so a tap can get in between.
+- **A search trigger names its columns** (`AFTER UPDATE OF …`), so starring someone
+  doesn't index them again. `narrowSearchTrigger()` in `packages/db/src/client.ts`
+  does it for the oldest one, which a migration can't change.
+- **Drizzle's statements are compiled once** and kept (`reuseStatements()`, same
+  file), so there's no need to `.prepare()` a query in a loop.
+
 ## Measured (5,000 people, `next start`, a 4-core cloud machine)
 
 | Page               | Before   | After  |
@@ -66,6 +86,18 @@ an empty page.
 | Circles            | 417 KB   | 80 KB  |
 | Gifts & dates      | 266 KB   | 170 KB |
 | Duplicates         | 234 KB   | 137 KB |
+
+| Saving                       | Before | After |
+| ---------------------------- | ------ | ----- |
+| Star 1,700 people            | 270 ms | 12 ms |
+| Move 500 people to the trash | 144 ms | 5 ms  |
+| Delete 500 touches for good  | 898 ms | 57 ms |
+| Empty 500 people from trash  | 3.5 s  | 0.5 s |
+| Export a spreadsheet         | 808 ms | 81 ms |
+| API: who's due               | 220 ms | 16 ms |
+| Store 3,000 emails           | 5.7 s  | 2.5 s |
+| Import 5,000 contacts        | 6.9 s  | 4.0 s |
+| Accept 5,000 Apple contacts  | 10.5 s | 4.3 s |
 
 Today's time went into "even out", which walked the calendar again for each of
 2,200 overdue people.
@@ -108,7 +140,7 @@ every device, and keep working without a connection.
 
 ## Background work has its own process
 
-Email sync, backups, notifications, the nightly pass, rules and webhooks run in
+Email sync, Google Contacts, backups, notifications, the nightly pass, rules and webhooks run in
 a **jobs process**, not in the web server. SQLite and mail parsing work in one go,
 so in the web server every tap waited for them.
 

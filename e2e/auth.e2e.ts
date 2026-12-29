@@ -45,10 +45,9 @@ test('sign out ends the session', async ({ browser, baseURL }) => {
   await page.getByLabel('Email').fill(OWNER.email);
   await page.getByLabel('Password').fill(OWNER.password);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await expect(page).not.toHaveURL(/\/login/);
-  // Let Today finish loading, or it can cut the next page load short.
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  await page.waitForLoadState('load');
+  // Sign-in stops at the passkey offer, which moves on by itself on a device
+  // without passkeys. Leaving before it has would collide with that.
+  await expect(page).toHaveURL('/');
 
   await page.goto('/settings');
   await page.getByRole('button', { name: 'Sign out' }).filter({ visible: true }).click();

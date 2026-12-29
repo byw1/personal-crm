@@ -3,12 +3,29 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { sql, tags } from '@crm/db';
-import { IMPORT_FORMAT_LABELS, type ImportFormat, type ImportedContact } from '@crm/core';
+import {
+  IMPORT_FORMAT_LABELS,
+  type HistoryItem,
+  type ImportFormat,
+  type ImportedContact,
+} from '@crm/core';
 import { db } from './db';
 import { requireUser } from './session';
 import * as m from './model/mutations';
 import { planImportContacts, type ImportRow } from './model/imports';
+import {
+  importChats,
+  importHistory,
+  matchPeople,
+  undoHistoryImport,
+  type ChatImport,
+  type HistoryResult,
+  type MatchedPerson,
+  type Who,
+} from './model/history-import';
+import { rememberUndo } from './undo';
 import { createCaptureKey } from './capture';
+import { noteSecurity } from './security-context';
 import { radarFromImport } from './model/job-radar';
 
 /**
@@ -70,6 +87,8 @@ export async function runImportAction(input: {
         : 0;
     revalidatePath('/people');
     revalidatePath('/companies');
+    // New custom fields show up in the column list and in Settings.
+    if (input.items.some((it) => it.contact.custom?.length)) revalidatePath('/', 'layout');
     if (jobChanges) revalidatePath('/suggestions');
     return {
       ok: true,
@@ -78,6 +97,72 @@ export async function runImportAction(input: {
       tagId: tag?.id ?? null,
       jobChanges,
     };
+  } catch (err) {
+    if (err instanceof m.InputError) return { ok: false, error: err.message };
+    throw err;
+  }
+}
+
+// ─── Past conversations ───────────────────────────────────────────────────────
+
+const MAX_HISTORY = 100_000;
+
+/** Who here each name, email or number from a file is. */
+export async function matchPeopleAction(list: Who[]): Promise<(MatchedPerson | null)[]> {
+  await requireUser();
+  return matchPeople(db(), list.slice(0, MAX_CONTACTS));
+}
+
+export type HistoryOutcome =
+  | {
+      ok: true;
+      touches: number;
+      notes: number;
+      people: number;
+      already: number;
+      undo: string | null;
+    }
+  | { ok: false; error: string };
+
+function historyDone(r: HistoryResult): HistoryOutcome {
+  const { made } = r;
+  revalidatePath('/', 'layout');
+  return {
+    ok: true,
+    touches: r.touches,
+    notes: r.notes,
+    people: made.personIds.length,
+    already: r.already,
+    undo:
+      made.touchIds.length + made.noteIds.length + made.personIds.length
+        ? rememberUndo(() => undoHistoryImport(db(), made), ['/people', '/'])
+        : null,
+  };
+}
+
+/** Log WhatsApp chats, read in the browser into days per person. */
+export async function importChatsAction(chats: ChatImport[]): Promise<HistoryOutcome> {
+  await requireUser();
+  if (chats.reduce((n, c) => n + c.days.length, 0) > MAX_HISTORY)
+    return { ok: false, error: 'That’s too much for one go. Pick fewer chats.' };
+  try {
+    return historyDone(importChats(db(), chats));
+  } catch (err) {
+    if (err instanceof m.InputError) return { ok: false, error: err.message };
+    throw err;
+  }
+}
+
+/** Log another CRM's calls, meetings and notes. */
+export async function importHistoryAction(
+  items: HistoryItem[],
+  addMissing: boolean,
+): Promise<HistoryOutcome> {
+  await requireUser();
+  if (items.length > MAX_HISTORY)
+    return { ok: false, error: 'That’s too many rows for one go. Split the file.' };
+  try {
+    return historyDone(importHistory(db(), items, { addMissing }));
   } catch (err) {
     if (err instanceof m.InputError) return { ok: false, error: err.message };
     throw err;
@@ -128,5 +213,7 @@ export async function bulkEditAction(
 /** Make a new key for the iOS Shortcut; the old one stops working. Shown once. */
 export async function newCaptureKeyAction(): Promise<string> {
   await requireUser();
-  return createCaptureKey();
+  const key = createCaptureKey();
+  await noteSecurity({ kind: 'key_made', detail: 'Capture key', keyId: 'capture' });
+  return key;
 }

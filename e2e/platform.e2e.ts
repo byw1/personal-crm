@@ -58,6 +58,9 @@ test('make a key, use the API and MCP, add a webhook and a rule', async ({ page,
   // A webhook: add, send a test, see the result, delete.
   await page.goto('/settings/integrations');
   await page.getByLabel('Send to').fill('http://127.0.0.1:9/nothing-listens-here');
+  // One rare event: other specs run at the same time, and the page only shows
+  // the last few sends, so theirs would push the test send off the list.
+  await page.getByRole('button', { name: 'Someone is restored from the trash' }).click();
   await page.getByRole('button', { name: 'Add webhook' }).click();
   await expect(page.getByText('Added. Send a test to check it.')).toBeVisible();
   await page.getByRole('button', { name: 'Send test' }).click();

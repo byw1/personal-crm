@@ -193,6 +193,16 @@ final class AppModel: ObservableObject {
         NSWorkspace.shared.open(server.localURL.appendingPathComponent(trimmed))
     }
 
+    /// Open the page that sets a new password, with a one-time code from the
+    /// server filled in. It goes after the #, which is never sent or logged.
+    func resetPassword() async throws {
+        struct Code: Decodable { let code: String }
+        let code = try await api.post("password/code", as: Code.self).code
+        var url = URLComponents(url: server.localURL.appendingPathComponent("recover"), resolvingAgainstBaseURL: false)
+        url?.fragment = "code=\(code)"
+        if let url = url?.url { NSWorkspace.shared.open(url) }
+    }
+
     /// The address to give a phone: Tailscale https when on, then crm.local, then the LAN address.
     var phoneURL: String? {
         if let ts = access?.tailscale, ts.serving, let url = ts.url { return url }

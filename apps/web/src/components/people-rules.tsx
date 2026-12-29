@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState } from 'react';
+import { formatCount } from '@crm/core/shared';
 import { countPeopleAction } from '@/server/shell-actions';
 import { cleanPeopleQuery, peopleHref } from '@/lib/people-query';
 import {
@@ -203,7 +204,7 @@ export function RulesBuilder({
         <button className={buttonClass}>
           {count === null
             ? 'Show'
-            : `Show ${count.toLocaleString('en-US')} ${count === 1 ? 'person' : 'people'}`}
+            : `Show ${formatCount(count)} ${count === 1 ? 'person' : 'people'}`}
         </button>
         <button
           type="button"

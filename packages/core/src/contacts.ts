@@ -7,10 +7,18 @@
 import { parseCsv } from './csv.js';
 import { parseVCards } from './vcard.js';
 import { normalizeContact } from './people.js';
+import type { FieldShape } from './fields.js';
+import { currentRegion, phoneKey } from './region.js';
 
 export interface ContactDetail {
   value: string;
   label: string | null;
+}
+
+/** A value for a custom field, from a matched-up column. A field with a new name is made. */
+export interface ImportedField extends FieldShape {
+  name: string;
+  value: string;
 }
 
 export interface ImportedContact {
@@ -34,6 +42,11 @@ export interface ImportedContact {
   metOn: string | null;
   /** Labels or groups from the source app, kept as tags. */
   groups: string[];
+  /** A circle by name, from a matched-up column. No such circle: kept as a tag. */
+  circle?: string | null;
+  /** `YYYY-MM-DD` you were last in touch, from a matched-up column. */
+  lastContact?: string | null;
+  custom?: ImportedField[];
 }
 
 export type ImportFormat = 'vcard' | 'google' | 'linkedin' | 'csv';
@@ -42,7 +55,7 @@ export const IMPORT_FORMAT_LABELS: Record<ImportFormat, string> = {
   vcard: 'Apple Contacts (vCard)',
   google: 'Google Contacts (CSV)',
   linkedin: 'LinkedIn connections (CSV)',
-  csv: 'Spreadsheet (CSV)',
+  csv: 'Spreadsheet',
 };
 
 export const emptyContact = (): ImportedContact => ({
@@ -67,7 +80,9 @@ export const emptyContact = (): ImportedContact => ({
 
 /**
  * Birthdays as apps write them: `1990-04-12`, `19900412`, `--04-12`,
- * `--0412`, Apple's `1604-04-12` for "no year", `04/12/1990`.
+ * `--0412`, Apple's `1604-04-12` for "no year", `04/12/1990`. Which half of
+ * the last one is the month follows your region, unless only one fits;
+ * `12.04.1990` is always day first.
  */
 export function parseBirthday(raw: string): ImportedContact['birthday'] {
   const v = raw.trim().replace(/T.*$/, '');
@@ -82,10 +97,13 @@ export function parseBirthday(raw: string): ImportedContact['birthday'] {
   } else if ((match = v.match(/^--(\d{2})-?(\d{2})$/))) {
     m = Number(match[1]);
     d = Number(match[2]);
-  } else if ((match = v.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?$/))) {
-    m = Number(match[1]);
-    d = Number(match[2]);
-    y = match[3] ? Number(match[3]) : null;
+  } else if ((match = v.match(/^(\d{1,2})([/.-])(\d{1,2})(?:\2(\d{4}))?\.?$/))) {
+    const [a, b] = [Number(match[1]), Number(match[3])];
+    // Dots are only used day first ("15.04.1990").
+    const usual = match[2] === '.' || currentRegion().dateOrder === 'dmy';
+    const dayFirst = a > 12 || (usual && b <= 12);
+    [m, d] = dayFirst ? [b, a] : [a, b];
+    y = match[4] ? Number(match[4]) : null;
   } else return null;
   if (y !== null && (y <= 1604 || y < 1800)) y = null;
   if (m < 1 || m > 12 || d < 1 || d > 31) return null;
@@ -295,7 +313,7 @@ function fromGenericCsv(header: string[], rows: string[][]): ImportedContact[] {
 // ─── Detect and parse ─────────────────────────────────────────────────────────
 
 /** Find the header row (LinkedIn puts a few lines of notes above it). */
-function findHeader(rows: string[][]): number {
+export function findHeader(rows: string[][]): number {
   for (let i = 0; i < Math.min(rows.length, 15); i++) {
     const cells = rows[i]!.map((c) => c.trim().toLowerCase());
     const hasName = cells.some((c) =>
@@ -410,12 +428,6 @@ export function contactKeys(c: Pick<ImportedContact, 'emails' | 'phones' | 'link
   }
   for (const l of c.links) keys.push(`url:${normalizeContact('url', l.value)}`);
   return keys;
-}
-
-/** The last 10 digits, so "+1 (512) 555-0100" and "512.555.0100" match. Null if too short to trust. */
-export function phoneKey(value: string): string | null {
-  const digits = value.replace(/\D/g, '');
-  return digits.length >= 7 ? digits.slice(-10) : null;
 }
 
 /**

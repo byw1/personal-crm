@@ -3,11 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
-import {
-  aiFollowUpDraftAction,
-  completeFollowUpAction,
-  stopFollowUpsAction,
-} from '@/server/intake-actions';
+import { completeFollowUpAction, stopFollowUpsAction } from '@/server/intake-actions';
 import type { FollowUpItem } from '@/server/model/intake';
 import { useTextDraft } from './drafts';
 import { useToast } from './shell/toast';
@@ -38,7 +34,7 @@ function lateLabel(lateBy: number) {
  * draft in Messages or Mail (or copy it), send it yourself, then mark it sent,
  * which logs the touch.
  */
-export function FollowUpCard({ item, ai }: { item: FollowUpItem; ai: boolean }) {
+export function FollowUpCard({ item }: { item: FollowUpItem }) {
   const router = useRouter();
   const toast = useToast();
   const [text, setText] = useState(item.draft);
@@ -46,7 +42,6 @@ export function FollowUpCard({ item, ai }: { item: FollowUpItem; ai: boolean }) 
   const [opened, setOpened] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const [drafting, startDraft] = useTransition();
   const [pending, start] = useTransition();
   const [gone, setGone] = useState(false);
   const kept = useTextDraft(
@@ -155,23 +150,6 @@ export function FollowUpCard({ item, ai }: { item: FollowUpItem; ai: boolean }) 
         >
           {copied ? 'Copied' : 'Copy'}
         </button>
-        {ai ? (
-          <button
-            type="button"
-            disabled={drafting}
-            className={linkButtonClass}
-            onClick={() =>
-              startDraft(async () => {
-                setError(null);
-                const res = await aiFollowUpDraftAction(item.reminderId);
-                if (res.ok) setText(res.value);
-                else setError(res.error);
-              })
-            }
-          >
-            {drafting ? 'Writing…' : '✨ Write with Claude'}
-          </button>
-        ) : null}
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <button

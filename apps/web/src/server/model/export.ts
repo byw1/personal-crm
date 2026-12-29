@@ -33,6 +33,7 @@ import {
 } from '@crm/db';
 import { BRAND } from '@crm/brand';
 import { toCsv, toVCard, type ContactDetail } from '@crm/core';
+import { firstBy, groupBy } from '@/lib/group';
 import { fieldValuesFor, listFields } from './fields';
 
 export type ExportFormat = 'json' | 'csv' | 'vcard';
@@ -116,15 +117,27 @@ function gather(db: Database, ids?: string[]): FullPerson[] {
     .from(personTags)
     .innerJoin(tags, eq(tags.id, personTags.tagId))
     .all();
+  // Grouped once: looking through every row for each person took a second
+  // with 5,000 people, and four times that with twice as many.
+  const methodsOf = groupBy(methods, (m) => m.personId);
+  const jobOf = firstBy(
+    jobs.filter((j) => !j.endedOn),
+    (j) => j.personId,
+  );
+  const birthdayOf = firstBy(
+    dates.filter((d) => d.kind === 'birthday'),
+    (d) => d.personId,
+  );
+  const tagsOf = groupBy(tagRows, (t) => t.personId);
   return rows.map((p) => {
-    const mine = methods.filter((m) => m.personId === p.id);
+    const mine = methodsOf.get(p.id) ?? [];
     const pick = (kinds: string[]) =>
       mine
         .filter((m) => kinds.includes(m.kind))
         .sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary))
         .map((m) => ({ value: m.value, label: m.label }));
-    const job = jobs.find((j) => j.personId === p.id && !j.endedOn) ?? null;
-    const bday = dates.find((d) => d.personId === p.id && d.kind === 'birthday');
+    const job = jobOf.get(p.id) ?? null;
+    const bday = birthdayOf.get(p.id);
     return {
       person: p,
       circle: p.circleId ? (circleName.get(p.circleId) ?? null) : null,
@@ -135,7 +148,7 @@ function gather(db: Database, ids?: string[]): FullPerson[] {
       links: pick(['url', 'social']),
       addresses: pick(['address']),
       birthday: bday ? { month: bday.month, day: bday.day, year: bday.year } : null,
-      tags: tagRows.filter((t) => t.personId === p.id).map((t) => t.name),
+      tags: (tagsOf.get(p.id) ?? []).map((t) => t.name),
     };
   });
 }

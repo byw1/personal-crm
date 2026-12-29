@@ -15,6 +15,7 @@ const PAGES = [
   '/settings',
   '/settings/menu',
   '/settings/backups',
+  '/settings/region',
   '/settings/photos',
   '/help',
   '/people/new',

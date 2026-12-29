@@ -11,6 +11,7 @@ const GROUPS = [
     tabs: [
       { href: '/settings', label: 'Access' },
       { href: '/settings/sign-in', label: 'Sign-in' },
+      { href: '/settings/region', label: 'Region & display' },
       { href: '/settings/menu', label: 'Menu' },
       { href: '/settings/fields', label: 'Fields' },
     ],
@@ -26,12 +27,13 @@ const GROUPS = [
   {
     label: 'Connected',
     tabs: [
+      { href: '/settings/claude', label: 'Claude' },
       { href: '/settings/iphone', label: 'iPhone' },
       { href: '/settings/photos', label: 'Photos' },
       { href: '/settings/email', label: 'Email' },
+      { href: '/settings/google', label: 'Google Contacts' },
       { href: '/settings/comms', label: 'Comms' },
       { href: '/settings/integrations', label: 'Integrations' },
-      { href: '/settings/ai', label: 'AI' },
     ],
   },
   {

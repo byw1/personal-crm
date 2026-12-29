@@ -168,7 +168,7 @@ export default async function InsightsPage({
         <p className="mt-2 text-xs text-neutral-500">The last bar is this week so far.</p>
       </Section>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Section title="Circle health">
           {ins.circles.length === 0 ? (
             <Empty>No circles yet.</Empty>

@@ -8,10 +8,11 @@ export const dynamic = 'force-dynamic';
 /**
  * The MCP server for Claude and other assistants (docs/api.md#mcp).
  * Streamable HTTP without sessions or a server-to-client stream: every
- * POST gets its answer as JSON. Same API keys as `/api/v1`.
+ * POST gets its answer as JSON. Takes the same API keys
+ * as `/api/v1`, and the tokens of apps connected with one click.
  */
 export async function POST(req: Request) {
-  const auth = authenticate(req);
+  const auth = authenticate(req, { mcp: true });
   if (!auth.ok) return auth.response;
   let body: unknown;
   try {

@@ -11,19 +11,25 @@ import {
   count,
   desc,
   eq,
+  gt,
   gte,
   importantDates,
   inArray,
+  isNotNull,
   isNull,
+  lte,
   notes,
+  or,
   people,
   reminders,
+  sql,
   talkingPoints,
   touchPeople,
   touches,
   type Database,
 } from '@crm/db';
 import {
+  addDays,
   daysBetween,
   effectiveCadence,
   fullName,
@@ -32,6 +38,20 @@ import {
   type TouchHealth,
 } from '@crm/core/shared';
 import { lastReviewFinished } from './mutations';
+
+/**
+ * Today reads thousands of people to find the few it shows, so it asks for
+ * the columns it needs. Whole rows (summary, notes on how you met, …) take
+ * several times as long to load.
+ */
+const byName = new Intl.Collator();
+
+const nameColumns = {
+  id: people.id,
+  firstName: people.firstName,
+  lastName: people.lastName,
+  nickname: people.nickname,
+};
 
 export interface DuePerson {
   id: string;
@@ -57,10 +77,31 @@ export function duePeople(
   opts: { soon?: boolean; withinDays?: number } = {},
 ): DuePerson[] {
   const rows = db
-    .select({ p: people, c: circles })
+    .select({
+      p: {
+        ...nameColumns,
+        cadenceDays: people.cadenceDays,
+        createdAt: people.createdAt,
+        lastTouchAt: people.lastTouchAt,
+        snoozedUntil: people.snoozedUntil,
+        starred: people.starred,
+      },
+      c: {
+        id: circles.id,
+        name: circles.name,
+        color: circles.color,
+        cadenceDays: circles.cadenceDays,
+      },
+    })
     .from(people)
     .leftJoin(circles, eq(circles.id, people.circleId))
-    .where(and(isNull(people.deletedAt), isNull(people.archivedAt)))
+    .where(
+      and(
+        isNull(people.deletedAt),
+        isNull(people.archivedAt),
+        or(isNotNull(people.cadenceDays), isNotNull(circles.cadenceDays)),
+      ),
+    )
     .all();
   const out: DuePerson[] = [];
   for (const { p, c } of rows) {
@@ -102,7 +143,7 @@ export function duePeople(
     (a, b) =>
       a.dueInDays / a.cadence - b.dueInDays / b.cadence ||
       Number(b.starred) - Number(a.starred) ||
-      a.name.localeCompare(b.name),
+      byName.compare(a.name, b.name),
   );
 }
 
@@ -121,10 +162,26 @@ export interface DueReminder {
 /** Open reminders due by `today` (snoozed ones once their snooze ends), oldest first. */
 export function dueReminders(db: Database, today: string, aheadDays = 0): DueReminder[] {
   const rows = db
-    .select({ r: reminders, p: people })
+    .select({
+      r: {
+        id: reminders.id,
+        title: reminders.title,
+        dueOn: reminders.dueOn,
+        repeat: reminders.repeat,
+        snoozedUntil: reminders.snoozedUntil,
+      },
+      p: { ...nameColumns, deletedAt: people.deletedAt },
+    })
     .from(reminders)
     .leftJoin(people, eq(people.id, reminders.personId))
-    .where(and(isNull(reminders.doneAt), isNull(reminders.deletedAt)))
+    .where(
+      and(
+        isNull(reminders.doneAt),
+        isNull(reminders.deletedAt),
+        // A snooze only ever shows it later than its due day.
+        lte(reminders.dueOn, addDays(today, aheadDays)),
+      ),
+    )
     .orderBy(asc(reminders.dueOn))
     .all();
   const out: DueReminder[] = [];
@@ -162,13 +219,34 @@ export interface UpcomingDate {
   person: { id: string; name: string; firstName: string };
 }
 
+/**
+ * Narrows yearly dates to those that could fall in the next `days` days, so
+ * SQLite skips the rest of the year. Keeps a few too many on purpose: dates
+ * with a longer reminder of their own, and the 29th to 31st, which move to the
+ * month's last day when it's shorter. `nextOccurrence` has the final say.
+ */
+function maybeWithin(today: string, days: number) {
+  if (days >= 330) return undefined;
+  const md = (day: string) => Number(day.slice(5, 7)) * 100 + Number(day.slice(8, 10));
+  const from = md(today);
+  const to = md(addDays(today, days));
+  const key = sql`(${importantDates.month} * 100 + ${importantDates.day})`;
+  return or(
+    from <= to
+      ? sql`${key} between ${from} and ${to}`
+      : sql`(${key} >= ${from} or ${key} <= ${to})`,
+    gt(importantDates.day, 28),
+    gt(importantDates.remindDaysBefore, days),
+  );
+}
+
 /** Birthdays and other yearly dates in the next `days` days (or their reminder window). */
 export function upcomingDates(db: Database, today: string, days = 14): UpcomingDate[] {
   const rows = db
-    .select({ d: importantDates, p: people })
+    .select({ d: importantDates, p: nameColumns })
     .from(importantDates)
     .innerJoin(people, eq(people.id, importantDates.personId))
-    .where(and(isNull(people.deletedAt), isNull(people.archivedAt)))
+    .where(and(isNull(people.deletedAt), isNull(people.archivedAt), maybeWithin(today, days)))
     .all();
   const out: UpcomingDate[] = [];
   for (const { d, p } of rows) {

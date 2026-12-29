@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react';
 import Link from 'next/link';
-import { initials, timeAgo } from '@crm/core/shared';
+import { timeAgo } from '@crm/core/shared';
 import type { PersonCard } from '@/server/people';
 import { bulkEditAction } from '@/server/data-actions';
 import type { BulkEdit } from '@/server/model/mutations';
@@ -14,6 +14,19 @@ import {
   linkButtonClass,
   quietButtonClass,
 } from './ui';
+
+/** What one row shows, and nothing else: 100 of these go to the browser. */
+export interface PersonListRow {
+  id: string;
+  name: string;
+  initials: string;
+  /** "Designer at Acme · Lisbon", or their one-line summary. */
+  line: string;
+  circle: PersonCard['circle'];
+  lastTouchAt: Date | null;
+  health: PersonCard['health'];
+  starred: boolean;
+}
 
 type Opt = { id: string; name: string };
 
@@ -27,7 +40,7 @@ export function PeopleList({
   tags,
   archived,
 }: {
-  people: PersonCard[];
+  people: PersonListRow[];
   circles: Opt[];
   tags: Opt[];
   archived: boolean;
@@ -227,25 +240,14 @@ export function PeopleList({
               data-nav-item
               className="flex min-w-0 flex-1 items-center gap-3 px-3 py-3 hover:bg-neutral-50 focus:bg-neutral-50 dark:hover:bg-neutral-800/50 dark:focus:bg-neutral-800/50"
             >
-              <Avatar initials={initials(p)} />
+              <Avatar initials={p.initials} />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   <span className="truncate font-medium">{p.name}</span>
                   {p.starred ? <span aria-label="Starred">★</span> : null}
                   <HealthDot health={p.health} />
                 </div>
-                <p className="truncate text-sm text-neutral-500">
-                  {[
-                    p.title && p.company
-                      ? `${p.title} at ${p.company.name}`
-                      : (p.company?.name ?? p.title),
-                    p.city,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ') ||
-                    p.summary ||
-                    ' '}
-                </p>
+                <p className="truncate text-sm text-neutral-500">{p.line || ' '}</p>
               </div>
               <div className="hidden shrink-0 flex-col items-end gap-1 sm:flex">
                 <CircleBadge circle={p.circle} />

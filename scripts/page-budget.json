@@ -1,0 +1,10 @@
+{
+  "default": { "kb": 180, "js": 215, "ms": 800 },
+  "pages": {
+    "/": { "kb": 200, "ms": 300, "why": "The page opened most. Aim for under 100 ms on a Mac." },
+    "/people": { "kb": 260, "why": "100 people at a time." },
+    "/people/[id]": { "kb": 200, "why": "Everything about one person." },
+    "/network": { "kb": 230, "why": "The drawing: 60 people and the lines between them." },
+    "/network/occasions": { "kb": 200, "why": "15 dates, each with gift ideas from your notes." }
+  }
+}

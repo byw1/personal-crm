@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { inArray, people } from '@crm/db';
-import { fullName, timeAgo } from '@crm/core/shared';
+import { formatDate, fullName, timeAgo } from '@crm/core/shared';
 import { PhotosLinkForm } from '@/components/photos-link';
 import { Empty, Section, linkButtonClass, quietButtonClass } from '@/components/ui';
 import { db } from '@/server/db';
@@ -16,10 +16,7 @@ import { requireUser } from '@/server/session';
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Photos' };
 
-const day = (iso: string | null | undefined) =>
-  iso
-    ? new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-    : null;
+const day = (iso: string | null | undefined) => (iso ? formatDate(iso) : null);
 
 function count(p: PhotosPerson) {
   const parts = [`${p.photos} photo${p.photos === 1 ? '' : 's'}`];

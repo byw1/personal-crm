@@ -1,4 +1,4 @@
-import { formatBytes as bytes, timeAgo } from '@crm/core/shared';
+import { formatBytes as bytes, formatDateTime, timeAgo } from '@crm/core/shared';
 
 /** Small display helpers for the Settings pages. Server-safe. */
 
@@ -18,10 +18,7 @@ export function ago(iso: string | null | undefined): string {
 }
 
 export function when(iso: string): string {
-  return new Date(iso).toLocaleString('en-US', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  });
+  return formatDateTime(iso);
 }
 
 const DOT = {

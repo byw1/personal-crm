@@ -1,8 +1,7 @@
 /**
- * Search by meaning, without AI: widen the question into related words
+ * Search by meaning: widen the question into related words
  * (`meaningTerms` in @crm/core) and look for any of them in notes and touch
- * logs, best matches first. With AI on, server/ai/meaning.ts widens the
- * words further and has Claude reread these matches.
+ * logs, best matches first.
  */
 import type { Database } from '@crm/db';
 import { fullName, meaningTerms, termsToFts } from '@crm/core/shared';
@@ -13,7 +12,7 @@ export interface MeaningHit {
   text: string;
   at: Date;
   people: { id: string; name: string }[];
-  /** Why it matched: Claude's reason, or the words that matched. */
+  /** Why it matched: the words that matched. */
   why: string | null;
 }
 

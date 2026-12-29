@@ -240,6 +240,17 @@ export function fieldValuesFor(
   return out;
 }
 
+/** What someone has for one field, as stored. */
+export function getFieldValue(db: Database, personId: string, fieldId: string): string | null {
+  return (
+    db
+      .select({ value: customValues.value })
+      .from(customValues)
+      .where(and(eq(customValues.personId, personId), eq(customValues.fieldId, fieldId)))
+      .get()?.value ?? null
+  );
+}
+
 /** Set one field for someone; empty clears it. */
 export function setFieldValue(
   db: Database,

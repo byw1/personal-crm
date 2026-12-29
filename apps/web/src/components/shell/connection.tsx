@@ -2,6 +2,7 @@
 
 import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { formatDate, formatTime } from '@crm/core/shared';
 import type { FlushResult } from '@/lib/outbox';
 import { outbox, usePendingOps } from './outbox';
 import { useToast } from './toast';
@@ -55,9 +56,7 @@ function timeLabel(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
   const sameDay = d.toDateString() === new Date().toDateString();
-  return sameDay
-    ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
-    : d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+  return sameDay ? formatTime(d) : formatDate(d, { year: false });
 }
 
 export function Connection() {

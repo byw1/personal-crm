@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useRef, useState } from 'react';
 import { useFormStatus } from 'react-dom';
-import { RELATIONSHIP_KINDS, RELATIONSHIP_LABELS } from '@crm/core/shared';
+import { RELATIONSHIP_KINDS, RELATIONSHIP_LABELS, currentRegion } from '@crm/core/shared';
 import {
   addContactAction,
   addDateAction,
@@ -14,6 +14,7 @@ import {
   updateNoteAction,
   type ActionState,
 } from '@/server/actions';
+import { FormDraft } from './drafts';
 import { NoteFiles } from './files';
 import { MentionTextarea } from './mention-textarea';
 import { PersonPicker } from './person-picker';
@@ -92,13 +93,27 @@ export function Disclosure({
 
 // ─── Notes ────────────────────────────────────────────────────────────────────
 
-export function NoteForm({ personId, companyId }: { personId?: string; companyId?: string }) {
+export function NoteForm({
+  personId,
+  companyId,
+  about,
+}: {
+  personId?: string;
+  companyId?: string;
+  /** Whose note it is, for the list of unfinished drafts. */
+  about: string;
+}) {
   const { state, run, ref, round } = useResettingAction(createNoteAction);
   return (
     <form ref={ref} action={run} id="note-form" className="space-y-2">
       {personId ? <input type="hidden" name="personId" value={personId} /> : null}
       {companyId ? <input type="hidden" name="companyId" value={companyId} /> : null}
       <MentionTextarea key={round} name="body" placeholder="Add a note…" />
+      <FormDraft
+        id={`note:${personId ?? companyId ?? 'new'}`}
+        label={`Note about ${about}`}
+        state={state}
+      />
       <ErrorText state={state} />
       <div className="flex items-center justify-between">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -130,10 +145,11 @@ export function EditNoteForm({
     <form action={run} className="space-y-2">
       <input type="hidden" name="id" value={id} />
       <MentionTextarea name="body" defaultValue={body} rows={5} autoFocus />
+      <FormDraft id={`note:${id}`} label="An edited note" state={state} />
       <ErrorText state={state} />
       <div className="flex gap-2">
         <SubmitButton>Save</SubmitButton>
-        <button type="button" onClick={onDone} className={quietButtonClass}>
+        <button type="button" data-discard-draft onClick={onDone} className={quietButtonClass}>
           Cancel
         </button>
       </div>
@@ -208,6 +224,7 @@ export function LogTouchForm({
         rows={2}
         placeholder={`What did you and ${firstName} talk about? (optional)`}
       />
+      <FormDraft id={`touch:${personId}`} label={`What you and ${firstName} did`} state={state} />
       <div className="flex flex-wrap items-center gap-3">
         <label className="flex items-center gap-2 text-sm">
           <span className="text-neutral-500">On</span>
@@ -350,6 +367,40 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 export function DateForm({ personId, onDone }: { personId: string; onDone: () => void }) {
   const { state, run, ref } = useResettingAction(addDateAction);
   const [kind, setKind] = useState('birthday');
+  // The order people say it in: "4 March" or "March 4".
+  const dayFirst = currentRegion().dateOrder === 'dmy';
+  const month = (
+    <select
+      key="month"
+      name="month"
+      required
+      className={inputClass}
+      aria-label="Month"
+      defaultValue=""
+    >
+      <option value="" disabled>
+        Month
+      </option>
+      {MONTHS.map((m, i) => (
+        <option key={m} value={i + 1}>
+          {m}
+        </option>
+      ))}
+    </select>
+  );
+  const day = (
+    <input
+      key="day"
+      name="day"
+      type="number"
+      min={1}
+      max={31}
+      required
+      placeholder="Day"
+      className={inputClass}
+      aria-label="Day"
+    />
+  );
   return (
     <form ref={ref} action={run} className="space-y-2">
       <input type="hidden" name="personId" value={personId} />
@@ -376,26 +427,7 @@ export function DateForm({ personId, onDone }: { personId: string; onDone: () =>
         ) : null}
       </div>
       <div className="flex gap-2">
-        <select name="month" required className={inputClass} aria-label="Month" defaultValue="">
-          <option value="" disabled>
-            Month
-          </option>
-          {MONTHS.map((m, i) => (
-            <option key={m} value={i + 1}>
-              {m}
-            </option>
-          ))}
-        </select>
-        <input
-          name="day"
-          type="number"
-          min={1}
-          max={31}
-          required
-          placeholder="Day"
-          className={inputClass}
-          aria-label="Day"
-        />
+        {dayFirst ? [day, month] : [month, day]}
         <input
           name="year"
           type="number"

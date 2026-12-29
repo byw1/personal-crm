@@ -11,6 +11,10 @@
     "./shared": {
       "types": "./dist/shared.d.ts",
       "import": "./dist/shared.js"
+    },
+    "./imports": {
+      "types": "./dist/imports.d.ts",
+      "import": "./dist/imports.js"
     }
   },
   "main": "./dist/index.js",
@@ -21,6 +25,7 @@
   },
   "dependencies": {
     "@crm/brand": "workspace:*",
+    "libphonenumber-js": "^1.13.19",
     "zod": "^4.6.7"
   },
   "devDependencies": {

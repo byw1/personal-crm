@@ -2,6 +2,7 @@
  * The parts of @crm/core with no Node-only dependencies, safe to import from
  * client components (the main entry pulls in node:crypto for passwords).
  */
+export * from './region.js';
 export * from './people.js';
 export * from './dates.js';
 export * from './cadence.js';
@@ -29,5 +30,6 @@ export * from './email.js';
 export * from './reply.js';
 export * from './texts.js';
 export * from './plan.js';
+export * from './share.js';
 export * from './fields.js';
 export * from './files.js';

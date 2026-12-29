@@ -1,6 +1,6 @@
 /** A small RFC 4180 CSV reader and writer: quotes, doubled quotes, newlines inside fields, a BOM. */
 
-export function parseCsv(text: string): string[][] {
+export function parseCsv(text: string, separator = ','): string[][] {
   const src = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
   const rows: string[][] = [];
   let row: string[] = [];
@@ -27,7 +27,7 @@ export function parseCsv(text: string): string[][] {
     if (c === '"' && field === '') {
       quoted = true;
       i++;
-    } else if (c === ',') {
+    } else if (c === separator) {
       row.push(field);
       field = '';
       i++;
@@ -48,6 +48,26 @@ export function parseCsv(text: string): string[][] {
   }
   // Blank lines come out as [''].
   return rows.filter((r) => !(r.length === 1 && r[0]!.trim() === ''));
+}
+
+/**
+ * What separates the columns. Excel writes `;` in countries where the comma
+ * is the decimal point, and copying from a sheet gives tabs.
+ */
+export function csvSeparator(text: string): ',' | ';' | '\t' {
+  const head = text.slice(0, 20_000);
+  let best: ',' | ';' | '\t' = ',';
+  let most = 0;
+  for (const sep of [',', ';', '\t'] as const) {
+    // Columns in the first few rows: the real separator splits all of them.
+    const rows = parseCsv(head, sep).slice(0, 5);
+    const columns = Math.min(...rows.map((r) => r.length));
+    if (rows.length && columns > most) {
+      most = columns;
+      best = sep;
+    }
+  }
+  return best;
 }
 
 const needsQuotes = /[",\r\n]|^\s|\s$/;

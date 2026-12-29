@@ -2,8 +2,8 @@
  * Open loops: promises hiding in notes and touch logs ("I'll send her the
  * deck", "promised to intro him to Dana next week"). Pure text rules, tuned
  * to miss rather than nag: the phrase has to start with a doing word from
- * an allow-list. Claude can find the subtler ones (see the web app's
- * `findLoopsWithClaude`); these rules work with AI off.
+ * an allow-list. Claude can find the subtler ones over MCP
+ * (`add_open_loop`).
  */
 
 import { WHEN, whenToDay } from './capture.js';

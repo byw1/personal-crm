@@ -1,0 +1,10 @@
+-- loses: nothing
+DROP INDEX `notes_touch_idx`;
+DROP INDEX `reminders_company_idx`;
+DROP INDEX `talking_points_touch_idx`;
+DROP INDEX `sync_suggestions_person_idx`;
+DROP INDEX `sync_suggestions_touch_idx`;
+DROP INDEX `open_loops_reminder_idx`;
+DROP INDEX `auto_touches_person_idx`;
+DROP INDEX `email_messages_touch_idx`;
+DROP INDEX `outbox_touch_idx`;

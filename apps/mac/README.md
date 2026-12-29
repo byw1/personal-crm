@@ -24,13 +24,13 @@ runners for every pull request, runs the app once with `--self-test`, and on a
 `personal-crm-mac-intel.dmg` to the release. Those names are what the app's
 updater looks for.
 
-### Signing (optional)
+### Signing
 
-Without secrets the app is signed ad hoc and opens the first time with
-right-click → Open. For a Developer ID build, set these repository secrets:
-`MAC_CERT_P12` (base64 of the .p12), `MAC_CERT_PASSWORD`,
-`MAC_CODESIGN_IDENTITY` (`Developer ID Application: …`), and for notarizing
-`MAC_NOTARY_APPLE_ID`, `MAC_NOTARY_TEAM_ID`, `MAC_NOTARY_PASSWORD`.
+Without an Apple Developer account the app is signed ad hoc, and macOS makes
+people allow it once in System Settings. With one, releases are signed and
+notarized and simply open: [docs/mac-signing.md](../../docs/mac-signing.md) has
+the steps. `scripts/signing.sh` does the work, and the **Check Mac signing**
+workflow proves the secrets are right without making a release.
 
 ## Quick capture (⌥Space)
 

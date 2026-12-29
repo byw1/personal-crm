@@ -91,7 +91,7 @@ const NO_EXTRA: Extra = { title: null, email: null, phone: null, link: null };
  * Rapid add: a name and a few words, Enter, next. A scan fills the fields
  * (and keeps email, phone and LinkedIn from the card).
  */
-export function EventQuickAdd({ eventId, ai }: { eventId: string; ai: boolean }) {
+export function EventQuickAdd({ eventId }: { eventId: string }) {
   const router = useRouter();
   const [f, setF] = useState(EMPTY);
   const [extra, setExtra] = useState<Extra>(NO_EXTRA);
@@ -132,7 +132,6 @@ export function EventQuickAdd({ eventId, ai }: { eventId: string; ai: boolean })
       >
         <div className="flex flex-wrap items-center gap-3">
           <ScanButton
-            ai={ai}
             className={quietButtonClass}
             label="Scan badge"
             onResult={(o) => {

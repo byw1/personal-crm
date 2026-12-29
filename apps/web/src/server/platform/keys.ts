@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { apiKeys, and, desc, eq, isNull, type Database } from '@crm/db';
 import { InputError } from '../model/mutations';
+import { keyIdForAccessToken } from './oauth';
 
 /**
  * API keys for the public API, the MCP server and the browser extension.
@@ -145,14 +146,11 @@ export function findApiKey(db: Database, headers: Headers): typeof apiKeys.$infe
     headers.get('authorization')?.match(/^Bearer\s+(\S+)$/i)?.[1] ??
     headers.get('x-api-key')?.trim() ??
     '';
-  if (!/^crm_[a-z0-9]{8}_[A-Za-z0-9_-]{20,}$/.test(raw)) return null;
-  return (
-    db
-      .select()
-      .from(apiKeys)
-      .where(eq(apiKeys.keyHash, hashKey(raw)))
-      .get() ?? null
-  );
+  // An app connected with one click sends a short-lived token that stands for its key.
+  const granted = raw.startsWith('crmat_') ? keyIdForAccessToken(db, raw) : null;
+  if (!granted && !/^crm_[a-z0-9]{8}_[A-Za-z0-9_-]{20,}$/.test(raw)) return null;
+  const match = granted ? eq(apiKeys.id, granted) : eq(apiKeys.keyHash, hashKey(raw));
+  return db.select().from(apiKeys).where(match).get() ?? null;
 }
 
 /** The key sent with a request, if it's live. */
@@ -174,3 +172,7 @@ export const looksLikeApiKey = (headers: Headers) =>
   /^(Bearer\s+)?crm_[a-z0-9]{8}_/i.test(
     headers.get('authorization') ?? headers.get('x-api-key') ?? '',
   );
+
+/** Is this the token of an app connected with one click (see oauth.ts)? */
+export const isOauthToken = (headers: Headers) =>
+  /^Bearer\s+crmat_/i.test(headers.get('authorization') ?? '');

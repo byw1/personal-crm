@@ -123,8 +123,8 @@ Settings → Daily loop edits them. Pure logic is in `@crm/core` (`loops.ts`,
 
 - **Open loops** (`server/model/loops.ts`): `scanOpenLoops` reads notes and
   touches changed since `loops.scanned_at` (first run: last 30 days) with
-  the text rules; Today and a person's page call it on load. Claude's pass
-  (AI feature `loops`) runs nightly and from Today's "Look for more".
+  the text rules; Today and a person's page call it on load, and it runs
+  nightly. Claude can add ones the rules miss (`add_open_loop`).
   "Remind me" adds a reminder; Undo deletes it and reopens the loop.
 - **Even out the load** (`server/model/load.ts`): plans who's due in the
   next 14 days into about `perDay` a day, most overdue first, and snoozes
@@ -148,7 +148,7 @@ Settings → Daily loop edits them. Pure logic is in `@crm/core` (`loops.ts`,
   reminders 90+ days late are only listed, for one-tap action.
 - **Search by meaning** (`server/model/meaning.ts`, page `/people/meaning`):
   widens the question into related words and searches notes (FTS) and touch
-  logs; with AI feature `meaning`, Claude widens it further and rereads.
+  logs. Claude can use the same search (`search_notes`).
 
 ## Insights
 
@@ -188,6 +188,13 @@ until a suggestion is accepted.
   `contact_new` links the card to null so it never comes back; a dismissed
   update comes back only when the card gains something new. Cards that leave
   Contacts drop their pending suggestions; nothing is ever deleted here.
+- **Google Contacts** (`server/google/`) goes through the same matching with
+  source `google-contacts`. The People API is read in full every hour (a page per
+  1,000 people), so there's no sync token to expire. Settings and the encrypted
+  sign-in live in app_settings `google`; after each read, `applyGoogleBook` accepts
+  what the owner said not to ask about. Accepting a `contact_new` first looks for
+  someone with the same email, phone or profile, so a person in both address books
+  is made once.
 - **Calendar.** A past, timed event whose guests include people here (by
   email), that you didn't decline and that has at most `maxAttendees` guests,
   becomes a `meeting` (accepting logs a `meet` or `video` touch at its start
@@ -197,6 +204,25 @@ until a suggestion is accepted.
   `<calendar id>@<start epoch>`, so each repeat of a repeating event counts.
 - Last-run summaries live in app_settings `sync.contacts.last` and
   `sync.calendar.last`. Merging people moves their links and suggestions.
+
+## Imported history
+
+`server/model/history-import.ts` logs WhatsApp chats and another CRM's activity
+file. Files are read in the browser (`whatsapp.ts`, `columns.ts`, `xlsx.ts` and
+`unzip.ts` in `@crm/core`); only the result is posted.
+
+- WhatsApp: one `text` touch per person per day you wrote something, one `call` or
+  `video` touch per call that connected. In a group, a day counts for each person
+  who wrote on a day you did.
+- Every touch has a key in `auto_touches` (source `whatsapp` or `history`), so the
+  same file twice adds nothing and a deleted touch stays deleted. Undo removes the
+  keys too.
+- A spreadsheet column can fill a custom field (`field:<id>`) or make one
+  (`newField`, its kind guessed from every cell by `guessFieldKind`). `importContacts`
+  makes the missing fields, never writes over a value someone already has, and what
+  doesn't fit its field goes in the note. Our own CSV export reads back the same way.
+- `dropEvents` takes these touches and notes out of `events` in the same
+  transaction: rules and webhooks are about what happens now.
 
 ## Network
 

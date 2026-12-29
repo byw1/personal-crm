@@ -24,6 +24,12 @@ export function rememberUndo(run: Undo['run'], paths: string[] = []): string {
   return token;
 }
 
+/** Whether this token still works. */
+export function canUndo(token: string): boolean {
+  const u = store.get(token);
+  return !!u && u.expires >= Date.now();
+}
+
 /** Runs and forgets the undo; returns the paths to refresh, or null if it expired. */
 export async function runUndo(token: string): Promise<string[] | null> {
   const u = store.get(token);

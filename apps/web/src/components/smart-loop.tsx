@@ -326,14 +326,15 @@ export function CadenceFitNudge({ fit, firstName }: { fit: CadenceFitView; first
   );
 }
 
-/** The list on Circles, with "Use all". */
-export function CadenceFitList({ fits }: { fits: CadenceFitView[] }) {
+/** The list on Circles, with "Use all". `fits` is the first few of `total`. */
+export function CadenceFitList({ fits, total }: { fits: CadenceFitView[]; total: number }) {
   const toast = useToast();
   const router = useRouter();
   const [pending, start] = useTransition();
   const [gone, setGone] = useState<Set<string>>(new Set());
   const shown = fits.filter((f) => !gone.has(f.personId));
-  if (!shown.length) {
+  const left = total - (fits.length - shown.length);
+  if (!left) {
     return (
       <Empty>
         Every cadence matches how often you really talk. New suggestions show up here as you log
@@ -345,7 +346,7 @@ export function CadenceFitList({ fits }: { fits: CadenceFitView[] }) {
   return (
     <div data-testid="cadence-fits">
       <ul className="divide-y divide-neutral-100 dark:divide-neutral-800">
-        {shown.slice(0, 30).map((f) => (
+        {shown.map((f) => (
           <li key={f.personId} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center">
             <div className="min-w-0 flex-1">
               <Link href={`/people/${f.personId}`} className="font-medium hover:underline">
@@ -388,7 +389,7 @@ export function CadenceFitList({ fits }: { fits: CadenceFitView[] }) {
           </li>
         ))}
       </ul>
-      {shown.length > 1 ? (
+      {left > 1 ? (
         <div className="mt-3 flex items-center gap-3">
           <button
             type="button"
@@ -401,10 +402,12 @@ export function CadenceFitList({ fits }: { fits: CadenceFitView[] }) {
               })
             }
           >
-            Use all {shown.length}
+            Use all {left}
           </button>
-          {shown.length > 30 ? (
-            <span className="text-xs text-neutral-500">Showing 30 of {shown.length}.</span>
+          {left > shown.length ? (
+            <span className="text-xs text-neutral-500">
+              Showing {shown.length} of {left}.
+            </span>
           ) : null}
         </div>
       ) : null}

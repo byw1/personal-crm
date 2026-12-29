@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { LoadSampleButton } from '@/components/onboarding';
+import { personListRow } from '@/lib/person-row';
 import { allCircles, allTags, cityCounts, pagePeople } from '@/server/people';
 import { db } from '@/server/db';
 import { allSmartLists } from '@/server/model/smart-lists';
@@ -318,7 +319,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Searc
           )
         ) : (
           <PeopleList
-            people={people}
+            people={people.map(personListRow)}
             circles={circles.map((c) => ({ id: c.id, name: c.name }))}
             tags={tags.map((t) => ({ id: t.id, name: t.name }))}
             archived={sp.archived === '1'}

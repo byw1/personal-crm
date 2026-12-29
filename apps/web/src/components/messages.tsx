@@ -125,78 +125,98 @@ export interface CircleMoveView {
   personId: string;
   name: string;
   fromName: string | null;
-  toId: string;
-  toName: string;
   why: string;
   /** Moving to a closer circle (or into one at all). */
   up: boolean;
 }
 
-export function CircleMoves({ moves }: { moves: CircleMoveView[] }) {
+export interface CircleGroupView {
+  toId: string;
+  toName: string;
+  total: number;
+  shown: CircleMoveView[];
+  /** More people going the same way, moved together rather than listed. */
+  rest: { up: number; down: number };
+}
+
+/** The tick for "and N more" in a group: one for moves closer, one for further out. */
+const restKey = (toId: string, up: boolean) => `${toId}:${up ? 'up' : 'down'}`;
+
+export function CircleMoves({ groups }: { groups: CircleGroupView[] }) {
   const toast = useToast();
   const router = useRouter();
   const [pending, start] = useTransition();
+  // Every tick box and how many people it moves.
+  const boxes = useMemo(() => {
+    const out = new Map<string, { n: number; up: boolean }>();
+    for (const g of groups) {
+      for (const m of g.shown) out.set(m.personId, { n: 1, up: m.up });
+      if (g.rest.up) out.set(restKey(g.toId, true), { n: g.rest.up, up: true });
+      if (g.rest.down) out.set(restKey(g.toId, false), { n: g.rest.down, up: false });
+    }
+    return out;
+  }, [groups]);
   // Moves into a closer circle are ticked; moving someone further out is your call.
   const [picked, setPicked] = useState<Set<string>>(
-    () => new Set(moves.filter((m) => m.up).map((m) => m.personId)),
+    () => new Set([...boxes].filter(([, b]) => b.up).map(([key]) => key)),
   );
-  const groups = useMemo(() => {
-    const out = new Map<string, CircleMoveView[]>();
-    for (const m of moves) out.set(m.toName, [...(out.get(m.toName) ?? []), m]);
-    return [...out.entries()];
-  }, [moves]);
-  const all = picked.size === moves.length;
+  const all = [...boxes.keys()].every((key) => picked.has(key));
+  const count = [...boxes].reduce((n, [key, b]) => n + (picked.has(key) ? b.n : 0), 0);
+  const tick = (key: string, on: boolean) =>
+    setPicked((s) => {
+      const n = new Set(s);
+      if (on) n.add(key);
+      else n.delete(key);
+      return n;
+    });
 
   const apply = () =>
     start(async () => {
-      const chosen = moves
-        .filter((m) => picked.has(m.personId))
-        .map((m) => ({ personId: m.personId, circleId: m.toId }));
-      const r = await applyCirclesAction(chosen);
-      toast.show(r);
+      const named = groups.flatMap((g) =>
+        g.shown
+          .filter((m) => picked.has(m.personId))
+          .map((m) => ({ personId: m.personId, circleId: g.toId })),
+      );
+      const rest = groups.flatMap((g) =>
+        [true, false]
+          .filter((up) => g.rest[up ? 'up' : 'down'] && picked.has(restKey(g.toId, up)))
+          .map((up) => ({ toId: g.toId, up })),
+      );
+      const shown = groups.flatMap((g) => g.shown.map((m) => m.personId));
+      toast.show(await applyCirclesAction(named, rest, shown));
       router.refresh();
     });
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          className={buttonClass}
-          disabled={pending || !picked.size}
-          onClick={apply}
-        >
-          {pending ? 'Moving…' : `Move ${picked.size} ${picked.size === 1 ? 'person' : 'people'}`}
+        <button type="button" className={buttonClass} disabled={pending || !count} onClick={apply}>
+          {pending
+            ? 'Moving…'
+            : `Move ${count.toLocaleString('en-US')} ${count === 1 ? 'person' : 'people'}`}
         </button>
         <button
           type="button"
           className={small}
-          onClick={() => setPicked(all ? new Set() : new Set(moves.map((m) => m.personId)))}
+          onClick={() => setPicked(all ? new Set() : new Set(boxes.keys()))}
         >
           {all ? 'Untick all' : 'Tick all'}
         </button>
       </div>
-      {groups.map(([to, list]) => (
-        <section key={to} aria-labelledby={`to-${to}`}>
-          <h2 id={`to-${to}`} className="mb-1 text-sm font-semibold">
-            Into {to} · {list.length}
+      {groups.map((g) => (
+        <section key={g.toId} aria-labelledby={`to-${g.toId}`}>
+          <h2 id={`to-${g.toId}`} className="mb-1 text-sm font-semibold">
+            Into {g.toName} · {g.total.toLocaleString('en-US')}
           </h2>
           <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
-            {list.map((m) => (
+            {g.shown.map((m) => (
               <li key={m.personId} className="py-2">
                 <label className="flex items-start gap-3">
                   <input
                     type="checkbox"
                     className="mt-1"
                     checked={picked.has(m.personId)}
-                    onChange={(e) =>
-                      setPicked((s) => {
-                        const n = new Set(s);
-                        if (e.target.checked) n.add(m.personId);
-                        else n.delete(m.personId);
-                        return n;
-                      })
-                    }
+                    onChange={(e) => tick(m.personId, e.target.checked)}
                   />
                   <span className="min-w-0">
                     <span className="font-medium">{m.name}</span>
@@ -208,6 +228,25 @@ export function CircleMoves({ moves }: { moves: CircleMoveView[] }) {
                 </label>
               </li>
             ))}
+            {[true, false].map((up) => {
+              const n = g.rest[up ? 'up' : 'down'];
+              const key = restKey(g.toId, up);
+              return n ? (
+                <li key={key} className="py-2">
+                  <label className="flex items-start gap-3">
+                    <input
+                      type="checkbox"
+                      className="mt-1"
+                      checked={picked.has(key)}
+                      onChange={(e) => tick(key, e.target.checked)}
+                    />
+                    <span className="font-medium">
+                      And {n.toLocaleString('en-US')} more moving {up ? 'closer' : 'further out'}
+                    </span>
+                  </label>
+                </li>
+              ) : null;
+            })}
           </ul>
         </section>
       ))}

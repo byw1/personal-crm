@@ -13,7 +13,8 @@ import {
   saveBackupConfig,
 } from '@crm/db';
 import { accessUrls, enableTailscaleServe } from '@/server/ops/access';
-import { backupNow, exclusive } from '@/server/ops/backup-runner';
+import { runJob, withJobsStopped } from '@/server/jobs/host';
+import { exclusive } from '@/server/ops/backup-runner';
 import { systemStatus } from '@/server/ops/status';
 import { listVersions, switchVersion } from '@/server/ops/versions';
 import {
@@ -171,7 +172,7 @@ export async function POST(req: Request, { params }: Ctx) {
       return result.ok ? Response.json(result) : fail(result.error);
     }
     case 'backups/run': {
-      const run = await backupNow('manual');
+      const run = await runJob('backup');
       return run.ok ? Response.json(run) : fail(run.error ?? 'The backup failed.', 500);
     }
     case 'notifications/ack': {
@@ -258,7 +259,7 @@ export async function POST(req: Request, { params }: Ctx) {
       const found = backupsPayload().files.find((f) => f.name === name);
       if (!found) return fail('That backup isn’t there any more.', 404);
       try {
-        const result = await exclusive(() => restoreFromBackup(found.file));
+        const result = await exclusive(() => withJobsStopped(() => restoreFromBackup(found.file)));
         return Response.json({ ok: true, ...result });
       } catch (err) {
         return fail((err as Error).message, 500);

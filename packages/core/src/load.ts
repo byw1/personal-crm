@@ -49,9 +49,13 @@ export function planLoad(
     .map((it, i) => ({ ...it, dueOn: it.dueOn < today ? today : it.dueOn, i }))
     .filter((it) => it.dueOn <= until)
     .sort((a, b) => (a.dueOn < b.dueOn ? -1 : a.dueOn > b.dueOn ? 1 : a.i - b.i));
+  // Earliest due first means every day between someone's own due day and the
+  // last one filled is already full, so there's no need to walk them again.
+  let filling = today;
   for (const it of order) {
-    let day = it.dueOn;
-    while ((taken.get(day) ?? 0) >= cap) day = addDays(day, 1);
+    let day = it.dueOn > filling ? it.dueOn : filling;
+    if ((taken.get(day) ?? 0) >= cap) day = addDays(day, 1);
+    filling = day;
     taken.set(day, (taken.get(day) ?? 0) + 1);
     if (day !== it.dueOn) moves.push({ id: it.id, from: it.dueOn, to: day });
     if (day > lastDay) lastDay = day;
